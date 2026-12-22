@@ -32,7 +32,8 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
    const lead=agent.page.getByText(/Synthetic enquiry/)
    await lead.waitFor()
    await agent.ready()
-   const preview=agent.page.getByText('Synthetic appointment request',{exact:true})
+   // The chat list shows the latest message from either side. Here that is the agent's reply.
+   const preview=agent.page.getByText('Synthetic answer',{exact:true})
    if(populated){
      await agent.button('Chats').click()
      await preview.waitFor()
