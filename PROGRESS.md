@@ -28,3 +28,4 @@ P1B partial. Run 51071271336 passed all checks including local Supabase sign-up,
 P1B team slice. PR #2. GitHub run 51073663150 passed isolated Mailpit confirmation, sign-in, session renewal, invitation concurrency and revocation. Shared client interaction testing remains open.
 P1B access slice adds owner, agent, manager and analyst scopes, stage concurrency and team audit tests. See HANDOFF.md.
 Owner reassignment UI and migration 005 tested on embedded PostgreSQL. See HANDOFF.md and PR checks.
+P1B owner TOTP step-up implemented for local Supabase. See HANDOFF.md for limits and CI evidence.

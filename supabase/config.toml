@@ -16,3 +16,7 @@ enable_confirmations = true
 enabled = true
 port = 54324
 
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

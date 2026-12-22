@@ -14,6 +14,7 @@ test('role boundaries, team moves, concurrent versions, audit visibility and inv
  try{
  await db.exec(`create role authenticated;create role anon;create schema auth;
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+ create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('aal',current_setting('app.aal',true))$$;
  create function auth.uid() returns uuid language sql as $$select current_setting('app.uid')::uuid$$;
  grant usage on schema auth to authenticated;
  insert into auth.users values ${users.map((id,i)=>"('"+id+"','a"+i+"@example.com',now())").join(',')};`)
@@ -21,6 +22,10 @@ test('role boundaries, team moves, concurrent versions, audit visibility and inv
    await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
  await login(owner)
  const w=(await db.query<{id:string}>("select create_workspace('Test') id")).rows[0].id
+ assert.deepEqual(await query('* from tenants'),[])
+ await deny("invite_agent('"+w+"','x@example.com')")
+ await db.exec("set app.aal='aal2'")
+ assert.equal((await query('* from tenants')).length,1)
  const scope=(user:string,role:string,team='north')=>`set_access('${w}','${user}','${role}','${team}')`
  const invite=(i:number)=>`invite_agent('${w}','a${i}@example.com')`
  for(let i=1;i<users.length;i++){

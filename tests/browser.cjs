@@ -15,7 +15,7 @@ const assert=require('node:assert/strict')
  const user={id:crypto.randomUUID(),email:'owner@example.com',email_confirmed_at:new Date().toISOString(),app_metadata:{},user_metadata:{},aud:'authenticated'}
  await p.route('http://127.0.0.1:54321/**',async route=>{
  const path=new URL(route.request().url()).pathname
- const body=path.endsWith('/token')?{access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,token_type:'bearer',user}:path.endsWith('/user')?user:path.endsWith('/tenants')?[{id,name:'Academy',activation:'demo',memberships:[{role:'owner'}]}]:path.endsWith('/invite_agent')?code:path.endsWith('/member_scopes')?[{member_id:id,address:'test@example.com',member_role:'agent',team_name:'north'}]:path.endsWith('/leads')?[{id,name:'Enquiry',stage:'New',version:0}]:[]
+ const body=path.endsWith('/owner_step_up')?false:path.endsWith('/token')?{access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,token_type:'bearer',user}:path.endsWith('/user')?user:path.endsWith('/tenants')?[{id,name:'Academy',activation:'demo',memberships:[{role:'owner'}]}]:path.endsWith('/invite_agent')?code:path.endsWith('/member_scopes')?[{member_id:id,address:'test@example.com',member_role:'agent',team_name:'north'}]:path.endsWith('/leads')?[{id,name:'Enquiry',stage:'New',version:0}]:[]
  await route.fulfill({json:body,headers:{'access-control-allow-origin':'*'}})
  })
  await p.goto('http://127.0.0.1:5173/')

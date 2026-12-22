@@ -1,3 +1,4 @@
+import StepUp from './StepUp'
 import Access from './Access'
 import React,{useState,useEffect,useRef} from 'react'
 import {AppState,Platform,Text,TextInput,View,Button,ScrollView} from 'react-native'
@@ -21,6 +22,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}
  }))
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
+ const [stepUp,requireStep]=useState(false)
  const [user,setUser]=useState(''),[name,setName]=useState('')
  const [rows,setRows]=useState<z.infer<typeof schema>>([])
  const [members,setMembers]=useState<z.infer<typeof roster>>([])
@@ -34,12 +36,16 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
  async function refresh(id=selected){
    clearTeam()
    const ticket=generation.current
    setRows([]);select('')
+   const gate=await client.rpc('owner_step_up').throwOnError()
+   if(ticket!==generation.current)return
+   requireStep(z.boolean().parse(gate.data))
+   if(gate.data)return
    const {data,error}=await client.from('tenants').select('id,name,activation,memberships(role)').order('name')
    if(error)throw error
    const list=schema.parse(data)
@@ -122,7 +128,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  {action('Create test account',()=>login(true),!email.trim()||!password)}
  <Button disabled={busy} title="Explore separate synthetic inbox" onPress={demo}/></>:<>
  <Text>{user}</Text>
- {current?<><Text>{current.memberships[0]?.role} · {current.activation==='demo'?'Demo':'Review requested'} · Live messaging disabled</Text>
+ {stepUp?<StepUp client={client} done={()=>run(()=>refresh(''))}/>:current?<><Text>{current.memberships[0]?.role} · {current.activation==='demo'?'Demo':'Review requested'} · Live messaging disabled</Text>
  {action('Switch workspace',()=>refresh(''))}
  <Access client={client} workspace={selected} role={current.memberships[0]?.role} busy={busy} run={run} refresh={refresh}/>
  {owner&&<>
