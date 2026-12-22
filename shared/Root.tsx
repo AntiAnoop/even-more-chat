@@ -1,3 +1,4 @@
+import {watchAccess} from './signals'
 import StepUp from './StepUp'
 import Access from './Access'
 import React,{useState,useEffect,useRef} from 'react'
@@ -23,6 +24,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  }))
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
  const [stepUp,requireStep]=useState(false)
+ const [identity,setIdentity]=useState('')
  const [user,setUser]=useState(''),[name,setName]=useState('')
  const [rows,setRows]=useState<z.infer<typeof schema>>([])
  const [members,setMembers]=useState<z.infer<typeof roster>>([])
@@ -36,7 +38,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   setIdentity('');requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
  async function refresh(id=selected){
    clearTeam()
@@ -73,7 +75,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      await client.auth.signOut({scope:'local'})
      throw Error('Unverified')
    }
-   setUser(account.email);await refresh('')
+   setIdentity(account.id);setUser(account.email);await refresh('')
  }
  useEffect(()=>{
 
@@ -107,6 +109,13 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    })
    return ()=>sub.remove()
  },[user,selected])
+ useEffect(()=>{
+   if(!identity||stepUp)return
+   return watchAccess(client,identity,()=>{
+     clearTeam();setRows([]);select('')
+     setMessage('Access changed or could not be verified. Refresh to reload your workspaces.')
+   })
+ },[client,identity,stepUp])
  async function login(register:boolean){
    const credentials={email:email.trim(),password}
    setPassword('')

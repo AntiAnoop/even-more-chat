@@ -97,9 +97,32 @@ const events=await owner.from('access_history').select('event').eq('tenant_id',i
 assert.ifError(events.error)
 assert.ok(events.data.some(e=>e.event==='scope changed'))
 assert.deepEqual((await outsider.from('access_history').select('event')).data,[])
+const signal=async()=>{
+ const result=await outsider.from('access_signals').select('*')
+ assert.ifError(result.error)
+ assert.equal(result.data.length,1)
+ assert.equal(result.data[0].user_id,agent.id)
+ return result.data[0].revision
+}
+const before=await signal()
+let received
+const channel=outsider.channel('access-'+agent.id,{config:{postgres_changes_options:{wait:true}}})
+ .on('postgres_changes',{event:'UPDATE',schema:'public',table:'access_signals',filter:'user_id=eq.'+agent.id},payload=>{received=payload.new})
+await new Promise((resolve,reject)=>{
+ const timer=setTimeout(()=>reject(Error('Realtime join timeout')),20000)
+ channel.subscribe(status=>{
+   if(status==='SUBSCRIBED'){clearTimeout(timer);resolve()}
+   if(status==='CHANNEL_ERROR'){clearTimeout(timer);reject(Error('Realtime join failed'))}
+ })
+})
 assert.ifError((await owner.rpc('remove_agent',{workspace:id,target:agent.id,pending:false})).error)
 assert.deepEqual(await read(outsider),[])
 assert.deepEqual(await list(),[])
+const after=await signal()
+assert.notEqual(after,before)
+for(let i=0;i<100&&received?.revision!==after;i++)await new Promise(resolve=>setTimeout(resolve,150))
+assert.deepEqual(received,{user_id:agent.id,revision:after})
+await outsider.removeChannel(channel)
 await owner.auth.signOut()
 await outsider.auth.signOut()
 console.log('Local signup, confirmation, renewal, concurrent acceptance and revocation passed')
