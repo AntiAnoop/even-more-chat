@@ -1,3 +1,4 @@
+import {TOTP} from 'otpauth'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {createClient} from '@supabase/supabase-js'
@@ -48,6 +49,15 @@ const read=async client=>{
  assert.ifError(result.error)
  return result.data
 }
+assert.deepEqual(await read(owner),[])
+assert.equal((await owner.rpc('owner_step_up')).data,true)
+assert.equal((await owner.rpc('request_activation',{workspace:id})).error?.code,'42501')
+const enrollment=await owner.auth.mfa.enroll({factorType:'totp',issuer:'Local CRM'})
+assert.ifError(enrollment.error)
+const generator=new TOTP({secret:enrollment.data.totp.secret})
+const checked=await owner.auth.mfa.challengeAndVerify({factorId:enrollment.data.id,code:generator.generate()})
+assert.ifError(checked.error)
+assert.equal((await owner.rpc('owner_step_up')).data,false)
 assert.deepEqual(await read(owner),[{activation:'demo',memberships:[{role:'owner'}]}])
 assert.deepEqual(await read(outsider),[])
 assert.equal((await outsider.rpc('request_activation',{workspace:id})).error?.code,'42501')
