@@ -46,7 +46,7 @@ export default function Access({client,workspace,role,name,paused,page,go,busy,r
  current==='Data and closing'?<WorkspaceData {...session} denied={refresh}/>:
  current==='History'?<History {...session}/>:<Usage {...session}/>
  const menu=<Screen plain title="More" note={paused?'Practice mode · sending is paused':'Practice mode · nothing is sent to WhatsApp'}>
- <View style={{flexDirection:'row',alignItems:'center',gap:16,padding:16}}><Avatar name={name} size={64}/><View style={{flex:1,minWidth:0}}><Heading>{name}</Heading><Muted>{'You are the '+role}</Muted></View></View>
+ <View style={{flexDirection:'row',alignItems:'center',gap:16,padding:16}}><Avatar name={name} size={64} icon="shop"/><View style={{flex:1,minWidth:0}}><Heading>{name}</Heading><Muted>{'You are the '+role}</Muted></View></View>
  {extra.map(e=><Item key={e} icon={about[e][0]} title={title(e)} detail={about[e][1]} selected={e===current} press={()=>go(e)}/>)}
  <View style={{padding:16}}>{account}</View></Screen>
  const inside=current==='Chats'?!!open:current==='Leads'?!!lead:inner
