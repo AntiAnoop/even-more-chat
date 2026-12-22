@@ -65,7 +65,7 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
        const result=await client.rpc('demo_thread',{workspace,thread:id}).throwOnError()
        if(!active)return
        const next=thread.parse(result.data)
-       setData(old=>join(anew.current?null:old,next));anew.current=false
+       const again=anew.current;anew.current=false;setData(old=>join(again?null:old,next))
        const moving=next.items.some(i=>i.state==='queued'||i.state==='sending')
        timer=setTimeout(()=>void load(),moving&&polls.current++<POLLS?3000:CALM)
        // The chat list shows the latest message and its status, so it follows along.

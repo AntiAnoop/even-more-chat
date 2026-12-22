@@ -131,6 +131,12 @@ test('each refusal is explained, when the step runs and again before sending',as
  // Unknown permission is not a yes, for a utility template too, exactly as in campaigns.
  const quiet=await add('Unknown',{allowed:false});await fill(quiet);await refused(quiet,'no_consent',/no marketing permission/)
  await refused(await add('No course'),'missing_data',/no value/)
+ // With a header and footer too, a missing value still sends nothing, and a complete message carries both.
+ const framed=await template('Fees for {{course}}.',{course:'BBA'});await db.query("update public.templates set header_text='Admissions',footer='Reply STOP to opt out' where id=$1",[framed])
+ const framedFlow=await save(graph(step(framed,{course:{from:'field',field}})));await turn(flow,false);await publish(framedFlow)
+ await refused(await add('No course framed'),'missing_data',/no value/)
+ const whole=await add('Whole');await fill(whole);await start();assert.equal((await sent(whole))[0].body,'Admissions\n\nFees for BBA.\n\nReply STOP to opt out')
+ await turn(framedFlow,false);await turn(flow,true)
  const edited=await add('Edited');await fill(edited);await db.query("update public.templates set body='Pay {{name}} {{course}}' where id=$1",[t])
  await refused(edited,'template_changed',/changed after publishing/)
  await db.query("update public.templates set body='Hello {{name}}, {{course}}.',buttons='[{\"type\":\"reply\",\"text\":\"New\"}]' where id=$1",[t])

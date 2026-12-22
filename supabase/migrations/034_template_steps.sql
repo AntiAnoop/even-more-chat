@@ -10,9 +10,12 @@ create index intents_lead on crm_fake.outbound_intents(tenant_id,lead_id) where 
 alter table public.workflow_versions add column templates jsonb not null default '{}';
 
 -- The one place that turns a template into a message for a step. A header or footer with text is added here, and its variables below.
+-- Nothing at all when a value is missing, so a header or footer can never go out alone.
 create function crm_fake.template_message(t public.templates,mapping jsonb,lead public.leads) returns text
 language sql stable set search_path='' as $$
- select concat_ws(E'\n\n',case when t.header_image is not null then '[Picture]' else t.header_text end,crm_fake.render(t.body,mapping,lead),t.footer) $$;
+ select case when m.body is not null then concat_ws(E'\n\n',case when t.header_image is not null then '[Picture]' else t.header_text end,m.body,t.footer) end
+ from (select crm_fake.render(t.body,mapping,lead) as body) m
+$$;
 create function crm_fake.template_variables(t public.templates) returns text[]
 language sql immutable set search_path='' as $$ select crm_fake.template_names(t.body) $$;
 -- Covers every content column, including ones added later. A new column with a default value therefore stops
