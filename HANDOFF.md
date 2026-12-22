@@ -38,3 +38,9 @@ Initial CI 51084910379 observed a changed SQL revision without a websocket event
 Scheduled run started 2026-12-22 14:48 UTC. Branch feature/p1b-session-tests. shared/Root.tsx pauses access subscriptions and revision checks in hidden tabs and background apps. tests/session-browser.mjs uses disposable local identities from tests/local-auth.mjs in separate Chrome contexts. It exercises a visible lead disappearing on revocation and returning owner verification using an existing factor, then checks sign-out. Credentials and generated codes remain in memory. Requires local Supabase, Chrome, and port 5173 available. npm run check (8 tests and web), syntax checks and mock Chrome passed locally. Check PR CI for integration evidence.
 
 Next: test MFA challenge failure handling, idle cleanup and offline resume. Add explicit recovery guidance for local test users. Do not enable hosted enrollment or live provider actions.
+
+## P1B session safety, based on 102637b
+
+Scheduled run 2026-12-22 14:54 UTC on feature/p1b-session-safety. shared/Root.tsx clears visible workspace state after 15 inactive minutes, pauses access watchers on browser offline and refreshes on reconnect. shared/StepUp.tsx hides the setup secret after two minutes, on submitting or leaving the foreground. A pending challenge can still be completed after switching to an authenticator. The idle shield does not invalidate the session. tests/browser.cjs passes a simulated clock jump and Chrome offline/online cycle. tests/session-browser.mjs injects one failed verification response then retries through local Supabase. Local npm run check passed 8 tests and web build. Check PR CI for integration and native exports.
+
+Next P1B: protect native refresh-token restoration from transient network errors and test recoverable session transitions. Native device testing and account recovery still outstanding. No live activation.

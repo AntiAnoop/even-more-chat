@@ -25,6 +25,9 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
  const [stepUp,requireStep]=useState(false)
  const [foreground,setForeground]=useState(()=>Platform.OS==='web'?!document.hidden:AppState.currentState!=='background')
+ const [offline,setOffline]=useState(()=>Platform.OS==='web'&&!navigator.onLine)
+ const [idle,setIdle]=useState(false)
+ const lastActivity=useRef(Date.now())
  const [identity,setIdentity]=useState('')
  const [user,setUser]=useState(''),[name,setName]=useState('')
  const [rows,setRows]=useState<z.infer<typeof schema>>([])
@@ -39,7 +42,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   setIdentity('');requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   setIdle(false);setIdentity('');requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
  async function refresh(id=selected){
    clearTeam()
@@ -76,7 +79,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      await client.auth.signOut({scope:'local'})
      throw Error('Unverified')
    }
-   setIdentity(account.id);setUser(account.email);await refresh('')
+   lastActivity.current=Date.now();setIdentity(account.id);setUser(account.email);await refresh('')
  }
  useEffect(()=>{
 
@@ -97,26 +100,56 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  },[client,vault])
  useEffect(()=>{
    if(!user)return
-   function resume(){setForeground(true);void run(()=>refresh(selected))}
-   function hide(){setForeground(false);clearTeam();setRows([]);setPassword('')}
+   const ttl=15*60*1000
+   const touch=()=>{lastActivity.current=Date.now()}
+   function hide(){
+     setForeground(false);clearTeam();setRows([]);setPassword('')
+   }
+   function expired(){
+     if(Date.now()-lastActivity.current<ttl)return false
+     setIdle(true);clearTeam();setRows([]);select('');setMessage('')
+     return true
+   }
+   function resume(){
+     setForeground(true)
+     if(!idle&&!expired())void run(()=>refresh(selected))
+   }
+   const timer=idle?undefined:setInterval(expired,15000)
    if(Platform.OS==='web'){
-     const onVisibility=()=>document.hidden?hide():resume()
-     document.addEventListener('visibilitychange',onVisibility)
-     return ()=>document.removeEventListener('visibilitychange',onVisibility)
+     function visibility(){
+       setOffline(!navigator.onLine)
+       if(document.hidden||!navigator.onLine)hide()
+       else resume()
+     }
+     document.addEventListener('visibilitychange',visibility)
+     window.addEventListener('offline',visibility)
+     window.addEventListener('online',visibility)
+     window.addEventListener('keydown',touch)
+     window.addEventListener('pointerdown',touch)
+     window.addEventListener('wheel',touch)
+     return ()=>{
+       clearInterval(timer)
+       document.removeEventListener('visibilitychange',visibility)
+       window.removeEventListener('offline',visibility)
+       window.removeEventListener('online',visibility)
+       window.removeEventListener('keydown',touch)
+       window.removeEventListener('pointerdown',touch)
+       window.removeEventListener('wheel',touch)
+     }
    }
    const sub=AppState.addEventListener('change',state=>{
      if(state==='active'){void client.auth.startAutoRefresh();resume()}
      else{hide();void client.auth.stopAutoRefresh()}
    })
-   return ()=>sub.remove()
- },[user,selected])
+   return ()=>{clearInterval(timer);sub.remove()}
+ },[user,selected,idle])
  useEffect(()=>{
-   if(!identity||stepUp||!foreground)return
+   if(!identity||stepUp||!foreground||offline||idle)return
    return watchAccess(client,identity,()=>{
      clearTeam();setRows([]);select('')
      setMessage('Access changed or could not be verified. Refresh to reload your workspaces.')
    })
- },[client,identity,stepUp,foreground])
+ },[client,identity,stepUp,foreground,offline,idle])
  async function login(register:boolean){
    const credentials={email:email.trim(),password}
    setPassword('')
@@ -128,7 +161,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  function action(title:string,task:()=>Promise<void>,disabled=false){
    return <Button title={title} disabled={busy||disabled} onPress={()=>run(task)}/>
  }
- return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,paddingTop:70,width:'100%',maxWidth:540,alignSelf:'center',gap:16}}>
+ return <ScrollView onTouchStart={()=>{lastActivity.current=Date.now()}} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,paddingTop:70,width:'100%',maxWidth:540,alignSelf:'center',gap:16}}>
  <Text style={{fontWeight:'700',color:'#086653'}}>LOCAL SUPABASE · TEST ACCOUNTS ONLY</Text>
  <Text style={{fontSize:28,fontWeight:'700',color:'#153631'}}>{current?.name??(user?'Your workspaces':'Sign in')}</Text>
  {!!message&&<Text accessibilityRole="alert">{message}</Text>}
@@ -137,8 +170,15 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  {action('Sign in',()=>login(false),!email.trim()||!password)}
  {action('Create test account',()=>login(true),!email.trim()||!password)}
  <Button disabled={busy} title="Explore separate synthetic inbox" onPress={demo}/></>:<>
+ {stepUp&&<StepUp hidden={offline||!foreground||idle} client={client} done={()=>run(()=>refresh(''))}/>}
+ {offline||!foreground||idle?<View style={field}>
+ <Text>{offline?'Offline. Workspace data is hidden until you reconnect.':idle?'Workspace hidden after 15 minutes of inactivity.':'Workspace hidden.'}</Text>
+ {idle&&foreground&&!offline&&action('Reload workspace list',async()=>{
+   lastActivity.current=Date.now();setIdle(false);await refresh('')
+ })}
+ </View>:<>
  <Text>{user}</Text>
- {stepUp?<StepUp client={client} done={()=>run(()=>refresh(''))}/>:current?<><Text>{current.memberships[0]?.role} · {current.activation==='demo'?'Demo':'Review requested'} · Live messaging disabled</Text>
+ {stepUp?null:current?<><Text>{current.memberships[0]?.role} · {current.activation==='demo'?'Demo':'Review requested'} · Live messaging disabled</Text>
  {action('Switch workspace',()=>refresh(''))}
  <Access client={client} workspace={selected} role={current.memberships[0]?.role} busy={busy} run={run} refresh={refresh}/>
  {owner&&<>
@@ -180,6 +220,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  },!code.trim())}
  </>}
  {action('Refresh',()=>refresh())}
+ </>}
  {action('Sign out',async()=>{
    reset()
    const {error}=await client.auth.signOut({scope:'local'})

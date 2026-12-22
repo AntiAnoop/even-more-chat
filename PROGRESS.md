@@ -31,3 +31,4 @@ Owner reassignment UI and migration 005 tested on embedded PostgreSQL. See HANDO
 P1B owner TOTP step-up implemented for local Supabase. See HANDOFF.md for limits and CI evidence.
 P1B revision-based grant invalidation implemented. See HANDOFF.md for the isolated Realtime test.
 P1B foreground subscription lifecycle and isolated browser tests for revocation and returning owner verification. Check PR evidence.
+P1B session safety implemented. See HANDOFF.md and PR checks for verification limits.
