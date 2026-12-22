@@ -8,6 +8,8 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 |---|---|---|
 | `npm run check` | Types, all Node tests including SQL policies on embedded PostgreSQL, web build | Node, installed packages |
 | `node tests/browser.cjs` | Signed-in screens at 360px with a mocked API | Chrome or CHROME_PATH, port 5173 free |
+| `node tests/demo-browser.mjs` | Real app and real SQL together as agent, owner and analyst, phone and desktop | Chrome or CHROME_PATH, ports 5173 and 54321 free |
+| `npm run demo` | Try the signed-in app by hand with made-up accounts. No Docker | Ports 5173 and 54321 free |
 | `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
 | `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox and revocation | Docker and LOCAL_ANON_KEY; runs in CI |
 | `bash tests/capacity-ci.sh` | Quota under parallel PostgreSQL sessions | CI only |

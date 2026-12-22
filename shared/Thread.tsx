@@ -1,11 +1,12 @@
 import React,{useState,useEffect,useRef} from 'react'
-import {View,Text,TextInput,Pressable} from 'react-native'
+import {View,Text} from 'react-native'
+import {Body,Field,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 
 const thread=z.object({
  reply:z.enum(['open','opted_out','disabled','window_closed']),
- items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),at:z.iso.datetime({offset:true}),
+ items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
 })
 const outcomes=z.enum(['queued','sending','unknown','sent','cancelled','blocked','conflict','disabled','tenant_limit','global_limit'])
@@ -34,13 +35,8 @@ const POLLS=20
 function requestId(){
  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16))
 }
-function Tap({label,press,disabled=false,strong=false}:{label:string,press:()=>void,disabled?:boolean,strong?:boolean}){
- return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={press}
-   style={{minHeight:48,justifyContent:'center',alignItems:'center',paddingHorizontal:16,borderRadius:12,opacity:disabled?.45:1,backgroundColor:strong?'#086653':'#e6f0ed'}}>
- <Text style={{color:strong?'white':'#153631',fontWeight:'600'}}>{label}</Text></Pressable>
-}
-type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void}
-export default function Thread({client,workspace,id,title,back}:Props){
+type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void,status?:React.ReactNode}
+export default function Thread({client,workspace,id,title,back,status}:Props){
  const [data,setData]=useState<Data|null>(null)
  const [draft,edit]=useState(''),[notice,warn]=useState(''),[sending,lock]=useState(false)
  const [round,reload]=useState(0)
@@ -95,30 +91,25 @@ export default function Thread({client,workspace,id,title,back}:Props){
    }finally{if(alive.current)lock(false)}
  }
  return <View style={{gap:12}}>
- <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}>
- <Tap label="Back to Inbox" press={back}/>
- <Tap label="Refresh messages" press={refresh} disabled={sending}/>
- </View>
- <Text accessibilityRole="header" style={{fontSize:22,fontWeight:'700',color:'#153631'}}>{title}</Text>
- <Text style={{color:'#4d6660'}}>Synthetic conversation · nothing is sent to WhatsApp</Text>
- {!!notice&&<Text accessibilityRole="alert" style={{color:'#942d20'}}>{notice}</Text>}
- {!data?!notice&&<Text>Loading…</Text>:<>
- {!data.items.length&&<Text>No messages yet.</Text>}
+ <Row between><Tap label="Back to Inbox" press={back}/><Tap label="Refresh messages" tone="quiet" press={refresh} disabled={sending}/></Row>
+ <Row><Title>{title}</Title>{data?.reply==='opted_out'&&<Pill tone="bad" label="Opted out"/>}</Row>
+ {status}
+ {!!notice&&<Notice>{notice}</Notice>}
+ {!data?!notice&&<Muted>Loading…</Muted>:<>
+ {!data.items.length&&<Body>No messages yet.</Body>}
  {data.items.map(m=>{
    const mine=m.direction==='out'
-   const alert=m.state==='unknown'||m.state==='cancelled'
-   return <View key={m.direction+m.id} style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:'88%',padding:12,borderRadius:14,gap:4,backgroundColor:mine?'#dff1ea':'white',borderWidth:1,borderColor:mine?'#b5dccd':'#d6e2de'}}>
-   <Text style={{fontSize:12,color:'#4d6660'}}>{mine?'Team':title} · {new Date(m.at).toLocaleString()}</Text>
-   <Text style={{fontSize:16,color:'#153631'}}>{m.body}</Text>
-   {m.state&&<Text style={{fontSize:12,fontWeight:'600',color:alert?'#942d20':'#086653'}}>{labels[m.state]}</Text>}
+   return <View key={m.direction+m.id} style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:'86%',padding:12,borderRadius:16,borderBottomRightRadius:mine?4:16,borderBottomLeftRadius:mine?16:4,gap:4,backgroundColor:mine?color.mine:color.white,borderWidth:1,borderColor:color.line}}>
+   <Body>{m.body}</Body>
+   <Text style={{fontSize:12,color:color.muted}}>{(m.bot?'Bot':mine?'Team':title)+' · '+new Date(m.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Text>
+   {m.state&&<Text style={{fontSize:13,fontWeight:'600',color:m.state==='unknown'||m.state==='cancelled'?color.red:color.green}}>{labels[m.state]}</Text>}
    </View>
  })}
- {data.reply!=='open'?<Text style={{padding:14,borderRadius:12,backgroundColor:'#fbeeea',color:'#7c2519'}}>{closed[data.reply]}</Text>:<>
- <TextInput accessibilityLabel="Reply" placeholder="Write a reply" multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={edit}
-   style={{minHeight:88,borderWidth:1,borderColor:'#abc5c0',borderRadius:12,padding:14,fontSize:16,textAlignVertical:'top',backgroundColor:'white',color:'#153631'}}/>
- <Tap strong label={sending?'Sending request…':unconfirmed?'Check again':'Send reply'} press={()=>void send()} disabled={sending||(!unconfirmed&&!draft.trim())}/>
+ {data.reply!=='open'?<Notice>{closed[data.reply]}</Notice>:<>
+ <Field label="Reply" placeholder="Write a reply" multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={edit} style={{minHeight:88,textAlignVertical:'top'}}/>
+ <Tap tone="primary" label={sending?'Sending request…':unconfirmed?'Check again':'Send reply'} press={()=>void send()} disabled={sending||(!unconfirmed&&!draft.trim())}/>
  </>}
  </>}
- {!data&&unconfirmed&&<Tap strong label="Check again" press={()=>void send()} disabled={sending}/>}
+ {!data&&unconfirmed&&<Tap tone="primary" label="Check again" press={()=>void send()} disabled={sending}/>}
  </View>
 }

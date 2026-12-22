@@ -12,3 +12,12 @@ P1B adds optional Supabase local sign-in, workspace creation, review requests, i
 P1B team controls, local confirmation links, workspace switching, session renewal and agent revocation.
 Added team-scoped leads, role management and access history.
 Signed-in members can open a conversation and queue a synthetic reply with visible status.
+New mobile-first design with bottom tabs, desktop sidebar and conversation search, plus a one-command local demo.
+P3 CRM: configurable pipeline and custom fields, lead details and search, notes, follow-ups and activity timeline.
+P3 consent records, opt-out by phone number, CSV import with preview, and scoped CSV export.
+P4 message templates and simulated campaigns with audience preview, schedule, pause and cancel.
+P4 automation and chatbot builder with examples, test runs, versions, human takeover and activity.
+P5 role-scoped reports, and lead API keys with a short guide.
+P5 signed webhooks with retries, secret change and a delivery log. Practice mode sends nothing.
+P5 export and erase one lead's personal data, with STOP remembered.
+Inbox: mark a conversation as done, with automatic reopening.

@@ -8,9 +8,11 @@ Edit this table in place after each task. Per-change detail is in Git history an
 | P0 external feasibility | Not verified | Needs Meta permission and billing evidence, UPI/INR status, VPS inventory, store rules |
 | P1A repository foundation | Tested local | PR 1. Checks also ran on macOS from a source ZIP. Real-device check missing |
 | P1B accounts and tenancy | Tested local and CI | PRs 1 to 9. Missing: account recovery, physical-device session test, operator approval screen |
-| P1C mock messaging and usage | In progress | PRs 10 to 19. Inbound queue, quota, restore drill, simulated provider, Usage, and replies from the signed-in Inbox (tested local, CI pending). Missing: delivery states, operator review of uncertain replies |
+| P1C mock messaging and usage | In progress | PRs 10 to 19. Inbound queue, quota, restore drill, simulated provider, Usage, and replies from the signed-in Inbox (PR 22, tested local and CI), mobile-first app shell with Inbox, Leads and More (tested local). Missing: delivery states, operator review of uncertain replies |
 | P2 live connection | Not started | Blocked by P0 and owner approval |
-| P3 CRM and team | Not started | Leads have fixed stages and assignment only |
-| P4 to P8 | Not started | See ROADMAP.md |
+| P3 CRM and team | Tested local | Pipelines, custom fields, search, notes, follow-ups, activity (PR 24), consent records, CSV import and export, conversations marked done. Missing: merge review for duplicate leads, conversation notes (lead notes work), file picker on phones (paste works), physical-device check |
+| P4 Campaigns and bots | Tested local | Templates with simulated review; campaigns with preview, snapshot, schedule, pause, cancel and quota; automation and chatbot builder with test runs, versions and human takeover. Missing: media and buttons in templates, template steps in automations, drag-and-drop canvas, workspace time zone |
+| P5 Reports and integrations | In progress | Role-scoped reports, lead API keys and signed webhooks (simulated sending only), and per-lead export and erasure (all tested local). Missing: live webhook test, delivery log clean-up, closing a whole workspace, automatic retention, Meta Lead Ads (blocked on P0) |
+| P6 to P8 | Not started | See ROADMAP.md |
 
 Statuses: not started / in progress / implemented-unverified / tested-local / verified-staging / approved-live / blocked. A mock UI is not a production feature.

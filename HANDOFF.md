@@ -3,8 +3,8 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop e324f91 (PR 19 merged), then branch docs/p1c-clean-handoff, then branch feature/p1c-member-replies
-- **Phase:** P1C, durable mock messaging. P1A and P1B are usable locally. Nothing is live.
+- **Based on:** develop, with everything through feature/inbox-done. No other branch has unmerged work.
+- **Phase:** P5, reports and integrations. P1, P3 and P4 are usable locally. Nothing is live.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -13,9 +13,25 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Signed-in Inbox: owners, team managers and assigned agents open a conversation and reply. States shown: queued, sending, accepted by simulator, not confirmed, not sent. Owner Usage screen.
 - Migration 017 adds `demo_thread` and `demo_reply`. Access is checked when queueing and again at dispatch. `npm run fake:dispatch` simulates sending for the local Supabase stack.
 
+- New design: `shared/ui.tsx` (colours and controls), `shared/Shell.tsx` (bottom tabs on phones, sidebar from 900px), screens in `Inbox`, `Leads`, `Team` and `Access`. Reuse these for every new screen.
+- `npm run demo` runs the signed-in app with made-up accounts and the real migrations in memory. It needs no Docker and is not an auth server.
+
+- CRM (migration 018): owner-configured stages with industry examples, typed custom fields, phone, source, tags, server-side search, private notes, follow-ups with a Tasks tab, and an activity timeline. Row policies decide reads; all writes go through SQL functions. Removing a stage in use needs a replacement. Removed fields keep their values.
+
+- Consent (migration 019): evidence per phone number, append-only. Unknown is never treated as yes, imports never grant it, and a customer's STOP covers every lead with that number and cannot be undone by staff. `consent_state` is the one place to ask.
+- CSV import (owner, 500 rows, preview, per-row reasons, one batch per request) and scoped export recorded in History.
+
+- Templates and campaigns (migration 020): owners and managers only. Submitted templates never change. Confirming stores the exact previewed audience and text. Consent, STOP, phone, access and template are checked again before each send. Campaigns use the outbound limit but leave a fifth for replies. Uncertain sends are held, never repeated.
+- Automations (migration 021): steps only jump forward, at most 30. Published versions are immutable and runs keep the version they started on. `crm_fake.next_step` decides every path for both real runs and the tester. A person's reply stops the bot and cancels its queued message. Two unclear answers hand over and add a task. Changes made by automations never trigger others.
+- Reports and API keys (migration 022): `workspace_report` counts only leads the caller can see, in India time. API keys are owner-only, stored as a fingerprint, shown once, scoped, revocable and limited to 60 calls a minute. See docs/api.md. SQL-made IDs must use `public.stable_id`; a raw md5 fails the app's UUID validation.
+- Webhooks (migration 023): owner-only, IDs and stage only, six attempts, same ID on every retry. `simulatorRound` uses a simulated sender. `sendHttps` is written with private-network checks but is not connected, and its live request is untested. Secrets are stored readable in the private schema: move them to a vault before hosting.
+- Privacy (migration 024): owner-only `export_lead` and `erase_lead`. Erasing removes every row about the lead and blanks message text. A tombstone with IDs stays for reapplying after a restore, and a STOP is kept as a number fingerprint that `consent_state` checks. `tests/privacy.test.ts` searches every table, so any new table holding lead data must be added to `erase_lead`. No legal review has been done.
+- Conversations can be marked done (migration 025). Any new customer message reopens them. Open ones come first in the latest 50.
+- `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
+
 ## Verified for this change
-- macOS: `npm run check` (22 tests), Android and iOS bundle export, package audit, and a manual 375px pass against the real SQL on embedded PostgreSQL.
-- Not yet run: `tests/browser.cjs` (no Chrome on that Mac) and the Supabase integration in `tests/local-auth.mjs` (needs Docker). Both were extended. Require green CI before merging.
+- macOS: `npm run check` (34 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium. Android and iOS bundles were exported before the conversation status change.
+- The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
 - Accepted means the simulator took the reply. Delivered and read states do not exist yet.
@@ -25,7 +41,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-Get CI green on both branches and merge them in order. Then give the signed-in app a proper mobile-first design (bottom navigation, Inbox and Leads screens) using one shared set of colours and components. Keep all current permissions and states.
+P5: closing a workspace with export first, retention of old messages and delivery logs. Then the open gaps in PROGRESS.md. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
 
 ## Checks
 See TESTING.md.
