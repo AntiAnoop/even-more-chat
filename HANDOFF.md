@@ -3,8 +3,8 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop b5aa449 (PRs 21 and 22 merged), then branch feature/app-design
-- **Phase:** P1C, durable mock messaging. P1A and P1B are usable locally. Nothing is live.
+- **Based on:** develop, then branch feature/app-design (PR 23), then branch feature/p3-crm
+- **Phase:** P3, CRM. P1A to P1C are usable locally. Nothing is live.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -16,9 +16,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - New design: `shared/ui.tsx` (colours and controls), `shared/Shell.tsx` (bottom tabs on phones, sidebar from 900px), screens in `Inbox`, `Leads`, `Team` and `Access`. Reuse these for every new screen.
 - `npm run demo` runs the signed-in app with made-up accounts and the real migrations in memory. It needs no Docker and is not an auth server.
 
+- CRM (migration 018): owner-configured stages with industry examples, typed custom fields, phone, source, tags, server-side search, private notes, follow-ups with a Tasks tab, and an activity timeline. Row policies decide reads; all writes go through SQL functions. Removing a stage in use needs a replacement. Removed fields keep their values.
+
 ## Verified for this change
-- macOS: `npm run check` (22 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium at 360px and 1280px.
-- PR 22 passed all GitHub checks, including local Supabase. This branch changes `tests/session-browser.mjs`, which only runs there: require green CI before merging.
+- macOS: `npm run check` (23 tests, including `tests/crm.test.ts`), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
+- The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
 - Accepted means the simulator took the reply. Delivered and read states do not exist yet.
@@ -28,7 +30,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-P3: full CRM. Pipelines and custom fields, notes, tasks and activity on a lead, then consent records and CSV import/export. Follow docs/BUILD_BRIEF.md section 8. Keep tenant and role scope in SQL and use the shared design.
+Finish P3: consent records and suppression, then CSV import with preview and duplicate checks, and scoped export.
 
 ## Checks
 See TESTING.md.

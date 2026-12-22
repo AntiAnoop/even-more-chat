@@ -1,0 +1,96 @@
+import React,{useState,useRef} from 'react'
+import {View,Text} from 'react-native'
+import type {Member} from './Team'
+import type {Scope} from './Leads'
+import {useLoad,useAction} from './data'
+import {detail,dueIn,dueText,late,phone,requestId,validPhone,type Config,type CustomField,type Detail} from './crm'
+import {Avatar,Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
+
+type Send=(fn:string,args:Record<string,unknown>)=>Promise<boolean>
+const terse=(value:string|number|boolean|undefined)=>value===undefined?'Not set':value===true?'Yes':value===false?'No':String(value)
+export default function Lead({client,workspace,role,denied,id,config,members,back}:Scope & {id:string,config:Config,members:Member[],back:()=>void}){
+ const {busy,problem,act}=useAction(denied)
+ const [editing,edit]=useState(false)
+ const item=useLoad(async()=>detail.parse((await client.rpc('lead_detail',{workspace,lead:id}).throwOnError()).data),workspace+id)
+ const send:Send=async(fn,args)=>{
+   const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()})
+   item.reload()
+   return done
+ }
+ const lead=item.data,writer=role!=='analyst'
+ return <>
+ <Row between><Tap label="Back to Leads" press={back}/><Tap label="Refresh" hint="Refresh lead" tone="quiet" press={item.reload}/></Row>
+ {!!problem&&<Notice>{problem}</Notice>}
+ {item.failed?<Notice>Could not load this lead. You may no longer have access.</Notice>:!lead?<Muted>Loading…</Muted>:<>
+ <Card><Row><Avatar name={lead.name}/><View style={{gap:4,flexShrink:1}}><Title>{lead.name}</Title><Row><Pill label={lead.stage}/>{lead.tags.map(t=><Pill key={t} tone="warn" label={t}/>)}</Row></View></Row></Card>
+ <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
+ <Tasks lead={lead} writer={writer} busy={busy} send={send}/>
+ {editing?<Edit key={lead.version} lead={lead} fields={config.fields} busy={busy} close={()=>edit(false)} save={async args=>{if(await send('update_lead',{lead:id,expected:lead.version,...args}))edit(false)}}/>:
+ <Card><Row between><Heading>Details</Heading>{writer&&<Tap label="Edit" hint="Edit details" tone="quiet" press={()=>edit(true)}/>}</Row>
+ {[['Phone',lead.phone??undefined],['Source',lead.source??undefined],...config.fields.map(f=>[f.label,lead.details[f.id]] as const)].map(([label,value],i)=><View key={i} style={{gap:2}}><Muted>{label}</Muted><Body>{terse(value)}</Body></View>)}</Card>}
+ {role==='owner'&&<Assignment key={'a'+lead.version} lead={lead} agents={members.filter(m=>m.member_role==='agent')} address={lead.assigned?members.find(m=>m.member_id===lead.assigned)?.address??'Needs review':'Unassigned'} busy={busy} send={send}/>}
+ <Timeline lead={lead} writer={writer} busy={busy} send={send}/>
+ </>}</>
+}
+function Tasks({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boolean,send:Send}){
+ const [title,edit]=useState(''),[days,pick]=useState(1)
+ const request=useRef(requestId())
+ const add=async()=>{
+   if(await send('add_task',{lead:lead.id,request:request.current,task_title:title.trim(),due:dueIn(days).toISOString()})){edit('');request.current=requestId()}
+ }
+ return <Card><Heading>Follow-ups</Heading>
+ {!lead.tasks.length&&<Muted>No follow-ups yet.</Muted>}
+ {lead.tasks.map(t=><Row key={t.id} between><View style={{flex:1,gap:2,minWidth:160}}><Text style={{fontSize:16,color:t.done_at?color.muted:color.ink,textDecorationLine:t.done_at?'line-through':'none'}}>{t.title}</Text>
+ <Text style={{fontSize:13,color:t.done_at?color.muted:late(t.due_at)?color.red:color.amber}}>{t.done_at?'Done':dueText(t.due_at)}</Text></View>
+ {writer&&<Tap label={t.done_at?'Reopen':'Done'} hint={(t.done_at?'Reopen ':'Mark done ')+t.title} disabled={busy} press={()=>void send('finish_task',{task:t.id,expected:t.version,done:!t.done_at})}/>}</Row>)}
+ {writer&&<><Field label="New follow-up" placeholder="Call back about fees" maxLength={200} editable={!busy} value={title} onChangeText={edit}/>
+ <Row>{([['Today',0],['Tomorrow',1],['In 3 days',3],['Next week',7]] as const).map(([label,value])=><Tap key={label} label={label} selected={days===value} disabled={busy} press={()=>pick(value)}/>)}</Row>
+ <Tap tone="primary" label="Add follow-up" disabled={busy||!title.trim()} press={()=>void add()}/></>}
+ </Card>
+}
+function Edit({lead,fields,busy,close,save}:{lead:Detail,fields:CustomField[],busy:boolean,close:()=>void,save:(args:Record<string,unknown>)=>Promise<void>}){
+ const [name,setName]=useState(lead.name),[number,dial]=useState(lead.phone??''),[source,from]=useState(lead.source??''),[tags,label]=useState(lead.tags.join(', '))
+ const [values,set]=useState<Record<string,string|boolean>>(()=>Object.fromEntries(fields.flatMap(f=>{const v=lead.details[f.id];return v===undefined?[]:[[f.id,typeof v==='boolean'?v:String(v)]]})))
+ const wrong=(f:CustomField)=>{
+   const v=values[f.id]
+   if(typeof v!=='string'||!v.trim())return ''
+   return f.kind==='number'&&!Number.isFinite(Number(v))?'Enter a number.':f.kind==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())?'Use year-month-day, for example 2027-01-15.':f.kind==='link'&&!/^https?:\/\/\S+$/.test(v.trim())?'Start with https://':''
+ }
+ const clean=phone(number)
+ const submit=()=>void save({lead_name:name.trim(),lead_phone:clean||null,lead_source:source.trim()||null,lead_tags:tags.split(',').map(t=>t.trim()).filter(Boolean),
+   lead_details:Object.fromEntries(fields.flatMap(f=>{const v=values[f.id];return v===undefined||typeof v==='string'&&!v.trim()?[]:[[f.id,typeof v==='boolean'?v:f.kind==='number'?Number(v):v.trim()]]}))})
+ return <Card><Heading>Edit details</Heading>
+ <Field label="Name" maxLength={100} editable={!busy} value={name} onChangeText={setName}/>
+ <Field label="Phone" keyboardType="phone-pad" maxLength={20} editable={!busy} value={number} onChangeText={dial}/>
+ {!validPhone(clean)&&<Muted>Enter a 10-digit Indian number, or start with + and the country code.</Muted>}
+ <Field label="Source" maxLength={60} editable={!busy} value={source} onChangeText={from}/>
+ <Field label="Tags, separated by commas" autoCapitalize="none" maxLength={400} editable={!busy} value={tags} onChangeText={label}/>
+ {fields.map(f=>{
+   const v=values[f.id],put=(next?:string|boolean)=>set(old=>{const copy={...old};if(next===undefined)delete copy[f.id];else copy[f.id]=next;return copy})
+   if(f.kind==='checkbox'||f.kind==='select')return <View key={f.id} style={{gap:6}}><Body strong>{f.label}</Body><Row>
+     {(f.kind==='select'?f.options.map(o=>[o,o] as const):[['Yes',true],['No',false]] as const).map(([text,value])=><Tap key={text} label={text} hint={f.label+': '+text} selected={v===value} disabled={busy} press={()=>put(value)}/>)}
+     <Tap label="Not set" hint={f.label+': not set'} selected={v===undefined} disabled={busy} press={()=>put()}/></Row></View>
+   return <View key={f.id} style={{gap:4}}><Field label={f.label} placeholder={f.kind==='date'?'2027-01-15':f.kind==='link'?'https://':undefined} keyboardType={f.kind==='number'?'numeric':undefined} autoCapitalize={f.kind==='link'?'none':undefined} maxLength={500} editable={!busy} value={typeof v==='string'?v:''} onChangeText={put}/>{!!wrong(f)&&<Muted>{wrong(f)}</Muted>}</View>
+ })}
+ <Row><Tap tone="primary" label="Save details" disabled={busy||!name.trim()||!validPhone(clean)||fields.some(f=>!!wrong(f))} press={submit}/><Tap label="Cancel" disabled={busy} press={close}/></Row></Card>
+}
+function Assignment({lead,agents,address,busy,send}:{lead:Detail,agents:Member[],address:string,busy:boolean,send:Send}){
+ const [editing,toggle]=useState(false),[target,pick]=useState(lead.assigned??'')
+ return <Card><Heading>Assigned to</Heading><Body>{address}</Body>
+ {!editing?<Tap label="Change assignment" disabled={busy} press={()=>toggle(true)}/>:<>
+ <Row>{agents.map(m=><Tap key={m.member_id} label={m.address} hint={'Assign to '+m.address} selected={target===m.member_id} disabled={busy} press={()=>pick(m.member_id)}/>)}
+ <Tap label="Unassigned" selected={!target} disabled={busy} press={()=>pick('')}/></Row>
+ <Row><Tap tone="primary" label="Save assignment" disabled={busy||target===(lead.assigned??'')} press={()=>void send('assign_lead',{lead_id:lead.id,expected:lead.version,assignee:target||null})}/>
+ <Tap label="Cancel" disabled={busy} press={()=>{pick(lead.assigned??'');toggle(false)}}/></Row></>}
+ </Card>
+}
+function Timeline({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boolean,send:Send}){
+ const [note,edit]=useState('')
+ const request=useRef(requestId())
+ return <Card><Heading>Notes and activity</Heading>
+ {writer&&<><Field label="Private note" placeholder="Only your team sees this" multiline maxLength={2000} editable={!busy} value={note} onChangeText={edit} style={{minHeight:72,textAlignVertical:'top'}}/>
+ <Tap tone="primary" label="Add note" disabled={busy||!note.trim()} press={()=>void send('add_note',{lead:lead.id,request:request.current,note:note.trim()}).then(done=>{if(done){edit('');request.current=requestId()}})}/></>}
+ {lead.activity.map(a=><View key={a.id} style={{gap:2,padding:a.kind==='note'?12:0,borderRadius:12,backgroundColor:a.kind==='note'?color.amberSoft:'transparent'}}><Body>{a.body}</Body>
+ <Muted>{(a.mine===null?'System':a.mine?'You':'Teammate')+' · '+new Date(a.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Muted></View>)}
+ <Muted>Latest 50 entries</Muted></Card>
+}

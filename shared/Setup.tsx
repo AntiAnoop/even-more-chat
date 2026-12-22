@@ -1,0 +1,59 @@
+import React,{useState} from 'react'
+import {View} from 'react-native'
+import type {Scope} from './Leads'
+import {useLoad,useAction} from './data'
+import {kinds,loadConfig,outcomes,presets,type Config} from './crm'
+import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,Title} from './ui'
+
+type Stage={id?:string,name:string,outcome:typeof outcomes[number]}
+type Column={id?:string,label:string,kind:typeof kinds[number],options:string}
+const move=<T,>(list:T[],from:number,to:number)=>{const next=[...list];const [item]=next.splice(from,1);next.splice(to,0,item);return next}
+export default function Setup({client,workspace,denied}:Scope){
+ const {busy,problem,act}=useAction(denied)
+ const [saved,tell]=useState('')
+ const current=useLoad(()=>loadConfig(client,workspace),workspace)
+ const save=async(fn:string,args:Record<string,unknown>,done:string)=>{
+   tell('')
+   if(await act(async()=>{await client.rpc(fn,{workspace,expected:current.data?.version,...args}).throwOnError()}))tell(done)
+   current.reload()
+ }
+ return <><Title>Pipeline and fields</Title>
+ {!!problem&&<Notice>{problem}</Notice>}{!!saved&&<Notice tone="warn">{saved}</Notice>}
+ {current.failed?<Notice>Could not load settings. Refresh to check your access.</Notice>:!current.data?<Muted>Loading…</Muted>:<>
+ <Pipeline key={'p'+current.data.version} config={current.data} busy={busy} save={(stages,replacement)=>void save('save_pipeline',{stages,replacement},'Pipeline saved.')}/>
+ <Fields key={'f'+current.data.version} config={current.data} busy={busy} save={fields=>void save('save_fields',{fields},'Fields saved.')}/></>}</>
+}
+function Pipeline({config,busy,save}:{config:Config,busy:boolean,save:(stages:Stage[],replacement:string|null)=>void}){
+ const [stages,set]=useState<Stage[]>(config.stages),[target,pick]=useState('')
+ const names=stages.map(s=>s.name.trim()),removed=config.stages.filter(s=>!stages.some(n=>n.id===s.id||!n.id&&n.name.trim()===s.name))
+ const replacement=names.includes(target)?target:''
+ const valid=stages.length>0&&names.every(Boolean)&&new Set(names).size===names.length&&(!removed.length||!!replacement)
+ const change=(i:number,part:Partial<Stage>)=>set(stages.map((s,n)=>n===i?{...s,...part}:s))
+ return <Card><Heading>Pipeline stages</Heading><Muted>Start from an example or build your own. Nothing changes until you save.</Muted>
+ <Row>{Object.entries(presets).map(([name,list])=><Tap key={name} label={name} hint={'Use '+name+' example'} disabled={busy} press={()=>set(list.map(([stage,outcome])=>({id:config.stages.find(s=>s.name===stage)?.id,name:stage,outcome})))}/>)}</Row>
+ {stages.map((s,i)=><View key={i} style={{gap:8,paddingVertical:8}}>
+ <Field label={'Stage '+(i+1)} maxLength={40} editable={!busy} value={s.name} onChangeText={name=>change(i,{name})}/>
+ <Row>{outcomes.map(o=><Tap key={o} label={o==='open'?'In progress':o==='won'?'Won':'Lost'} hint={`Stage ${i+1} means ${o}`} selected={s.outcome===o} disabled={busy} press={()=>change(i,{outcome:o})}/>)}</Row>
+ <Row><Tap label="Up" hint={`Move stage ${i+1} up`} tone="quiet" disabled={busy||!i} press={()=>set(move(stages,i,i-1))}/><Tap label="Down" hint={`Move stage ${i+1} down`} tone="quiet" disabled={busy||i===stages.length-1} press={()=>set(move(stages,i,i+1))}/>
+ <Tap label="Remove" hint={`Remove stage ${i+1}`} tone="danger" disabled={busy||stages.length===1} press={()=>set(stages.filter((_,n)=>n!==i))}/></Row></View>)}
+ {stages.length<12&&<Tap label="Add stage" disabled={busy} press={()=>set([...stages,{name:'',outcome:'open'}])}/>}
+ {!!removed.length&&<><Notice tone="warn">{'You are removing '+removed.map(s=>s.name).join(', ')+'. Choose where leads in those stages should go.'}</Notice>
+ <Row>{names.filter(Boolean).map((n,i)=><Tap key={n+i} label={n} hint={'Move leads to '+n} selected={replacement===n} disabled={busy} press={()=>pick(n)}/>)}</Row></>}
+ <Tap tone="primary" label="Save pipeline" disabled={busy||!valid} press={()=>save(stages.map(s=>({...s,name:s.name.trim()})),removed.length?replacement:null)}/></Card>
+}
+function Fields({config,busy,save}:{config:Config,busy:boolean,save:(fields:(Omit<Column,'options'> & {options:string[]})[])=>void}){
+ const [columns,set]=useState<Column[]>(config.fields.map(f=>({...f,options:f.options.join(', ')})))
+ const options=(c:Column)=>c.kind==='select'?c.options.split(',').map(o=>o.trim()).filter(Boolean):[]
+ const labels=columns.map(c=>c.label.trim())
+ const valid=labels.every(Boolean)&&new Set(labels).size===labels.length&&columns.every(c=>c.kind!=='select'||options(c).length)
+ const change=(i:number,part:Partial<Column>)=>set(columns.map((c,n)=>n===i?{...c,...part}:c))
+ return <Card><Heading>Custom fields</Heading><Muted>Removing a field hides it but keeps its saved values. Add the same name and type to bring it back.</Muted>
+ {columns.map((c,i)=><View key={i} style={{gap:8,paddingVertical:8}}>
+ <Field label={'Field '+(i+1)} placeholder="Course, budget, city" maxLength={40} editable={!busy} value={c.label} onChangeText={label=>change(i,{label})}/>
+ {c.id?<Muted>{'Type: '+c.kind}</Muted>:<Row>{kinds.map(k=><Tap key={k} label={k} hint={`Field ${i+1} type ${k}`} selected={c.kind===k} disabled={busy} press={()=>change(i,{kind:k})}/>)}</Row>}
+ {c.kind==='select'&&<Field label={`Choices for field ${i+1}, separated by commas`} maxLength={1000} editable={!busy} value={c.options} onChangeText={o=>change(i,{options:o})}/>}
+ <Row><Tap label="Remove" hint={'Remove field '+(i+1)} tone="danger" disabled={busy} press={()=>set(columns.filter((_,n)=>n!==i))}/></Row></View>)}
+ {columns.length<30&&<Tap label="Add field" disabled={busy} press={()=>set([...columns,{label:'',kind:'text',options:''}])}/>}
+ {!columns.length&&<Body>No custom fields yet.</Body>}
+ <Tap tone="primary" label="Save fields" disabled={busy||!valid} press={()=>save(columns.map(c=>({...c,label:c.label.trim(),options:options(c)})))}/></Card>
+}
