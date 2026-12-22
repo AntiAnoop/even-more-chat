@@ -40,3 +40,4 @@ P1C migration 011 rotates eligible workspaces within priority classes. tests/fai
 P1C synthetic restore drill passed locally. Hosted data, media, secret recovery and offsite backup verification remain pending.
 P1C quota tests passed locally for 100 serialized requests, limits, duplicate keys, ambiguous outcomes, settlement, release and restricted access. Separate PostgreSQL session test pending CI.
 P1C quota concurrency passed in CI with 100 requests and exactly 10 reservations. Local synthetic reply tests cover atomic rollback, duplicate keys, opt-outs, crash holds and late confirmation. No live adapter.
+P1C fake provider passed local lost confirmation, rejection, timeout, database restore and repeat invocation checks.

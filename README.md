@@ -64,3 +64,7 @@ Only mapped synthetic numbers can enqueue events. The application rejects unsign
 Run npm run fake:worker after ingestion to process up to 50 pending synthetic jobs. An interrupted claim becomes eligible after 30 seconds. The worker retains completed jobs for deduplication. Opt-outs remain effective when older text arrives. The worker only processes synthetic local data.
 The synthetic worker delays processing retries by 2, 4, 8 and 16 seconds. After five failed or expired claims the job stays available for inspection without automatic retry. A later worker run is needed for delayed work. failed_opt_outs counts unresolved opt-outs separately. Keep outbound disabled until suppression is verified.
 The local worker prioritizes eligible opt-outs, then rotates among ready workspaces within each priority. Delayed retries and active leases do not consume turns.
+
+### Simulate a lost reply confirmation
+
+Run `npm run fake:ingest`, then `npm run fake:reply` twice. The reply command processes up to 50 inbound jobs and targets the latest synthetic conversation. It initializes a ten-unit daily local quota if no outbound policy exists. The first run simulates a lost confirmation and recovers the result from a stored receipt. Repeating the command for that conversation returns the existing state. An attempt without a receipt remains on hold. The simulator has no external provider connection.
