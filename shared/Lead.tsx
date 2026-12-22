@@ -4,6 +4,7 @@ import {z} from 'zod'
 import type {Member} from './Team'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
+import {CameFrom} from './Ads'
 import {saveFile} from './files'
 import {detail,dueIn,dueText,late,phone,requestId,validPhone,type Config,type CustomField,type Detail} from './crm'
 import {Screen} from './Shell'
@@ -30,6 +31,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  <Card style={{alignItems:'center',paddingVertical:24}}><Avatar name={lead.name} size={96}/><Title>{lead.name}</Title><View style={{flexDirection:'row',flexWrap:'wrap',gap:8,justifyContent:'center'}}><Pill label={lead.stage}/>{lead.tags.map(t=><Pill key={t} tone="warn" label={t}/>)}</View>
  {message&&<Tap tone="primary" label="Message" press={()=>message(id)}/>}</Card>
  <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
+ <CameFrom client={client} workspace={workspace} lead={id}/>
  <Tasks lead={lead} writer={writer} busy={busy} send={send}/>
  {editing?<Edit key={lead.version} lead={lead} fields={config.fields} busy={busy} close={()=>edit(false)} save={async args=>{if(await send('update_lead',{lead:id,expected:lead.version,...args}))edit(false)}}/>:
  <Card><Row between><Heading>Details</Heading>{writer&&<Tap label="Edit" hint="Edit details" tone="quiet" press={()=>edit(true)}/>}</Row>

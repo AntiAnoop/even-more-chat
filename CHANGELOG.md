@@ -33,3 +33,4 @@ Automations can send an approved template when the reply window is closed or the
 Approve, decline or pause customer workspaces, with five places.
 Reset a forgotten password with an e-mailed code. Recover a lost authenticator with one-time codes. Signed-out devices lose access immediately.
 Closer WhatsApp look: its exact colours, lighter text, thin outlines, floating message box, coloured profile pictures, icon-only side bar and smooth movement.
+Meta ad leads in practice mode: forms with an agent for new leads, results by campaign, and the ad shown on each lead.

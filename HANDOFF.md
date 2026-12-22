@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop, with the closer WhatsApp-style design, team notes, template pictures, template steps, customer approvals and account recovery (migrations 031 to 036).
+- **Based on:** develop, with the closer WhatsApp-style design, team notes, template pictures, template steps, customer approvals, account recovery and practice Meta ad leads (migrations 031 to 037).
 - **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -38,6 +38,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Send template step (migration 034): writes when the reply window is closed or no chat exists. `outbound_intents.thread_id` can now be null. A published automation pins a fingerprint of the template, so a new template column with a default stops it until it is published again. `crm_fake.template_block` holds every send rule.
 - Customer approvals (migration 035): operators are added by direct SQL only, see docs/api.md. Five places. Pausing cancels waiting messages, pauses campaigns and turns automations off. In the demo: `operator@demo.test`.
 - Account recovery (migration 036): password reset by e-mailed code, and one-time recovery codes for a lost authenticator. `session_level()` reads the live Auth session on every check, so signed-out devices lose access at once. A new sign-in method must be added there.
+- Meta ad leads (migration 037): practice mode, owner page in `shared/Ads.tsx`. `crm_fake.receive_ad_lead` is the one way in: once per submission ID, same phone joins the existing lead, a rule on each form picks the agent, refusals stay listed, and it never grants consent. Merging and erasing are handled by a trigger on `leads`. No Meta call exists. A live connection needs P0, then a signed webhook that stores each event first and calls the same function. Still missing: mapping extra form answers to custom fields, and tracking of ads that open a WhatsApp chat.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
