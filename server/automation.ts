@@ -18,6 +18,12 @@ export async function runAutomations(db:Db,limit=50){
  for(const r of rows)await db.query('select crm_fake.advance_run($1,$2,null)',[r.tenant_id,r.id])
  return {events,advanced:rows.length}
 }
+// Clears old text and deletes workspaces closed for more than 30 days.
+export async function tidy(db:Db){
+ const {cleaned}=(await db.query<{cleaned:number}>('select crm_fake.clean_up(500) cleaned')).rows[0]
+ const {deleted}=(await db.query<{deleted:string|null}>('select crm_fake.delete_closed() deleted')).rows[0]
+ return {cleaned,deleted}
+}
 // Automations, then replies, campaigns and webhooks. Webhooks use the simulated sender, so nothing leaves this machine.
 export async function simulatorRound(db:Db){
  const automations=await runAutomations(db)

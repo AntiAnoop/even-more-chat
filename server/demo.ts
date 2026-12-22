@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {PGlite,type Transaction} from '@electric-sql/pglite'
 import {z} from 'zod'
-import {simulatorRound} from './automation.ts'
+import {simulatorRound,tidy} from './automation.ts'
 
 // Signed-in demo without Docker. It runs the real migrations in memory and
 // imitates only the Supabase calls this app makes. It is NOT an auth server:
@@ -96,7 +96,7 @@ async function rpc(tx:Transaction,name:string,body:Record<string,unknown>){
  return kind.proretset?rows:rows[0].v
 }
 
-export async function startDemo({port=54321,origin='http://127.0.0.1:5173'}={}){
+export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every=2500}={}){
  const demo=await demoDatabase()
  const sessions=new Map<string,string>()
  const account=(email:string)=>({id:demo.ids[email],email,email_confirmed_at:new Date().toISOString(),aud:'authenticated',app_metadata:{},user_metadata:{}})
@@ -127,7 +127,7 @@ export async function startDemo({port=54321,origin='http://127.0.0.1:5173'}={}){
    }
  })
  await new Promise<void>((resolve,reject)=>{server.once('error',reject).listen(port,'127.0.0.1',()=>resolve())})
- const timer=setInterval(()=>{void simulatorRound(demo.db).catch(()=>console.error('Simulator failed'))},2500)
+ const timer=setInterval(()=>{void simulatorRound(demo.db).then(()=>tidy(demo.db)).catch(()=>console.error('Simulator failed'))},every)
  return {...demo,close:async()=>{clearInterval(timer);server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await demo.db.close()}}
 }
 

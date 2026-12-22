@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef} from 'react'
 import {View,Text} from 'react-native'
-import {Body,Field,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
+import {Body,Field,Muted,Notice,Pill,Row,Tap,Title,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 
@@ -100,7 +100,7 @@ export default function Thread({client,workspace,id,title,back,status}:Props){
  {data.items.map(m=>{
    const mine=m.direction==='out'
    return <View key={m.direction+m.id} style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:'86%',padding:12,borderRadius:16,borderBottomRightRadius:mine?4:16,borderBottomLeftRadius:mine?16:4,gap:4,backgroundColor:mine?color.mine:color.white,borderWidth:1,borderColor:color.line}}>
-   <Body>{m.body}</Body>
+   <Body>{cleared(m.body)}</Body>
    <Text style={{fontSize:12,color:color.muted}}>{(m.bot?'Bot':mine?'Team':title)+' · '+new Date(m.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Text>
    {m.state&&<Text style={{fontSize:13,fontWeight:'600',color:m.state==='unknown'||m.state==='cancelled'?color.red:color.green}}>{labels[m.state]}</Text>}
    </View>

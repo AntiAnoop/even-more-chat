@@ -18,7 +18,7 @@ export type Workflow=z.infer<typeof workflows>[number]
 export const trial=z.object({end:z.string(),trace:z.array(z.object({step:z.number(),type:z.string(),text:z.string().nullable()}))})
 export const stepNames:Record<Step['type'],string>={message:'Send message',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',handoff:'Hand to a person'}
 export const endings:Record<string,string>={ready:'Starting',waiting:'Waiting',asking:'Waiting for an answer',done:'Finished',handed_off:'Handed to a person',stopped:'Stopped'}
-export const reasons:Record<string,string>={human_replied:'A person replied',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access'}
+export const reasons:Record<string,string>={human_replied:'A person replied',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed'}
 export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
  type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:{id,type}
 // IDs are kept when steps move, so jumps keep pointing at the same step.

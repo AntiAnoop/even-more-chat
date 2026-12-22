@@ -6,14 +6,14 @@ import {startDemo,people} from '../server/demo.ts'
 
 // The real app and the real SQL together, with made-up accounts and no mocks.
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY='local-demo-only'
-const demo=await startDemo()
+const demo=await startDemo({every:300})
 const web=await createServer({root:'web',server:{host:'127.0.0.1',port:5173,strictPort:true}})
 let browser
 // The simulator works in rounds, so refresh until the result appears.
 const until=async(session,refresh,found)=>{
- for(let i=0;i<20;i++){
+ for(let i=0;i<60;i++){
    await session.click(refresh)
-   try{await found().waitFor({timeout:1500});return}catch{/* Not there yet */}
+   try{await found().waitFor({timeout:400});return}catch{/* Not there yet */}
  }
  throw Error('Not shown after refreshing: '+found())
 }
@@ -184,8 +184,12 @@ try{
  await owner.page.getByRole('button',{name:'Open lead Hook Example'}).waitFor({state:'detached'})
  await owner.page.getByLabel('Search leads').waitFor()
  assert.equal((await demo.db.query("select 1 from leads where name='Hook Example'")).rows.length,0)
+ // Riya's new message also got a bot answer, so wait for it: one reply, one campaign message and two bot messages.
+ const sent=async()=>(await demo.db.query("select 1 from crm_fake.outbound_intents where state='sent' and run_id is not null")).rows.length
+ for(let n=0;n<100&&await sent()<2;n++)await owner.page.waitForTimeout(100)
+ assert.equal(await sent(),2)
  await owner.click('More');await owner.click('Usage')
- await owner.page.getByText(/3 used today/).waitFor()
+ await owner.page.getByText(/4 used today/).waitFor()
  const analyst=await open(people.analyst,360)
  await analyst.click('Open lead Mira Example')
  await analyst.page.getByText(/can view stages but not change/).waitFor()
@@ -194,6 +198,18 @@ try{
  await analyst.page.getByText('All leads by stage, now').waitFor()
  assert.equal(await analyst.page.getByText('Campaign messages').count(),0)
  await analyst.fits();await shot(analyst.page,'reports-phone')
+ // Closing comes last because it removes everyone's access.
+ await owner.click('More');await owner.click('Data and closing');await owner.click('Time zone Dubai')
+ // The buttons unlock once the change is stored.
+ await owner.page.locator('[aria-label="Time zone Dubai"]:not([aria-disabled="true"])').waitFor()
+ for(let n=0;n<20&&(await demo.db.query("select 1 from tenants where time_zone='Asia/Dubai'")).rows.length===0;n++)await owner.page.waitForTimeout(100)
+ assert.equal((await demo.db.query("select 1 from tenants where time_zone='Asia/Dubai'")).rows.length,1)
+ const [everything]=await Promise.all([owner.page.waitForEvent('download'),owner.click('Export workspace data')])
+ assert.equal(everything.suggestedFilename(),'workspace-data.json')
+ await owner.click('Close workspace');assert.equal(await owner.page.getByRole('button',{name:'Close it',exact:true}).isDisabled(),true)
+ await owner.page.getByLabel('Type Demo Academy to confirm').fill('Demo Academy');await owner.fits();await shot(owner.page,'closing-desktop');await owner.click('Close it')
+ await owner.page.getByText('This workspace is closed').waitFor();await owner.fits();await shot(owner.page,'closed-desktop')
+ await owner.click('Reopen workspace');await owner.page.getByRole('button',{name:'Close workspace',exact:true}).waitFor()
  assert.deepEqual([agent.errors,owner.errors,analyst.errors,manager.errors],[[],[],[],[]])
  console.log('PASS signed-in demo as agent, owner and analyst')
 }finally{await browser?.close();await web.close();await demo.close()}

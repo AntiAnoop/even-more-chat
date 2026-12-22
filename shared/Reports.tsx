@@ -6,7 +6,7 @@ import {endings} from './automation'
 import {Body,Card,Heading,Muted,Notice,Row,Tap,Title,color} from './ui'
 
 const tally=z.record(z.string(),z.number())
-const report=z.object({added:z.number(),won:z.number(),total:z.number(),daily:z.array(z.object({day:z.string(),n:z.number()})),stages:z.array(z.object({name:z.string(),n:z.number()})),
+const report=z.object({zone:z.string(),added:z.number(),won:z.number(),total:z.number(),daily:z.array(z.object({day:z.string(),n:z.number()})),stages:z.array(z.object({name:z.string(),n:z.number()})),
  sources:z.array(z.object({name:z.string(),n:z.number(),won:z.number()})),replies:z.number(),median_minutes:z.number().nullable(),unanswered:z.number(),overdue:z.number(),
  members:z.array(z.object({name:z.string(),leads:z.number(),replies:z.number(),won:z.number()})).nullable(),campaigns:tally.nullable(),automations:tally.nullable()})
 const sends:Record<string,string>={pending:'Waiting',sending:'Sending',sent:'Accepted by simulator',rejected:'Rejected',unknown:'Not confirmed',skipped:'Skipped',cancelled:'Cancelled'}
@@ -37,7 +37,7 @@ export default function Reports({client,workspace,role}:Session){
  const r=list.data
  return <><Row between><Title>Reports</Title><Tap label="Refresh" hint="Refresh Reports" tone="quiet" press={list.reload}/></Row>
  <Row>{[7,30,90].map(d=><Tap key={d} label={`${d} days`} selected={days===d} press={()=>choose(d)}/>)}</Row>
- <Muted>{role==='owner'?'All leads in this workspace.':'Only leads you can open.'} Days follow India time.</Muted>
+ <Muted>{role==='owner'?'All leads in this workspace.':'Only leads you can open.'}{r?` Days follow ${r.zone.split('/').at(-1)?.replace(/_/g,' ')} time.`:''}</Muted>
  {list.failed?<Notice>Could not load reports. Refresh to check your access.</Notice>:!r?<Muted>Loading…</Muted>:<>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}><Stat label="New leads" value={r.added}/><Stat label="Won from these" value={r.won} help={r.added?Math.round(r.won/r.added*100)+'% of new leads':undefined}/>
  <Stat label="Typical reply time" value={r.median_minutes===null?'No data':span(r.median_minutes)} help="Median, replies by people"/><Stat label="Waiting for a reply" value={r.unanswered} help="Now"/><Stat label="Overdue follow-ups" value={r.overdue} help="Now"/></View>
