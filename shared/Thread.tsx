@@ -35,8 +35,8 @@ const POLLS=20
 function requestId(){
  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16))
 }
-type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void}
-export default function Thread({client,workspace,id,title,back}:Props){
+type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void,status?:React.ReactNode}
+export default function Thread({client,workspace,id,title,back,status}:Props){
  const [data,setData]=useState<Data|null>(null)
  const [draft,edit]=useState(''),[notice,warn]=useState(''),[sending,lock]=useState(false)
  const [round,reload]=useState(0)
@@ -93,6 +93,7 @@ export default function Thread({client,workspace,id,title,back}:Props){
  return <View style={{gap:12}}>
  <Row between><Tap label="Back to Inbox" press={back}/><Tap label="Refresh messages" tone="quiet" press={refresh} disabled={sending}/></Row>
  <Row><Title>{title}</Title>{data?.reply==='opted_out'&&<Pill tone="bad" label="Opted out"/>}</Row>
+ {status}
  {!!notice&&<Notice>{notice}</Notice>}
  {!data?!notice&&<Muted>Loading…</Muted>:<>
  {!data.items.length&&<Body>No messages yet.</Body>}

@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop, through PR 24, then feature/p3-consent (PR 25), feature/p4-campaigns (PR 26), feature/p4-automation, feature/p5-reports, feature/p5-webhooks, feature/p5-privacy
+- **Based on:** develop, through PR 24, then feature/p3-consent (PR 25), feature/p4-campaigns (PR 26), feature/p4-automation, feature/p5-reports, feature/p5-webhooks, feature/p5-privacy (PR 28 holds all of P5), feature/inbox-done
 - **Phase:** P5, reports and integrations. P1, P3 and P4 are usable locally. Nothing is live.
 
 ## What works now
@@ -26,10 +26,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Reports and API keys (migration 022): `workspace_report` counts only leads the caller can see, in India time. API keys are owner-only, stored as a fingerprint, shown once, scoped, revocable and limited to 60 calls a minute. See docs/api.md. SQL-made IDs must use `public.stable_id`; a raw md5 fails the app's UUID validation.
 - Webhooks (migration 023): owner-only, IDs and stage only, six attempts, same ID on every retry. `simulatorRound` uses a simulated sender. `sendHttps` is written with private-network checks but is not connected, and its live request is untested. Secrets are stored readable in the private schema: move them to a vault before hosting.
 - Privacy (migration 024): owner-only `export_lead` and `erase_lead`. Erasing removes every row about the lead and blanks message text. A tombstone with IDs stays for reapplying after a restore, and a STOP is kept as a number fingerprint that `consent_state` checks. `tests/privacy.test.ts` searches every table, so any new table holding lead data must be added to `erase_lead`. No legal review has been done.
+- Conversations can be marked done (migration 025). Any new customer message reopens them. Open ones come first in the latest 50.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
-- macOS: `npm run check` (33 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
+- macOS: `npm run check` (34 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
 - The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits

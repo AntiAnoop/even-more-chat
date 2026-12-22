@@ -156,6 +156,15 @@ try{
  await demo.db.query("insert into leads(tenant_id,id,name) select tenant_id,gen_random_uuid(),'Hook Example' from leads limit 1")
  await until(owner,'Refresh Webhooks',()=>owner.page.getByText(/Lead added · Accepted/))
  await owner.fits();await shot(owner.page,'webhooks-desktop')
+ // Done moves a conversation out of the open list, and a new message brings it back.
+ await owner.click('Inbox');await owner.click('Open conversation with Riya Example');await owner.click('Mark as done')
+ const riya=owner.page.getByRole('button',{name:'Open conversation with Riya Example'})
+ await riya.waitFor({state:'detached'});await owner.click('Show done conversations');await riya.waitFor()
+ await owner.fits();await shot(owner.page,'done-desktop')
+ await demo.db.query(`select crm_fake.ingest(h.phone,gen_random_uuid(),h.contact,'text','One more question',now()) from crm_fake.threads h
+   join leads l on l.tenant_id=h.tenant_id and l.id=h.lead_id where l.name='Riya Example'`)
+ await demo.db.query('select crm_fake.finish(workspace,job,token) from crm_fake.claim_next()')
+ await owner.click('Show open conversations');await until(owner,'Refresh Inbox',()=>riya)
  // Export, then erase, the lead added for the webhook.
  await owner.click('Leads');await owner.page.getByLabel('Search leads').fill('hook')
  await owner.click('Open lead Hook Example')
