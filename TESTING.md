@@ -33,3 +33,4 @@ Evidence: https://github.com/AntiAnoop/whatsapp-crm/actions/runs/51071271336 pas
 PR #2 integration evidence https://github.com/AntiAnoop/whatsapp-crm/actions/runs/51073663150. See README for manual owner and agent checks.
 Run node tests/browser.cjs with Chrome installed and port 5173 free. The isolated 360px owner smoke test uses mocked API responses. CI separately verifies real local Auth and SQL.
 tests/access.test.ts applies the full migration chain. tests/local-auth.mjs verifies role changes on an existing account. Browser smoke covers lead, team and history tabs.
+The local-auth.mjs integration also starts Vite on 127.0.0.1:5173 and headless Chrome. Close any existing development server on that port before the isolated test. No real credentials are required.

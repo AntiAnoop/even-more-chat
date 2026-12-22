@@ -1,3 +1,4 @@
+import {sessionBrowser} from './session-browser.mjs'
 import {TOTP} from 'otpauth'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -38,9 +39,10 @@ async function account(){
  const refreshed=await client.auth.refreshSession()
  assert.ifError(refreshed.error)
  assert.equal(refreshed.data.user.id,login.data.user.id)
- return client
+ return {client,credentials}
 }
-const owner=await account(), outsider=await account()
+const {client:owner,credentials:ownerLogin}=await account()
+const {client:outsider,credentials:memberLogin}=await account()
 const {data:id,error}=await owner.rpc('create_workspace',{workspace_name:'Synthetic school'})
 assert.ifError(error)
 assert.ok(id)
@@ -115,6 +117,7 @@ await new Promise((resolve,reject)=>{
    if(status==='CHANNEL_ERROR'){clearTimeout(timer);reject(Error('Realtime join failed'))}
  })
 })
+await sessionBrowser({key,member:memberLogin,owner:ownerLogin,generator,revoke:async()=>{
 assert.ifError((await owner.rpc('remove_agent',{workspace:id,target:agent.id,pending:false})).error)
 assert.deepEqual(await read(outsider),[])
 assert.deepEqual(await list(),[])
@@ -123,6 +126,7 @@ assert.notEqual(after,before)
 for(let i=0;i<100&&received?.revision!==after;i++)await new Promise(resolve=>setTimeout(resolve,150))
 assert.deepEqual(received,{user_id:agent.id,revision:after})
 await outsider.removeChannel(channel)
-await owner.auth.signOut()
+await owner.auth.signOut({scope:'local'})
+}})
 await outsider.auth.signOut()
 console.log('Local signup, confirmation, renewal, concurrent acceptance and revocation passed')

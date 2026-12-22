@@ -32,3 +32,9 @@ Scheduled run started 2026-12-22 14:37 UTC. Branch feature/p1b-revoke. Migration
 
 Next P1B work: verify returning-owner MFA in a new session, test stale views in a browser against the isolated stack, and bound background activity across tabs. Avoid deploying to hosted environments.
 Initial CI 51084910379 observed a changed SQL revision without a websocket event. Use postgres_changes_options.wait so SUBSCRIBED indicates replication readiness before the test revokes access.
+
+## P1B returning sessions, based on 23b2733
+
+Scheduled run started 2026-12-22 14:48 UTC. Branch feature/p1b-session-tests. shared/Root.tsx pauses access subscriptions and revision checks in hidden tabs and background apps. tests/session-browser.mjs uses disposable local identities from tests/local-auth.mjs in separate Chrome contexts. It exercises a visible lead disappearing on revocation and returning owner verification using an existing factor, then checks sign-out. Credentials and generated codes remain in memory. Requires local Supabase, Chrome, and port 5173 available. npm run check (8 tests and web), syntax checks and mock Chrome passed locally. Check PR CI for integration evidence.
+
+Next: test MFA challenge failure handling, idle cleanup and offline resume. Add explicit recovery guidance for local test users. Do not enable hosted enrollment or live provider actions.
