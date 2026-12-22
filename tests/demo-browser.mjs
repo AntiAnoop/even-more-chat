@@ -6,14 +6,14 @@ import {startDemo,people} from '../server/demo.ts'
 
 // The real app and the real SQL together, with made-up accounts and no mocks.
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY='local-demo-only'
-const demo=await startDemo()
+const demo=await startDemo({every:300})
 const web=await createServer({root:'web',server:{host:'127.0.0.1',port:5173,strictPort:true}})
 let browser
 // The simulator works in rounds, so refresh until the result appears.
 const until=async(session,refresh,found)=>{
- for(let i=0;i<20;i++){
+ for(let i=0;i<60;i++){
    await session.click(refresh)
-   try{await found().waitFor({timeout:1500});return}catch{/* Not there yet */}
+   try{await found().waitFor({timeout:400});return}catch{/* Not there yet */}
  }
  throw Error('Not shown after refreshing: '+found())
 }
@@ -111,7 +111,11 @@ try{
  assert.match(csv,/Tara Example,\+919811111111,Inquiry,CSV import,,unknown,.*MBA/);assert.match(csv,/Mira Example.*granted/)
  // Template, simulated approval, campaign preview and send.
  await owner.click('More');await owner.click('Templates');await owner.click('Start from Admissions open')
- await owner.click('Save draft');await owner.click('Submit admissions_open')
+ await owner.click('Add website link')
+ await owner.page.getByLabel('Button 3: link text').fill('See courses');await owner.page.getByLabel('Website address').fill('http://example.com')
+ assert.equal(await owner.page.getByRole('button',{name:'Save draft'}).isDisabled(),true)
+ await owner.page.getByLabel('Website address').fill('https://example.com/courses');await owner.fits();await shot(owner.page,'template-desktop')
+ await owner.click('Save draft');await owner.page.getByText('See courses',{exact:true}).waitFor();await owner.click('Submit admissions_open')
  await until(owner,'Refresh Templates',()=>owner.page.getByText('Approved (simulated)'))
  await owner.click('More');await owner.click('Campaigns');await owner.click('New campaign')
  await owner.page.getByLabel('Campaign name').fill('January intake')
@@ -119,6 +123,7 @@ try{
  await owner.click('Save and check audience')
  await owner.page.getByText('1 lead will receive this').waitFor()
  await owner.page.getByText(/Hello Mira Example, admissions for MBA are open/).waitFor()
+ await owner.page.getByText('Talk to a counsellor',{exact:true}).waitFor()
  await owner.page.getByText('Not included · No marketing permission recorded: 1').waitFor()
  await owner.fits();await shot(owner.page,'campaign-desktop')
  await owner.click('Confirm for 1 lead')
@@ -184,8 +189,12 @@ try{
  await owner.page.getByRole('button',{name:'Open lead Hook Example'}).waitFor({state:'detached'})
  await owner.page.getByLabel('Search leads').waitFor()
  assert.equal((await demo.db.query("select 1 from leads where name='Hook Example'")).rows.length,0)
+ // Riya's new message also got a bot answer, so wait for it: one reply, one campaign message and two bot messages.
+ const sent=async()=>(await demo.db.query("select 1 from crm_fake.outbound_intents where state='sent' and run_id is not null")).rows.length
+ for(let n=0;n<100&&await sent()<2;n++)await owner.page.waitForTimeout(100)
+ assert.equal(await sent(),2)
  await owner.click('More');await owner.click('Usage')
- await owner.page.getByText(/3 used today/).waitFor()
+ await owner.page.getByText(/4 used today/).waitFor()
  const analyst=await open(people.analyst,360)
  await analyst.click('Open lead Mira Example')
  await analyst.page.getByText(/can view stages but not change/).waitFor()
@@ -194,6 +203,32 @@ try{
  await analyst.page.getByText('All leads by stage, now').waitFor()
  assert.equal(await analyst.page.getByText('Campaign messages').count(),0)
  await analyst.fits();await shot(analyst.page,'reports-phone')
+ // After the bot steps, because a person's reply keeps bots quiet for a day.
+ // A reply that was never confirmed is settled by the owner, and older messages load on request.
+ await owner.click('Inbox');await owner.click('Open conversation with Arjun Example')
+ await owner.page.getByLabel('Reply',{exact:true}).fill('/timeout');await owner.click('Send reply')
+ await owner.page.getByText(/Not confirmed/).waitFor()
+ await owner.click('Settle this reply');await owner.fits();await shot(owner.page,'settle-desktop')
+ await owner.click('They did not');await owner.page.getByText('Not sent',{exact:true}).waitFor()
+ await demo.db.query(`with t as (select h.* from crm_fake.threads h join leads l on l.id=h.lead_id where l.name='Arjun Example'),
+   added as (insert into crm_fake.inbound(tenant_id,phone,external_id,contact,kind,body,occurred_at) select tenant_id,phone,gen_random_uuid(),contact,'text','Earlier '||n,now()-make_interval(hours=>2,mins=>n) from t,generate_series(1,60) n returning tenant_id,id)
+   insert into crm_fake.messages(tenant_id,thread_id,inbound_id) select added.tenant_id,t.id,added.id from added,t`)
+ await owner.click('Refresh messages');await owner.click('Load older messages')
+ await owner.page.getByText('Earlier 60',{exact:true}).waitFor()
+ assert.equal(await owner.page.getByText(/^Earlier \d+$/).count(),60);assert.equal(await owner.page.getByRole('button',{name:'Load older messages'}).count(),0)
+ await owner.click('Back to Inbox')
+ // Closing comes last because it removes everyone's access.
+ await owner.click('More');await owner.click('Data and closing');await owner.click('Time zone Dubai')
+ // The buttons unlock once the change is stored.
+ await owner.page.locator('[aria-label="Time zone Dubai"]:not([aria-disabled="true"])').waitFor()
+ for(let n=0;n<20&&(await demo.db.query("select 1 from tenants where time_zone='Asia/Dubai'")).rows.length===0;n++)await owner.page.waitForTimeout(100)
+ assert.equal((await demo.db.query("select 1 from tenants where time_zone='Asia/Dubai'")).rows.length,1)
+ const [everything]=await Promise.all([owner.page.waitForEvent('download'),owner.click('Export workspace data')])
+ assert.equal(everything.suggestedFilename(),'workspace-data.json')
+ await owner.click('Close workspace');assert.equal(await owner.page.getByRole('button',{name:'Close it',exact:true}).isDisabled(),true)
+ await owner.page.getByLabel('Type Demo Academy to confirm').fill('Demo Academy');await owner.fits();await shot(owner.page,'closing-desktop');await owner.click('Close it')
+ await owner.page.getByText('This workspace is closed').waitFor();await owner.fits();await shot(owner.page,'closed-desktop')
+ await owner.click('Reopen workspace');await owner.page.getByRole('button',{name:'Close workspace',exact:true}).waitFor()
  assert.deepEqual([agent.errors,owner.errors,analyst.errors,manager.errors],[[],[],[],[]])
  console.log('PASS signed-in demo as agent, owner and analyst')
 }finally{await browser?.close();await web.close();await demo.close()}

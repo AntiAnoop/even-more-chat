@@ -2,8 +2,8 @@
 
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
-- **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop, with everything through feature/inbox-done. No other branch has unmerged work.
+- **Updated:** 23 December 2026, Claude Code
+- **Based on:** develop, with everything through feature/template-buttons (PR 32). No other branch has unmerged work.
 - **Phase:** P5, reports and integrations. P1, P3 and P4 are usable locally. Nothing is live.
 
 ## What works now
@@ -27,21 +27,27 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Webhooks (migration 023): owner-only, IDs and stage only, six attempts, same ID on every retry. `simulatorRound` uses a simulated sender. `sendHttps` is written with private-network checks but is not connected, and its live request is untested. Secrets are stored readable in the private schema: move them to a vault before hosting.
 - Privacy (migration 024): owner-only `export_lead` and `erase_lead`. Erasing removes every row about the lead and blanks message text. A tombstone with IDs stays for reapplying after a restore, and a STOP is kept as a number fingerprint that `consent_state` checks. `tests/privacy.test.ts` searches every table, so any new table holding lead data must be added to `erase_lead`. No legal review has been done.
 - Conversations can be marked done (migration 025). Any new customer message reopens them. Open ones come first in the latest 50.
+- Duplicates (migrations 026 and 030): owner-only `list_duplicates` and `merge_leads`, exact same phone only. Everything moves to the kept lead, values that differ are listed in its activity, and a tombstone blocks the old ID. A new table with `lead_id` must be added to `merge_leads` as well as `erase_lead`; the tests check both.
+- Workspace data (migration 027): time zone for reports and automation hours, message text kept 30 to 365 days (default 90), full export, closing with 30 days to reopen, then permanent deletion of every row with that `tenant_id`. `tidy` in `server/automation.ts` does the clean-up and deletion, and a hosted worker must run it. It calls `settle_closed` first, because units held by unconfirmed messages also count in the limit shared by every workspace; `delete_closed` refuses to run while any are held. Triggers named `open_only` refuse new work in a closed workspace.
+- Reply review (migration 028): older messages load 50 at a time. Owners and managers can record whether an unconfirmed reply arrived. It never sends, and a provider receipt wins.
+- Template buttons (migration 029): up to three, quick replies and one https link. Stored on the template, so they freeze when it is submitted. Tapping a button is not simulated.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
-- macOS: `npm run check` (34 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium. Android and iOS bundles were exported before the conversation status change.
+- macOS: `npm run check` (41 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium, and Android and iOS bundle export.
 - The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
 - Accepted means the simulator took the reply. Delivered and read states do not exist yet.
-- A reply left uncertain stays held. There is no operator screen to resolve it.
-- A conversation shows its latest 50 messages. No paging.
+- Uncertain campaign messages stay held. Only replies can be settled by hand.
+- The workspace export leaves out conversations that are not linked to a lead.
+- Daily limits still reset at midnight UTC, whatever the workspace time zone.
+- Deleting a closed workspace leaves sign-in accounts, because a person can belong to other workspaces.
 - No physical phone test. Mobile evidence is JavaScript export only.
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-P5: closing a workspace with export first, retention of old messages and delivery logs. Then the open gaps in PROGRESS.md. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
+The local gaps left in PROGRESS.md: phone file picker, conversation notes, media in templates, template steps in automations, account recovery and the operator approval screen. Live work needs P0. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
 
 ## Checks
 See TESTING.md.

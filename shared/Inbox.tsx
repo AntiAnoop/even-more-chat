@@ -4,7 +4,7 @@ import {z} from 'zod'
 import Thread from './Thread'
 import {wide} from './Shell'
 import {useAction,useLoad,type Session} from './data'
-import {Avatar,Card,Empty,Field,Muted,Notice,Pill,Row,Tap,Title,color,when} from './ui'
+import {Avatar,Card,Empty,Field,Muted,Notice,Pill,Row,Tap,Title,cleared,color,when} from './ui'
 
 const inbox=z.array(z.object({thread_id:z.uuid(),lead_name:z.string().nullable(),last_inbound:z.iso.datetime({offset:true}),preview:z.string().nullable(),opted_out:z.boolean(),done:z.boolean().default(false)}))
 export default function Inbox({client,workspace,open,show}:Session & {open:string,show:(id:string)=>void}){
@@ -36,7 +36,7 @@ export default function Inbox({client,workspace,open,show}:Session & {open:strin
    <Avatar name={name}/>
    <View style={{flex:1,gap:3}}>
    <View style={{flexDirection:'row',gap:8,justifyContent:'space-between'}}><Text numberOfLines={1} style={{flex:1,fontSize:16,fontWeight:'600',color:color.ink}}>{name}</Text><Muted>{when(t.last_inbound)}</Muted></View>
-   <Muted lines={1}>{t.preview??'No message preview'}</Muted>
+   <Muted lines={1}>{cleared(t.preview??'No message preview')}</Muted>
    {t.opted_out&&<Pill tone="bad" label="Opted out"/>}
    </View></Pressable>
  })}</Card>}

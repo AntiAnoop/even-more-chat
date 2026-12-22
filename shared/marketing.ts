@@ -1,5 +1,8 @@
 import {z} from 'zod'
-export const templates=z.array(z.object({id:z.uuid(),name:z.string(),language:z.string(),category:z.enum(['marketing','utility']),body:z.string(),samples:z.record(z.string(),z.string()),state:z.enum(['draft','pending','approved','rejected']),reason:z.string().nullable(),version:z.number(),variables:z.array(z.string())}))
+const button=z.union([z.object({type:z.literal('reply'),text:z.string()}),z.object({type:z.literal('link'),text:z.string(),url:z.string()})])
+export type Button=z.infer<typeof button>
+export const goodLink=(url:string)=>/^https:\/\/[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/[^\s{}<>"]*)?$/.test(url)
+export const templates=z.array(z.object({id:z.uuid(),name:z.string(),language:z.string(),category:z.enum(['marketing','utility']),body:z.string(),samples:z.record(z.string(),z.string()),buttons:z.array(button).default([]),state:z.enum(['draft','pending','approved','rejected']),reason:z.string().nullable(),version:z.number(),variables:z.array(z.string())}))
 export type Template=z.infer<typeof templates>[number]
 const rule=z.union([z.object({from:z.literal('name')}),z.object({from:z.literal('text'),text:z.string()}),z.object({from:z.literal('field'),field:z.uuid()})])
 export type Rule=z.infer<typeof rule>
@@ -14,7 +17,7 @@ export const badBraces=(body:string)=>/\{\{|\}\}/.test(body.replace(/\{\{[a-z_]{
 export const words=(name:string)=>name.replace(/_/g,' ')
 export const whyNot:Record<string,string>={opted_out:'Customer opted out',no_phone:'No phone number',no_consent:'No marketing permission recorded',missing_data:'Missing information for the message',same_phone:'Same phone number as another lead',phone_changed:'Phone number changed after confirmation',access_changed:'The campaign owner lost access to the lead',template_unavailable:'Template is no longer approved'}
 // Original starting drafts. They still need review like any other template.
-export const starters:Record<string,{name:string,category:'marketing'|'utility',body:string,samples:Record<string,string>}>={
- 'Admissions open':{name:'admissions_open',category:'marketing',body:'Hello {{name}}, admissions for {{course}} are open. Reply to this message to talk to a counsellor. Send STOP to opt out.',samples:{name:'Mira',course:'BBA'}},
- 'Site visit invite':{name:'site_visit_invite',category:'marketing',body:'Hello {{name}}, would you like to visit {{project}} this weekend? Reply with a time that suits you. Send STOP to opt out.',samples:{name:'Arjun',project:'Green Park'}},
- 'Appointment reminder':{name:'appointment_reminder',category:'utility',body:'Hello {{name}}, this is a reminder of your appointment on {{date}}. Reply if you need to change it.',samples:{name:'Sana',date:'5 January, 11 am'}}}
+export const starters:Record<string,{name:string,category:'marketing'|'utility',body:string,samples:Record<string,string>,buttons:Button[]}>={
+ 'Admissions open':{name:'admissions_open',category:'marketing',body:'Hello {{name}}, admissions for {{course}} are open. Reply to this message to talk to a counsellor. Send STOP to opt out.',samples:{name:'Mira',course:'BBA'},buttons:[{type:'reply',text:'Talk to a counsellor'},{type:'reply',text:'STOP'}]},
+ 'Site visit invite':{name:'site_visit_invite',category:'marketing',body:'Hello {{name}}, would you like to visit {{project}} this weekend? Reply with a time that suits you. Send STOP to opt out.',samples:{name:'Arjun',project:'Green Park'},buttons:[{type:'reply',text:'Book a visit'},{type:'reply',text:'STOP'}]},
+ 'Appointment reminder':{name:'appointment_reminder',category:'utility',body:'Hello {{name}}, this is a reminder of your appointment on {{date}}. Reply if you need to change it.',samples:{name:'Sana',date:'5 January, 11 am'},buttons:[{type:'reply',text:'Confirm'},{type:'reply',text:'Change time'}]}}

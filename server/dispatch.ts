@@ -1,6 +1,6 @@
 import pg from 'pg'
 import type {Db} from './fake-provider.ts'
-import {simulatorRound} from './automation.ts'
+import {simulatorRound,tidy} from './automation.ts'
 
 // Simulator for the local Supabase stack. The address is fixed to loopback and
 // uses the public default password of that disposable stack. Never add a URL option.
@@ -22,6 +22,8 @@ if(import.meta.main){
  try{
    while(running){
      const {reconciled,outcomes,campaigns}=await simulatorRound(db)
+     const {cleaned,deleted}=await tidy(db)
+     if(cleaned||deleted)console.log({cleaned,deleted})
      if(reconciled||Object.keys({...outcomes,...campaigns}).length)console.log({reconciled,outcomes,campaigns})
      await new Promise(resolve=>setTimeout(resolve,2000))
    }

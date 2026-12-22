@@ -20,6 +20,8 @@ export function Title({children}:{children:React.ReactNode}){
 export function Heading({children}:{children:React.ReactNode}){
  return <Text accessibilityRole="header" style={{fontSize:17,fontWeight:'600',color:color.ink}}>{children}</Text>
 }
+// Text cleared by retention or erasure is stored as a marker.
+export const cleared=(text:string)=>text==='[removed]'||text==='[erased]'?'Message text removed':text
 export function Body({children,strong=false}:{children:React.ReactNode,strong?:boolean}){
  return <Text style={{fontSize:16,color:color.ink,fontWeight:strong?'600':'400'}}>{children}</Text>
 }

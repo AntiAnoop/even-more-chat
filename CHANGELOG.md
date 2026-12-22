@@ -21,3 +21,7 @@ P5 role-scoped reports, and lead API keys with a short guide.
 P5 signed webhooks with retries, secret change and a delivery log. Practice mode sends nothing.
 P5 export and erase one lead's personal data, with STOP remembered.
 Inbox: mark a conversation as done, with automatic reopening.
+Find and merge duplicate leads with the same phone number.
+Workspace time zone, automatic removal of old message text, full export, and closing a workspace with 30 days to reopen.
+Settle replies that were never confirmed, and load older messages.
+Quick reply and website buttons on message templates.
