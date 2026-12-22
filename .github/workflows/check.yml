@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 24
+          package-manager-cache: false
       - run: npm install -g pnpm@10.28.0 --ignore-scripts
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm audit --audit-level high
@@ -31,3 +32,4 @@ jobs:
           npx -y supabase@3.7.0 start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
           export LOCAL_ANON_KEY="$(npx -y supabase@3.7.0 status -o json | jq -r '.ANON_KEY // .PUBLISHABLE_KEY')"
           node tests/local-auth.mjs
+
