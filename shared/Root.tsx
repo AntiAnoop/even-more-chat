@@ -1,3 +1,4 @@
+import Access from './Access'
 import React,{useState,useEffect,useRef} from 'react'
 import {AppState,Platform,Text,TextInput,View,Button,ScrollView} from 'react-native'
 import {createClient} from '@supabase/supabase-js'
@@ -6,7 +7,7 @@ import App from './App'
 
 type Vault={read():Promise<string|null>,save(token:string):Promise<void>,clear():Promise<void>}
 type Props={publicKey?:string,vault?:Vault}
-const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(['demo','requested']),memberships:z.array(z.object({role:z.enum(['owner','agent'])}))}))
+const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(['demo','requested']),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
 const field={borderWidth:1,borderColor:'#abc5c0',padding:14,borderRadius:10,color:'#153631',backgroundColor:'white'}
 export default function Root({publicKey,vault}:Props){
@@ -49,14 +50,14 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      team=roster.parse(response.data)
    }
    if(ticket!==generation.current)return
-   setRows(list);select(active?.id??'');setMembers(team)
+   setRows(list);select(active?.id??'');setMembers(team.filter(m=>m.pending))
  }
  async function run(task:()=>Promise<void>){
    if(locked.current)return
    locked.current=true;setBusy(true);setMessage('')
-   try{await task()}catch{
+   try{await task()}catch(error){
      clearTeam();select('');setRows([])
-     setMessage('Action failed. Check your session, permissions or invitation and refresh before retrying.')
+     setMessage(error instanceof Error && error.message.includes('invite_rate_limited')?'Invitation limit reached. Try again in 10 minutes.':'Action failed. Check your session, permissions or invitation and refresh before retrying.')
    }finally{locked.current=false;setBusy(false)}
  }
  async function verified(){
@@ -123,18 +124,20 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  <Text>{user}</Text>
  {current?<><Text>{current.memberships[0]?.role} · {current.activation==='demo'?'Demo':'Review requested'} · Live messaging disabled</Text>
  {action('Switch workspace',()=>refresh(''))}
+ <Access client={client} workspace={selected} role={current.memberships[0]?.role} busy={busy} run={run} refresh={refresh}/>
  {owner&&<>
  {current.activation==='demo'&&action('Request activation',async()=>{
    await client.rpc('request_activation',{workspace:selected}).throwOnError()
    await refresh()
  })}
- <Text style={{fontSize:20,fontWeight:'600'}}>Agents and invitations</Text>
- {!members.length&&<Text>No agents or pending invites.</Text>}
+ <Text style={{fontSize:20,fontWeight:'600'}}>Agent invitations</Text>
+ {!members.length&&<Text>No pending invitations.</Text>}
  {members.map(m=><View key={m.member_id} style={field}><Text>{m.address} · {m.pending?'Pending':'Agent'}</Text>
  {action(m.pending?'Cancel invitation':'Revoke agent access',async()=>{
    await client.rpc('remove_agent',{workspace:selected,target:m.member_id,pending:m.pending}).throwOnError()
    await refresh()
  })}</View>)}
+ <Text>Up to 20 invitations per 10 minutes across your workspaces.</Text>
  <TextInput editable={!busy} accessibilityLabel="Agent email" autoCapitalize="none" keyboardType="email-address" style={field} placeholder="Agent email" value={recipient} onChangeText={address}/>
  {action('Create agent invitation',async()=>{
    display('')

@@ -32,3 +32,4 @@ P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox co
 Evidence: https://github.com/AntiAnoop/whatsapp-crm/actions/runs/51071271336 passed. See README for local test commands.
 PR #2 integration evidence https://github.com/AntiAnoop/whatsapp-crm/actions/runs/51073663150. See README for manual owner and agent checks.
 Run node tests/browser.cjs with Chrome installed and port 5173 free. The isolated 360px owner smoke test uses mocked API responses. CI separately verifies real local Auth and SQL.
+tests/access.test.ts applies the full migration chain. tests/local-auth.mjs verifies role changes on an existing account. Browser smoke covers lead, team and history tabs.

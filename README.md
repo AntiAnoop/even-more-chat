@@ -42,3 +42,9 @@ Use a feature branch from develop and open a pull request into develop. Inspect 
 Use two confirmed synthetic accounts. As the owner, open a workspace and create an agent invitation for the other email. Copy the code before leaving the screen. Codes expire in 24 hours and only the newest code for that address and workspace remains valid. Invitations are manual and never sent by the application.
 
 Sign in as the intended agent, paste the code into Join as agent, then use Switch workspace to return to the list. The agent cannot list the team, invite users or request activation. As the owner, cancel pending codes or revoke access from the roster. Server checks apply on the next request. Refresh or resume the agent client to clear stale views. This slice supports owner and agent roles only. Use synthetic addresses and keep Mailpit private.
+
+### Team and lead permissions
+
+Owners create synthetic leads and assign them to active agents. Under Team, enter a shared team identifier using 1 to 40 letters, numbers, underscores or hyphens, starting with a letter or number. Assign a manager or analyst to that same team and save. Agents see their own leads. Managers can change stages across their team. Analysts can only read their team leads. Access checks run on every database request. Revocation removes assignments. Roles and teams do not carry over when someone rejoins.
+
+History shows successful membership, invitation and activation request events recorded since migration 004. Only owners can read these events. Client roles cannot alter them. The log excludes email addresses, invitation codes and lead content. Owners can issue up to 20 invitations per rolling 10 minutes across workspaces. Expiration and cancellation do not refund that allowance. No commercial seat limit applies.
