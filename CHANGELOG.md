@@ -14,3 +14,4 @@ Added team-scoped leads, role management and access history.
 Signed-in members can open a conversation and queue a synthetic reply with visible status.
 New mobile-first design with bottom tabs, desktop sidebar and conversation search, plus a one-command local demo.
 P3 CRM: configurable pipeline and custom fields, lead details and search, notes, follow-ups and activity timeline.
+P3 consent records, opt-out by phone number, CSV import with preview, and scoped CSV export.
