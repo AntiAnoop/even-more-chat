@@ -25,7 +25,9 @@ New leads are unassigned and have no marketing consent.
 
 ## Errors
 
-Errors come back with HTTP 200 as `{"error":"..."}`: `invalid_key`, `not_allowed`, `rate_limited` (wait for the next minute) or `invalid_input`.
+A `reference` whose lead was erased or merged is refused with HTTP 400 and code `22023`. Do not retry it.
+
+Other errors come back with HTTP 200 as `{"error":"..."}`: `invalid_key`, `not_allowed`, `rate_limited` (wait for the next minute) or `invalid_input`.
 
 ## Webhooks
 
