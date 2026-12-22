@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react'
+import {say} from './say'
 import {View,Text} from 'react-native'
 import Board from './Board'
 import Lead from './Lead'
@@ -28,11 +29,11 @@ export default function Leads({open,show,message,...scope}:Scope & {open:string,
  const {config,members}=setup.data,items=list.data.slice(0,size)
  const address=(id:string|null)=>id?members.find(m=>m.member_id===id)?.address??'Needs review':'Unassigned'
  const fab=role!=='analyst'&&role!=='manager'&&<Fab icon="add" label="Add lead" press={()=>{show('');add(true)}}/>
- if(boarded&&!open&&!adding)return page(<><View style={{paddingHorizontal:16,paddingTop:4,paddingBottom:12,maxWidth:480}}><Search label="Search leads" placeholder="Name, phone or tag" maxLength={60} value={typed} onChangeText={type}/></View><Board {...scope} search={search} turn={turn} open={show} address={address}/></>,fab,true)
- const column=page(<><View style={{paddingHorizontal:16,paddingTop:4,gap:8}}>{!!problem&&<Notice>{problem}</Notice>}<Search label="Search leads" placeholder="Name, phone or tag" maxLength={60} value={typed} onChangeText={type}/></View>
- <Chips>{['',...config.stages.map(s=>s.name)].map(s=><Tap key={s} style={chipSize} label={s||'All'} hint={s?'Show '+s:'Show all stages'} selected={stage===s} press={()=>{filter(s);skip(0)}}/>)}</Chips>
+ if(boarded&&!open&&!adding)return page(<><View style={{paddingHorizontal:16,paddingTop:4,paddingBottom:12,maxWidth:480}}><Search label="Search leads" placeholder="Name, phone, tag or detail" maxLength={60} value={typed} onChangeText={type}/></View><Board {...scope} search={search} turn={turn} open={show} address={address}/></>,fab,true)
+ const column=page(<><View style={{paddingHorizontal:16,paddingTop:4,gap:8}}>{!!problem&&<Notice>{problem}</Notice>}<Search label="Search leads" placeholder="Name, phone, tag or detail" maxLength={60} value={typed} onChangeText={type}/></View>
+ <Chips>{['',...config.stages.map(s=>s.name)].map(s=><Tap key={s} style={chipSize} raw={!!s} label={s||say('All')} hint={s?'Show '+s:'Show all stages'} selected={stage===s} press={()=>{filter(s);skip(0)}}/>)}</Chips>
  {!items.length&&<Empty icon="leadsLine" title={search||stage?'No matching leads':'No leads yet'} help={search||stage?'Try another search or stage.':role==='analyst'||staffed&&!owner?'Leads you can access appear here.':'Add a made-up lead to try the workspace.'}/>}
- {items.map(l=><Item raw key={l.id} avatar title={l.name} label={'Open lead '+l.name} selected={l.id===open} press={()=>show(l.id)} end={<Pill raw label={l.stage}/>}
+ {items.map(l=><Item raw key={l.id} avatar title={l.name} label={'Open lead '+l.name} selected={l.id===open} press={()=>show(l.id)} end={<Pill raw label={l.stage} shade={config.stages.find(s=>s.name===l.stage)?.color}/>}
    detail={<>{(owner||l.phone)&&<Muted lines={1}>{[l.phone,owner&&address(l.assigned).split('@')[0]].filter(Boolean).join(' · ')}</Muted>}{l.next_due&&<Text style={{fontSize:13,color:late(l.next_due)?color.red:color.amber}}>{dueText(l.next_due)}</Text>}</>}/>)}
  <View style={{padding:16}}><Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-size)}/>:<View/>}{list.data.length>size&&<Tap label="Next" press={()=>skip(offset+size)}/>}</Row></View></>,
  fab)

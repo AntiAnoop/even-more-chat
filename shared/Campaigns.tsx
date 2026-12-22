@@ -7,7 +7,7 @@ import {Framed} from './TemplateHeader'
 import Variables from './Variables'
 import {campaigns,preview as previewShape,templates,whyNot,type Campaign,type Preview,type Rule,type Template} from './marketing'
 import {useBar} from './Shell'
-import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
+import {Body,Card,Choice,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
 const status={draft:['Draft','warn'],scheduled:['Scheduled','warn'],running:['Sending','good'],paused:['Paused','warn'],completed:['Finished','good'],cancelled:['Cancelled','bad']} as const
 const results:[string,string][]=[['pending','Waiting'],['sending','Sending'],['sent','Accepted by simulator'],['rejected','Rejected'],['unknown','Not confirmed, will not be repeated'],['skipped','Skipped'],['cancelled','Cancelled before sending']]
@@ -58,7 +58,8 @@ function Cancel({name,busy,press}:{name:string,busy:boolean,press:()=>void}){
  return sure?<><Tap tone="danger" label="Yes, cancel it" hint={'Confirm cancelling '+name} disabled={busy} press={press}/><Tap label="Keep it" press={()=>ask(false)}/></>:<Tap tone="danger" label="Cancel" hint={'Cancel '+name} disabled={busy} press={()=>ask(true)}/>
 }
 function Setup({scope,item,templates,config,busy,save}:{scope:Pick<Scope,'client'|'workspace'>,item?:Campaign,templates:Template[],config:Config,busy:boolean,save:(args:Record<string,unknown>)=>Promise<void>}){
- const [name,edit]=useState(item?.name??''),[template,pick]=useState(item?.template_id??''),[stage,filter]=useState(item?.stage_id??''),[tag,label]=useState(item?.tag??'')
+ const [name,edit]=useState(item?.name??''),[template,pick]=useState(item?.template_id??''),[stage,filter]=useState(item?.stage_id??''),[tag,label]=useState(item?.tag??''),[field,look]=useState(item?.field_id??''),[value,want]=useState(item?.field_value??'')
+ const asked=config.fields.find(f=>f.id===field),answers=asked?.kind==='select'?asked.options.map(o=>[o,o] as [string,string]):asked?.kind==='checkbox'?[['true','Ticked'],['false','Not ticked']] as [string,string][]:[]
  const [rules,set]=useState<Record<string,Rule>>(item?.mapping??{})
  const chosen=templates.find(t=>t.id===template)
  const rule=(v:string):Rule=>rules[v]??(v==='name'?{from:'name'}:{from:'text',text:''})
@@ -69,7 +70,9 @@ function Setup({scope,item,templates,config,busy,save}:{scope:Pick<Scope,'client
  <Variables names={chosen?.variables??[]} rule={rule} put={(name,next)=>set({...rules,[name]:next})} fields={config.fields} busy={busy}/>
  <Body strong>Who</Body><Row>{[{id:'',name:'Any stage'},...config.stages].map(s=><Tap raw key={s.id} label={s.name} hint={'Audience '+s.name} selected={stage===s.id} disabled={busy} press={()=>filter(s.id)}/>)}</Row>
  <Field label="Only leads with this tag (optional)" autoCapitalize="none" maxLength={30} editable={!busy} value={tag} onChangeText={label}/>
- <Tap tone="primary" label="Save and check audience" disabled={busy||!name.trim()||!ready} press={()=>void save({title:name.trim(),template,stage:stage||null,lead_tag:tag.trim()||null,variables:Object.fromEntries((chosen?.variables??[]).map(v=>[v,rule(v)]))})}/></Card>
+ {!!config.fields.length&&<Choice label="Only leads where" value={field&&!asked?'':field} options={[['','Any details'],...config.fields.map(f=>[f.id,f.label] as [string,string])]} disabled={busy} pick={id=>{look(id);want('')}}/>}
+ {asked&&(answers.length?<Choice label={asked.label+' is'} value={value} options={[['','Filled in'],...answers]} disabled={busy} pick={want}/>:<><Field label={asked.label+' is'} placeholder={asked.kind==='date'?'2027-01-31':undefined} maxLength={200} editable={!busy} value={value} onChangeText={want}/><Muted>Leave this empty to include everyone with anything filled in.</Muted></>)}
+ <Tap tone="primary" label="Save and check audience" disabled={busy||!name.trim()||!ready} press={()=>void save({title:name.trim(),template,stage:stage||null,lead_tag:tag.trim()||null,lead_field:asked?field:null,lead_value:asked?value.trim():null,variables:Object.fromEntries((chosen?.variables??[]).map(v=>[v,rule(v)]))})}/></Card>
 }
 function Review({scope,item,template,busy,check,edit,send}:{scope:Pick<Scope,'client'|'workspace'>,item:Campaign,template?:Template,busy:boolean,check:(id:string)=>Promise<Preview|null>,edit:()=>void,send:(fn:string,args:Record<string,unknown>)=>Promise<boolean>}){
  const [days,pick]=useState(-1)
@@ -81,7 +84,7 @@ function Review({scope,item,template,busy,check,edit,send}:{scope:Pick<Scope,'cl
  <Card><Heading>{leadCount(p.ready)+' will receive this'}</Heading>{Object.entries(p.excluded).map(([k,n])=><Muted key={k}>{`Not included · ${whyNot[k]??k}: ${n}`}</Muted>)}
  <Muted>{`${p.units} campaign messages left today. The CRM is free. Meta’s own price is not available in practice mode.`}</Muted>
  {p.ready>p.units&&<Notice tone="warn">This is more than today’s limit. The rest will continue on following days.</Notice>}
- {p.ready>200&&<Notice>A campaign can have up to 200 leads. Choose a stage or tag to make it smaller.</Notice>}</Card>
+ {p.ready>200&&<Notice>A campaign can have up to 200 leads. Choose a stage, tag or detail to make it smaller.</Notice>}</Card>
  {p.examples.map((e,i)=><Card key={i}><Muted>{'To '+e.name}</Muted><Framed {...scope} of={template}><Body raw>{e.body}</Body></Framed><Buttons list={template?.buttons??[]}/></Card>)}
  <Card><Heading>When</Heading><Row>{([['Now',-1],['Tomorrow 10 am',1],['In 3 days',3],['Next week',7]] as const).map(([label,d])=><Tap key={label} label={label} hint={'Send '+label} selected={days===d} disabled={busy} press={()=>pick(d)}/>)}</Row>
  <Tap tone="primary" label={'Confirm for '+leadCount(p.ready)} disabled={busy||!p.ready||p.ready>200} press={()=>void send('confirm_campaign',{campaign:item.id,expected:p.version,seen:p.digest,start_at:days<0?null:dueIn(days).toISOString()}).then(done=>{if(!done)again(n=>n+1)})}/></Card></>}</>

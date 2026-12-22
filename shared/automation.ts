@@ -17,7 +17,7 @@ export const step=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('assign'),agent:z.string(),free:z.boolean()}),
  z.object({...base,type:z.literal('handoff')})])
 export type Step=z.infer<typeof step>
-export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag']),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional()}),steps:z.array(step)})
+export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due']),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional()}),steps:z.array(step)})
 export type Graph=z.infer<typeof graph>
 export const workflows=z.array(z.object({id:z.uuid(),name:z.string(),draft:graph,enabled:z.boolean(),published:z.number(),version:z.number(),mine:z.boolean(),changed:z.boolean(),counts:z.record(z.string(),z.number()),
  recent:z.array(z.object({id:z.uuid(),state:z.string(),reason:z.string().nullable(),started_at:z.string(),lead_name:z.string().nullable(),log:z.array(z.string())}))}))

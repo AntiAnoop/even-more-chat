@@ -45,8 +45,9 @@ export default function StepForm({scope,steps,i,config,templates,agents,busy,dra
 }
 export function TriggerForm({graph,config,busy,change}:{graph:Graph,config:Config,busy:boolean,change:(g:Graph)=>void}){
  const {trigger}=graph
- return <><Body strong>Start when</Body><Row>{([['inbound','A customer writes'],['created','A lead is added'],['stage','A lead reaches a stage'],['tag','A tag is added']] as const).map(([type,label])=><Tap key={type} label={label} selected={trigger.type===type} disabled={busy} press={()=>change({...graph,trigger:type==='inbound'?{type,keyword:''}:{type}})}/>)}</Row>
+ return <><Body strong>Start when</Body><Row>{([['inbound','A customer writes'],['created','A lead is added'],['stage','A lead reaches a stage'],['tag','A tag is added'],['due','A follow-up is due']] as const).map(([type,label])=><Tap key={type} label={label} selected={trigger.type===type} disabled={busy} press={()=>change({...graph,trigger:type==='inbound'?{type,keyword:''}:{type}})}/>)}</Row>
  {trigger.type==='inbound'&&<><Field label="Only if the message contains (optional)" maxLength={40} editable={!busy} value={trigger.keyword??''} onChangeText={keyword=>change({...graph,trigger:{type:'inbound',keyword}})}/><Muted>Without a word, it runs at most once a day in each conversation.</Muted></>}
  {trigger.type==='tag'&&<><Field label="Tag that starts this" autoCapitalize="none" maxLength={30} editable={!busy} value={trigger.tag??''} onChangeText={tag=>change({...graph,trigger:{type:'tag',tag}})}/><Muted>Starts when a person adds the tag to a lead. Tags added by automations and imports do not count.</Muted></>}
+ {trigger.type==='due'&&<Muted>Starts when a follow-up your team added becomes due and is not done. Follow-ups added by automations do not count.</Muted>}
  {trigger.type==='stage'&&<Row>{config.stages.map(s=><Tap raw key={s.id} label={s.name} hint={'Start at '+s.name} selected={trigger.stage===s.id} disabled={busy} press={()=>change({...graph,trigger:{type:'stage',stage:s.id}})}/>)}</Row>}</>
 }

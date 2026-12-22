@@ -109,7 +109,9 @@ async function rpc(tx:Transaction,name:string,body:Record<string,unknown>){
  if(!ident.test(name)||keys.some(k=>!ident.test(k)))throw Error('Unsupported call')
  const kind=(await tx.query<{proretset:boolean,args:string[],types:string[]}>(`select p.proretset,p.proargnames args,
    array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
-   from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=$1`,[name])).rows[0]
+   from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=$1
+  -- Like PostgREST: of functions with one name, the one that takes these arguments.
+  and coalesce(p.proargnames,'{}')@>$2::text[] order by p.pronargs limit 1`,[name,keys])).rows[0]
  if(!kind)throw Error('Unknown call')
  const list=keys.map((key,i)=>`${key}=>$${i+1}::${kind.types[kind.args.indexOf(key)]}`).join(',')
  const values=keys.map(key=>{
@@ -161,6 +163,8 @@ export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every
 export async function showcase({db,call,workspace:w}:Awaited<ReturnType<typeof demoDatabase>>){
  const {owner,manager,agent}=people,lead=(name:string)=>call<{id:string,version:number}>(owner,"(select jsonb_build_object('id',id,'version',version) from leads where name=$1)",[name])
  const details:[string,string,string,string[]][]=[['Mira Example','+919800000001','Contacted',['bba']],['Arjun Example','+919800000002','New',['visit']],['Sana Example','+919800000003','Qualified',['mba']],['Riya Example','+919800000005','Closed',['bba']]]
+ const pipeline=await call<{version:number,stages:Record<string,unknown>[]}>(owner,'crm_config($1)',[w])
+ await call(owner,'save_pipeline($1,$2,$3,null)',[w,pipeline.version,JSON.stringify(pipeline.stages.map((s,i)=>({...s,color:['blue','teal','purple','green'][i]})))])
  for(const [name,phone,stage,tags] of details){
    let l=await lead(name);await call(owner,'update_lead($1,$2,$3,$4,$5,$6,$7,$8)',[w,l.id,l.version,name,phone,'Website',tags,'{}'])
    if(stage!=='New'){l=await lead(name);await call(owner,'move_lead($1,$2,$3,$4)',[w,l.id,l.version,stage])}

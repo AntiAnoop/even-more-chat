@@ -3,6 +3,7 @@ import {View,Text,Pressable,TextInput,useWindowDimensions,type TextInputProps,ty
 import Icon from './Icon'
 import {ease,over} from './motion'
 import type {IconName} from './icons'
+import type {Shade} from './crm'
 import {say,sayName} from './say'
 
 // One palette and one set of controls for web and phones. Colours match WhatsApp's; the artwork is our own.
@@ -47,10 +48,13 @@ export function Muted({children,raw,lines}:{children:React.ReactNode,raw?:boolea
 }
 // "Open" on a button is an action. On a label it is a state, which is another word in Hindi.
 const sayOpen=()=>{const word=say('Open state');return word==='Open state'?'Open':word}
-export function Pill({label,raw,tone='good'}:{label:string,raw?:boolean,tone?:'good'|'warn'|'bad'}){
- const [back,front]=tone==='bad'?[color.redSoft,color.red]:tone==='warn'?[color.amberSoft,color.amber]:[color.on,color.onInk]
- return <View style={{backgroundColor:back,borderRadius:99,paddingHorizontal:8,paddingVertical:2,alignSelf:'flex-start'}}>
- <Text style={{color:front,fontSize:12,lineHeight:16,fontWeight:'500'}}>{raw?label:label==='Open'?sayOpen():say(label)}</Text></View>
+// The colour an owner gave a stage. It always stands beside the stage's name, never alone.
+const inks:Record<Shade,[string,string]>={grey:['#6b7680','#9aa5ad'],teal:['#028377','#42c7b8'],blue:['#027eb5','#53bdeb'],purple:['#5e47de','#a791ff'],amber:['#b26a00','#ffb938'],red:['#d42a45','#fb5061'],green:['#1b8755','#25d366']}
+export const Dot=({shade,size=8}:{shade?:Shade|null,size?:number})=>shade?<View aria-hidden style={{width:size,height:size,borderRadius:size/2,backgroundColor:inks[shade][color.white===dark.white?1:0]}}/>:null
+export function Pill({label,raw,shade,tone='good'}:{label:string,raw?:boolean,shade?:Shade|null,tone?:'good'|'warn'|'bad'}){
+ const [back,front]=shade?[color.soft,color.ink]:tone==='bad'?[color.redSoft,color.red]:tone==='warn'?[color.amberSoft,color.amber]:[color.on,color.onInk]
+ return <View style={{backgroundColor:back,borderRadius:99,paddingHorizontal:8,paddingVertical:2,alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6}}>
+ <Dot shade={shade}/><Text style={{color:front,fontSize:12,lineHeight:16,fontWeight:'500'}}>{raw?label:label==='Open'?sayOpen():say(label)}</Text></View>
 }
 export function Badge({count}:{count:number}){
  return <View accessible accessibilityLabel={count+' unread'} style={{minWidth:20,height:20,borderRadius:10,paddingHorizontal:6,alignItems:'center',justifyContent:'center',backgroundColor:color.accent}}>
@@ -65,9 +69,10 @@ export function Empty({title,help,icon='chatsLine'}:{title:string,help?:string,i
  <Heading>{title}</Heading>{!!help&&<Text style={{color:color.muted,textAlign:'center',fontSize:15}}>{say(help)}</Text>}</View>
 }
 // The visible caption is also the accessible name.
-export function Field({label,style,...rest}:TextInputProps & {label:string}){
+// bare: the label is read aloud but not drawn, because the page already shows it.
+export function Field({label,bare,style,...rest}:TextInputProps & {label:string,bare?:boolean}){
  const [on,focus]=useState(false)
- return <View style={{gap:6}}><Text style={{fontSize:14,fontWeight:'500',color:on?color.green:color.muted}}>{say(label)}</Text>
+ return <View style={{gap:6}}>{!bare&&<Text style={{fontSize:14,fontWeight:'500',color:on?color.green:color.muted}}>{say(label)}</Text>}
  <TextInput accessibilityLabel={say(label)} placeholderTextColor={color.muted} {...rest} placeholder={say(rest.placeholder)} onFocus={()=>focus(true)} onBlur={()=>focus(false)}
    style={[{minHeight:48,borderWidth:on?2:1,borderColor:on?color.green:color.field,borderRadius:12,paddingHorizontal:on?13:14,paddingVertical:on?11:12,fontSize:16,backgroundColor:'transparent',color:color.ink,outlineWidth:0},ease,style]}/></View>
 }
