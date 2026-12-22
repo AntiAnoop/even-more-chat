@@ -1,5 +1,4 @@
 import React,{useState} from 'react'
-import Unconfirmed from './Unconfirmed'
 import {z} from 'zod'
 import {useLoad,useAction,type Session} from './data'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
@@ -42,13 +41,4 @@ export function History({client,workspace}:Session){
  {list.data.slice(0,20).map(e=><Card key={e.id}><Heading>{e.event}</Heading><Muted>{new Date(e.occurred_at).toLocaleString()}</Muted>
  <Muted>{'By '+e.actor.slice(0,8)+' · For '+e.subject.slice(0,8)}</Muted>{e.assigned_role!==null&&<Muted>{e.assigned_role} · {e.assigned_team??'No team'}</Muted>}</Card>)}
  <Row>{offset>0&&<Tap label="Previous" press={()=>skip(offset-20)}/>}{list.data.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row></>}</>
-}
-const units=z.array(z.object({resource:z.enum(['outbound','automation']),committed:z.number().int().nonnegative(),held:z.number().int().nonnegative()}))
-export function Usage(session:Session){
- const {client,workspace}=session
- const list=useLoad(async()=>units.parse((await client.rpc('demo_usage',{workspace}).throwOnError()).data),workspace)
- return <><Muted>Simulated units used today (UTC) and holds from all days. The CRM itself is free.</Muted>
- {list.failed?<Notice>Could not load usage. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty title="No usage recorded"/>:
- list.data.map(u=><Card key={u.resource}><Heading>{u.resource==='outbound'?'Outbound replies':'Automation'}</Heading><Body>{u.committed+' used today · '+u.held+' on hold'}</Body></Card>)}
- <Unconfirmed {...session} settled={list.reload}/></>
 }

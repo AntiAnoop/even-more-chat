@@ -1,6 +1,6 @@
 export type Picked={name:string,type:string,data:string}
 export const TOO_BIG='too_big'
-const accepts={csv:'.csv,text/csv',image:'image/jpeg,image/png'}
+const accepts={csv:'.csv,text/csv',image:'image/jpeg,image/png',attachment:'image/jpeg,image/png,application/pdf'}
 // Browser version. Phones use files.native.ts. CSV files come back as text, images as base64.
 export function pickFile(kind:keyof typeof accepts,limit:number):Promise<Picked|null>{
  return new Promise((resolve,reject)=>{
@@ -20,7 +20,8 @@ export function pickFile(kind:keyof typeof accepts,limit:number):Promise<Picked|
    input.click()
  })
 }
-export async function saveFile(name:string,type:string,text:string){
+// `text` is plain text. A picture or PDF comes as bytes.
+export async function saveFile(name:string,type:string,text:string|Uint8Array<ArrayBuffer>){
  const link=document.createElement('a')
  link.href=URL.createObjectURL(new Blob([text],{type}));link.download=name;link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),10000)

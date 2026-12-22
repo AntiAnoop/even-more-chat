@@ -43,6 +43,7 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 40 | Unfinished work survives leaving the app; clearer import | The page stays covered in memory and access is checked again |
 | 41 | Delivered and read ticks, chats from ads, extra form answers, settling unconfirmed messages, cleaned pictures, Android dark mode, switched-off Meta connection | Migrations 038 to 040, `shared/picture.ts`, `server/meta.ts` |
 | 43 | Drag-and-drop chatbot page and lead board | `shared/canvas.ts` holds the drawing rules, the database checks them again |
+| 44 | Saved replies, templates and assigning in chats, Home page, higher limits on request, more automation steps, pictures and PDFs in chats | Migrations 041, 042, 044 and 045. Two parts built side by side in separate copies, then reviewed and tested together |
 
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.

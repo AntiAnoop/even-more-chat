@@ -10,12 +10,14 @@ import {Avatar,IconTap,Muted,Notice,Pill,Row,Tap,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction} from './data'
+import ChatTools from './ChatTools'
+import {FileView,fileInfo} from './ChatFiles'
 import {NoteBubble,NoteComposer,inOrder,notes,notesBefore} from './Notes'
 
 const thread=z.object({
  notes,more:z.boolean().default(false),can_settle:z.boolean().default(false),
  reply:z.enum(['open','opted_out','disabled','window_closed']),
- items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
+ items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),file:fileInfo.nullable().default(null),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
 })
 const outcomes=z.enum(['queued','sending','unknown','sent','cancelled','blocked','conflict','disabled','tenant_limit','global_limit'])
@@ -23,7 +25,7 @@ type Data=z.infer<typeof thread>
 const closed={
  opted_out:'This contact opted out. Replies are blocked.',
  disabled:'This number is disabled. Replies are blocked.',
- window_closed:'The 24-hour reply window has closed. An approved template is needed, which is not available yet.'
+ window_closed:'The 24-hour reply window has closed. To write now, send an approved template.'
 }
 const refused:Partial<Record<z.infer<typeof outcomes>,string>>={
  blocked:'Replies to this contact are blocked. Your draft was not sent.',
@@ -46,8 +48,8 @@ function join(old:Data|null,next:Data):Data{
  return {...next,items:[...before,...next.items],notes:before.length?[...notesBefore(old.notes,next.items[0].at),...next.notes]:next.notes,more:before.length?old.more:next.more}
 }
 const dayName=(at:string)=>{const d=new Date(at),n=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);return n===0?'Today':n===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'})}
-type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
-export default function Thread({client,workspace,id,title,back,seen,view,status,trouble}:Props){
+type Props={role:string,client:SupabaseClient,workspace:string,id:string,title:string,named:string|null,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
+export default function Thread({role,client,workspace,id,title,named,back,seen,view,status,trouble}:Props){
  const [data,setData]=useState<Data|null>(null)
  const [draft,edit]=useState(''),[notice,warn]=useState(''),[sending,lock]=useState(false)
  const [round,reload]=useState(0)
@@ -144,6 +146,7 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
  const footer=<View style={{paddingHorizontal:side?16:8,paddingTop:4,paddingBottom:(side?12:8)+edge.bottom,gap:8}}>
  {[notice,problem,trouble].filter(Boolean).map(text=><Notice key={text}>{text}</Notice>)}
  <NoteComposer open={noting} show={jot} hidden={!data} {...where}/>
+ <ChatTools {...where} role={role} name={named??''} linked={!!view} reply={data?.reply} locked={sending||unconfirmed} draft={draft} write={edit} lead={view}/>
  {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{view&&jotter}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
  <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:view?side?6:4:18,backgroundColor:color.them},lift]}>{view&&jotter}
  <TextInput accessibilityLabel="Reply" placeholder="Message" placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
@@ -163,7 +166,7 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
    const last=items[i-1],day=dayName(m.at),fresh=!last||dayName(last.at)!==day
    if('note' in m)return <React.Fragment key={m.note.id}>{fresh&&chip(day)}<NoteBubble note={m.note} removed={removed} {...where}/></React.Fragment>
    const first=fresh||'note' in last||last.direction!==m.direction||last.bot!==m.bot
-   return <React.Fragment key={key(m)}>{fresh&&chip(day)}<Enter y={12} run={started.current&&i===items.length-1}><Bubble m={m} first={first}>
+   return <React.Fragment key={key(m)}>{fresh&&chip(day)}<Enter y={12} run={started.current&&i===items.length-1}><Bubble m={m} first={first} file={m.file&&<FileView client={client} workspace={workspace} thread={id} message={m.id} file={m.file}/>}>
    {m.state==='unknown'&&data.can_settle&&(asking!==m.id?<Row><Tap label="Settle this reply" disabled={busy} press={()=>ask(m.id)}/></Row>:<>
    <Muted>Check with the customer first. This only records the answer and sends nothing.</Muted>
    <Row><Tap label="They got it" disabled={busy} press={()=>void settle(m.id,true)}/><Tap label="They did not" disabled={busy} press={()=>void settle(m.id,false)}/><Tap label="Cancel" tone="quiet" disabled={busy} press={()=>ask('')}/></Row></>)}
@@ -172,13 +175,14 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
  </ScrollView>{footer}</View></Screen>
 }
 const lift={shadowColor:'#0b141a',shadowOpacity:.13,shadowRadius:.5,shadowOffset:{width:0,height:1},elevation:1}
-function Bubble({m,first,children}:{m:Data['items'][number],first:boolean,children:React.ReactNode}){
+function Bubble({m,first,file,children}:{file?:React.ReactNode,m:Data['items'][number],first:boolean,children:React.ReactNode}){
  const side=useWide(),round=side?7.5:12,mine=m.direction==='out',back=mine?color.mine:color.them,mark=m.state&&markOf(m.state,m.progress)
  const time=new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
  return <View style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:side?'65%':'82%',marginTop:first?12:2,borderRadius:round,borderTopRightRadius:mine&&first?0:round,borderTopLeftRadius:!mine&&first?0:round,paddingHorizontal:9,paddingTop:6,paddingBottom:8,gap:4,backgroundColor:back,...lift}}>
  {first&&<View aria-hidden style={{position:'absolute',top:0,[mine?'right':'left']:-8,width:0,height:0,borderTopWidth:12,borderTopColor:back,borderLeftWidth:mine?0:8,borderRightWidth:mine?8:0,borderLeftColor:'transparent',borderRightColor:'transparent'}}/>}
  {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>Bot</Text>}
- <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{cleared(m.body)}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
+ {file}
+ <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{file&&/^(📷 Photo$|📄 )/u.test(m.body)?'':cleared(m.body)}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
  <View style={{position:'absolute',right:0,bottom:-4,flexDirection:'row',alignItems:'center',gap:3}}><Text style={{fontSize:11,color:color.muted}}>{time}</Text>
  {mark&&<View accessible accessibilityRole="image" accessibilityLabel={mark.label}><Icon name={mark.icon} size={15} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/></View>}</View></View>
  {mark?.bad&&<Text style={{fontSize:13,fontWeight:'600',color:color.red}}>{mark.label}</Text>}{children}</View>

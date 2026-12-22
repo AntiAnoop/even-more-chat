@@ -14,11 +14,12 @@ await withDemo(async({demo,people,enter,shot})=>{
  await drag(mira,await middle(stage(next)));await stage(next).getByText('Mira Example').waitFor()
  await page.getByRole('button',{name:'Move Mira Example',exact:true}).waitFor()
  await assert.doesNotReject(async()=>{for(let i=0;i<40;i++){if(await call(people.owner,"(select stage from leads where name='Mira Example')")===next)return;await page.waitForTimeout(100)}throw Error('not saved')})
+ await page.getByRole('button',{name:'Move Mira Example',exact:true}).click({trial:true})
  // Letting go outside the stages changes nothing. The button does the same as the mouse.
  await drag(mira,[600,20]);assert.equal(await call(people.owner,"(select stage from leads where name='Mira Example')"),next)
  await click('Move Mira Example');await click('Move Mira Example to '+was);await stage(was).getByText('Mira Example').waitFor()
- // A lead changed elsewhere is not overwritten.
- await page.getByRole('button',{name:'Move Mira Example',exact:true}).waitFor()
+ // A lead changed elsewhere is not overwritten. The trial click waits until the board is fresh again.
+ await page.getByRole('button',{name:'Move Mira Example',exact:true}).click({trial:true})
  await db.query("update public.leads set version=version+1 where name='Mira Example'")
  await drag(mira,await middle(stage(next)));await page.getByText(/Someone else changed this first/).waitFor();await stage(was).getByText('Mira Example').waitFor()
  await click('Open lead Mira Example');await page.getByText('Came from',{exact:false}).first().waitFor({timeout:500}).catch(()=>{})

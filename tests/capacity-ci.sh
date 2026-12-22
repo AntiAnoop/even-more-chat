@@ -16,6 +16,20 @@ results=$(seq 100 | xargs -P 10 -n 1 bash -c request)
 [[ $(db "select count(*) from crm_fake.reservations where tenant_id='$tenant'") == 10 ]]
 [[ $(db "select count(*) from crm_fake.quota_windows where resource='automation' and reserved=10 and (tenant_id is null or tenant_id='$tenant')") == 2 ]]
 
+# A raised workspace, a standard one and one capped by the shared limit, all reserving at once. 10 units are held above.
+export raised="$(db 'select gen_random_uuid()')" standard="$(db 'select gen_random_uuid()')" greedy="$(db 'select gen_random_uuid()')"
+db "insert into public.tenants(id,name) values('$raised','Raised limit test'),('$standard','Standard limit test'),('$greedy','Shared limit test');
+    insert into crm_fake.capacity_policy values('automation',now(),25,3);
+    insert into crm_fake.workspace_limits(tenant_id,resource,units) values('$raised','automation',7),('$greedy','automation',1000)"
+ask() { db "select crm_fake.reserve('$1','automation',gen_random_uuid(),1)"; }
+export -f ask
+seq 60 | xargs -P 10 -I{} bash -c 'case $(({} % 2)) in 0) ask "$raised";; *) ask "$standard";; esac' > /dev/null
+[[ $(db "select count(*) from crm_fake.reservations where tenant_id='$raised'") == 7 ]]
+[[ $(db "select count(*) from crm_fake.reservations where tenant_id='$standard'") == 3 ]]
+seq 30 | xargs -P 10 -I{} bash -c 'ask "$greedy"' > /dev/null
+[[ $(db "select count(*) from crm_fake.reservations where tenant_id='$greedy'") == 5 ]]
+[[ $(db "select sum(reserved) from crm_fake.quota_windows where resource='automation' and tenant_id is null") == 25 ]]
+
 # Ten approvals at the same moment fill five places and no more.
 export operator="$(db 'select gen_random_uuid()')"
 db "insert into auth.users(id,email,email_confirmed_at) values('$operator','operator-ci@example.com',now());
