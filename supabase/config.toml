@@ -11,5 +11,7 @@ site_url = "http://127.0.0.1:5173"
 enable_signup = true
 [auth.email]
 enabled = true
-# Local synthetic users only. Hosted environments must require email confirmation.
-enable_confirmations = false
+enable_confirmations = true
+[inbucket]
+enabled = true
+port = 54324

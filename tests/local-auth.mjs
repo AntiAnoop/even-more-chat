@@ -5,15 +5,38 @@ import {createClient} from '@supabase/supabase-js'
 const key=process.env.LOCAL_ANON_KEY
 assert.ok(key,'Missing local anon key')
 const url='http://127.0.0.1:54321'
+const mailbox='http://127.0.0.1:54324/api/v1'
+async function confirm(email){
+ for(let i=0;i<30;i++){
+   const {messages}=await (await fetch(mailbox+'/messages')).json()
+   const mail=messages.find(m=>m.To.some(t=>t.Address===email))
+   if(!mail){await new Promise(r=>setTimeout(r,500));continue}
+   const {HTML}=await (await fetch(mailbox+'/message/'+encodeURIComponent(mail.ID))).json()
+   const link=HTML.match(/href=["']([^"']*\/verify\?[^"']+)["']/i)?.[1]
+   assert.ok(link,'Missing local confirmation link')
+   const parsed=new URL(link.replaceAll('&amp;','&'))
+   assert.ok(['localhost','127.0.0.1'].includes(parsed.hostname))
+   assert.equal(parsed.pathname,'/auth/v1/verify')
+   const response=await fetch(url+parsed.pathname+parsed.search,{redirect:'manual'})
+   assert.ok([302,303,307].includes(response.status))
+   return
+ }
+ throw Error('Local confirmation mail timed out')
+}
 async function account(){
  const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}})
  const credentials={email:randomUUID()+'@example.com',password:randomUUID()+'Az1!'}
- const {error}=await client.auth.signUp(credentials)
+ const {data,error}=await client.auth.signUp(credentials)
  assert.ifError(error)
- await client.auth.signOut()
+ assert.ok(!data.session)
+ assert.ok((await client.auth.signInWithPassword(credentials)).error)
+ await confirm(credentials.email)
  const login=await client.auth.signInWithPassword(credentials)
  assert.ifError(login.error)
  assert.ok(login.data.user.email_confirmed_at)
+ const refreshed=await client.auth.refreshSession()
+ assert.ifError(refreshed.error)
+ assert.equal(refreshed.data.user.id,login.data.user.id)
  return client
 }
 const owner=await account(), outsider=await account()
@@ -29,7 +52,17 @@ assert.deepEqual(await read(owner),[{activation:'demo',memberships:[{role:'owner
 assert.deepEqual(await read(outsider),[])
 assert.equal((await outsider.rpc('request_activation',{workspace:id})).error?.code,'42501')
 assert.ifError((await owner.rpc('request_activation',{workspace:id})).error)
-assert.equal((await read(owner))[0].activation,'requested')
+const agent=(await outsider.auth.getUser()).data.user
+const invite=await owner.rpc('invite_agent',{workspace:id,recipient:agent.email})
+assert.ifError(invite.error)
+const join=()=>outsider.rpc('join_workspace',{code:invite.data})
+const results=await Promise.all([join(),join()])
+assert.equal(results.filter(r=>!r.error).length,1)
+assert.equal(results.find(r=>r.error)?.error.code,'42501')
+assert.deepEqual(await read(outsider),[{activation:'requested',memberships:[{role:'agent'}]}])
+assert.equal((await outsider.rpc('team_roster',{workspace:id})).error?.code,'42501')
+assert.ifError((await owner.rpc('remove_agent',{workspace:id,target:agent.id,pending:false})).error)
+assert.deepEqual(await read(outsider),[])
 await owner.auth.signOut()
 await outsider.auth.signOut()
-console.log('Local Supabase auth and workspace isolation passed')
+console.log('Local signup, confirmation, renewal, concurrent acceptance and revocation passed')
