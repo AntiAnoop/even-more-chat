@@ -7,6 +7,7 @@ import Tasks from './Tasks'
 import Setup from './Setup'
 import Transfer from './Transfer'
 import Templates from './Templates'
+import SavedReplies from './SavedReplies'
 import Campaigns from './Campaigns'
 import Automations from './Automations'
 import Reports from './Reports'
@@ -21,8 +22,8 @@ import type {Session} from './data'
 import {Avatar,Empty,Heading,Item,Muted} from './ui'
 
 type Props=Session & {name:string,paused:boolean,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
-const extras:Record<string,string[]>={owner:['Reports','Campaigns','Templates','Automations','Meta ads','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Reports','Campaigns','Templates','Automations','Import and export'],agent:['Reports','Import and export'],analyst:['Reports']}
-const about:Record<string,[IconName,string]>={Reports:['reports','New leads, reply times and results'],Campaigns:['campaigns','Message many leads at once'],Templates:['templates','Reusable messages for approval'],Automations:['bot','Chatbots and automatic follow-ups'],
+const extras:Record<string,string[]>={owner:['Reports','Campaigns','Templates','Saved replies','Automations','Meta ads','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Reports','Campaigns','Templates','Saved replies','Automations','Import and export'],agent:['Reports','Import and export'],analyst:['Reports']}
+const about:Record<string,[IconName,string]>={Reports:['reports','New leads, reply times and results'],Campaigns:['campaigns','Message many leads at once'],Templates:['templates','Reusable messages for approval'],'Saved replies':['chatsLine','Short answers to use in chats'],Automations:['bot','Chatbots and automatic follow-ups'],
  Team:['team','Members, roles and invitations'],'Pipeline and fields':['fields','Stages and what you store about leads'],'Duplicate leads':['merge','Join leads with the same number'],'Import and export':['transfer','Move leads in and out as a file'],
  'Meta ads':['ads','Leads from Facebook and Instagram ads'],'API keys':['key','Let your website add leads'],Webhooks:['hook','Tell other tools when something changes'],Usage:['usage','What was used today'],History:['history','Who changed access and data'],'Data and closing':['data','Time zone, clean-up and closing']}
 export default function Access({client,workspace,role,name,paused,page,go,busy,refresh,invites,account}:Props){
@@ -38,6 +39,7 @@ export default function Access({client,workspace,role,name,paused,page,go,busy,r
  current==='Team'?<Team {...session} denied={refresh} invites={invites}/>:
  current==='Import and export'?<Transfer {...session} denied={refresh}/>:
  current==='Templates'?<Templates {...session} denied={refresh}/>:
+ current==='Saved replies'?<SavedReplies {...session} denied={refresh}/>:
  current==='Campaigns'?<Campaigns {...session} denied={refresh}/>:
  current==='Automations'?<Automations {...session} denied={refresh}/>:
  current==='Reports'?<Reports {...session}/>:
