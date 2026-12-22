@@ -36,6 +36,12 @@ revoke all on public.workflows,public.workflow_versions,crm_fake.automation_even
 alter table crm_fake.threads add column human_at timestamptz;
 alter table crm_fake.outbound_intents add column run_id uuid;
 
+-- The same text always gives the same ID, in the standard format that clients validate.
+create function public.stable_id(seed text) returns uuid language sql immutable set search_path='' as $$
+ select overlay(overlay(md5(seed) placing '8' from 13 for 1) placing '8' from 17 for 1)::uuid
+$$;
+revoke all on function public.stable_id(text) from public,anon,authenticated;
+
 -- 'next', 'end' or the ID of a later step. Returns 0 when the target is not allowed.
 create function crm_fake.jump(graph jsonb,here integer,target text) returns integer
 language sql immutable set search_path='' as $$
@@ -256,13 +262,13 @@ begin
    case s->>'type'
    when 'message','ask' then
      if not taking then
-       result:=case when x.thread_id is null then 'blocked' else crm_fake.queue_reply(w,x.thread_id,md5(r::text||':'||x.step||':'||x.misses)::uuid,crm_fake.step_text(s,lead.name)) end;
+       result:=case when x.thread_id is null then 'blocked' else crm_fake.queue_reply(w,x.thread_id,public.stable_id(r::text||':'||x.step||':'||x.misses),crm_fake.step_text(s,lead.name)) end;
        if result<>'queued' then
          insert into crm_fake.run_log(tenant_id,run_id,step,detail) values(w,r,x.step,case when result='blocked' then 'Message not sent: the reply window is closed or the customer opted out' else 'Message not sent: daily limit reached' end);
          perform crm_fake.end_run(w,r,case when result='blocked' then 'stopped' else 'handed_off' end,case when result='blocked' then 'reply_not_allowed' else 'limit' end);
          return 'stopped';
        end if;
-       update crm_fake.outbound_intents set run_id=r where tenant_id=w and id=md5(r::text||':'||x.step||':'||x.misses)::uuid;
+       update crm_fake.outbound_intents set run_id=r where tenant_id=w and id=public.stable_id(r::text||':'||x.step||':'||x.misses);
        insert into crm_fake.run_log(tenant_id,run_id,step,detail) values(w,r,x.step,case when s->>'type'='ask' then 'Asked a question' else 'Sent a message' end);
        if s->>'type'='ask' then
          update crm_fake.runs set state='asking',step=x.step,misses=x.misses,run_at=clock_timestamp()+interval '23 hours' where tenant_id=w and id=r; return 'asking';
@@ -289,7 +295,7 @@ begin
      insert into crm_fake.run_log(tenant_id,run_id,step,detail) values(w,r,x.step,'Stage: '||coalesce(result,'no longer exists'));
    when 'task' then
      if lead.id is not null then
-       insert into public.tasks(tenant_id,id,lead_id,title,due_at,created_by) values(w,md5(r::text||':'||x.step)::uuid,lead.id,btrim(s->>'title'),clock_timestamp()+make_interval(days=>(s->>'days')::integer),f.created_by) on conflict do nothing;
+       insert into public.tasks(tenant_id,id,lead_id,title,due_at,created_by) values(w,public.stable_id(r::text||':'||x.step),lead.id,btrim(s->>'title'),clock_timestamp()+make_interval(days=>(s->>'days')::integer),f.created_by) on conflict do nothing;
        insert into public.lead_activity(tenant_id,lead_id,kind,body) values(w,lead.id,'task','Task added: '||btrim(s->>'title'));
      end if;
      insert into crm_fake.run_log(tenant_id,run_id,step,detail) values(w,r,x.step,'Follow-up: '||btrim(s->>'title'));

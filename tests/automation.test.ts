@@ -57,6 +57,9 @@ test('automations stay bounded, versioned, in scope and give way to people',asyn
  const after=await call<{stage:string,tags:string[],tasks:{title:string}[]}>(agent,'lead_detail($1,$2)',[w,await lead('Mira Example')])
  assert.equal(after.stage,'Contacted');assert.deepEqual(after.tags,['fees']);assert.deepEqual(after.tasks.map(t=>t.title),['Share the brochure'])
  assert.deepEqual((await get(id)).counts,{done:1})
+ // Generated IDs must pass the validation used by the app.
+ const made=await db.query<{id:string}>('select id from crm_fake.outbound_intents where run_id is not null union all select id from public.tasks')
+ assert.equal(made.rows.length,3);for(const row of made.rows)assert.match(row.id,/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
  // The general welcome runs once a day for each conversation.
  await say('Mira Example','Thanks');assert.deepEqual((await runAutomations(db)).events,{ignored:1})
 
