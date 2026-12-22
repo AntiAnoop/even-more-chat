@@ -25,7 +25,7 @@ export function watchAccess(client:SupabaseClient,id:string,invalidate:()=>void)
    }
  }
  void check()
- const channel=client.channel('access-'+id)
+ const channel=client.channel('access-'+id,{config:{postgres_changes_options:{wait:true}}})
    .on('postgres_changes',{event:'*',schema:'public',table:'access_signals',filter:'user_id=eq.'+id},()=>{void check()})
    .subscribe(state=>{if(state==='SUBSCRIBED')void check()})
  const timer=setInterval(()=>void check(),60000)

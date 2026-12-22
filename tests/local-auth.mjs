@@ -106,7 +106,7 @@ const signal=async()=>{
 }
 const before=await signal()
 let received
-const channel=outsider.channel('access-'+agent.id)
+const channel=outsider.channel('access-'+agent.id,{config:{postgres_changes_options:{wait:true}}})
  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'access_signals',filter:'user_id=eq.'+agent.id},payload=>{received=payload.new})
 await new Promise((resolve,reject)=>{
  const timer=setTimeout(()=>reject(Error('Realtime join timeout')),20000)
