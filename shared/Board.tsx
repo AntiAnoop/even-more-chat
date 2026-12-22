@@ -12,9 +12,11 @@ const web=Platform.OS==='web'
 type Held={lead:Card,dx:number,dy:number,width:number}
 // Every stage side by side. With a mouse a lead is dragged to another stage; everyone can use Move.
 export default function Board({client,workspace,role,denied,search,turn,open,address}:Scope & {search:string,turn:number,open:(id:string)=>void,address:(id:string|null)=>string}){
- const {busy,problem,act}=useAction(denied)
+ const {busy:saving,problem,act}=useAction(denied)
  const list=useLoad(async()=>board.parse((await client.rpc('lead_board',{workspace,search}).throwOnError()).data),[workspace,search,turn].join('|'))
  const [more,extend]=useState<Record<string,Card[]>>({}),[choosing,choose]=useState(''),[held,hold]=useState<Held|null>(null),[over,hover]=useState(''),[going,send]=useState<{id:string,to:string}|null>(null)
+ // Until the fresh board arrives, a second move would use an old version and be refused.
+ const busy=saving||!!going
  const root=useRef<React.ComponentRef<typeof View>>(null),ghost=useRef<React.ComponentRef<typeof View>>(null)
  const writer=role!=='analyst'
  useEffect(()=>{extend({});send(null)},[list.data])

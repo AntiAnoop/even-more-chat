@@ -2,6 +2,7 @@ import React,{useRef,useState} from 'react'
 import {ScrollView,View,useWindowDimensions} from 'react-native'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
+import Attach from './ChatFiles'
 import {Buttons} from './Templates'
 import Variables from './Variables'
 import {fillName,savedReplies} from './SavedReplies'
@@ -29,15 +30,15 @@ type Place={client:SupabaseClient,workspace:string,thread:string}
 type Props=Place & {role:string,name:string,linked:boolean,reply:'open'|'opted_out'|'disabled'|'window_closed'|undefined,locked:boolean,draft:string,write:(text:string)=>void,changed:()=>void,lead?:()=>void}
 // Stays mounted while the chat reloads, so a template without a confirmed answer is not lost.
 export default function ChatTools({role,name,linked,reply,locked,draft,write,changed,lead,...place}:Props){
- const [panel,open]=useState<''|'replies'|'template'|'assign'>(''),tall=useWindowDimensions().height
+ const [panel,open]=useState<''|'replies'|'template'|'assign'|'file'>(''),tall=useWindowDimensions().height
  const close=()=>open('')
- if(!reply&&panel!=='template')return null
+ if(!reply&&panel!=='template'&&panel!=='file')return null
  const template=reply==='open'||reply==='window_closed',tool=(label:string,value:typeof panel,hint?:string)=><View style={{borderRadius:22,backgroundColor:color.them}}><Tap label={label} hint={hint} style={{paddingHorizontal:14}} disabled={locked} press={()=>open(value)}/></View>
- if(!panel)return <Row>{reply==='open'&&tool('Saved replies','replies')}{template&&tool(reply==='open'?'Template':'Send a template','template','Send a template')}{linked&&(role==='owner'||role==='manager')&&tool('Assign','assign')}</Row>
- const title=panel==='replies'?'Saved replies':panel==='template'?'Send a template':'Assign this chat'
+ if(!panel)return <Row>{reply==='open'&&tool('Attach','file','Attach a file')}{reply==='open'&&tool('Saved replies','replies')}{template&&tool(reply==='open'?'Template':'Send a template','template','Send a template')}{linked&&(role==='owner'||role==='manager')&&tool('Assign','assign')}</Row>
+ const title=panel==='replies'?'Saved replies':panel==='file'?'Attach a file':panel==='template'?'Send a template':'Assign this chat'
  return <View style={{borderRadius:16,borderWidth:1,borderColor:color.line,backgroundColor:color.card,overflow:'hidden',display:reply?'flex':'none'}}>
  {panel!=='template'&&<Bar title={title} close={close}/>}
- {panel==='template'?<Sending {...place} tall={tall*.55} close={close} changed={changed} lead={lead}/>:<ScrollView style={{maxHeight:tall*.45}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
+ {panel==='template'?<Sending {...place} tall={tall*.55} close={close} changed={changed} lead={lead}/>:panel==='file'?<ScrollView style={{maxHeight:tall*.55}} keyboardShouldPersistTaps="handled"><Attach {...place} close={close} changed={changed}/></ScrollView>:<ScrollView style={{maxHeight:tall*.45}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
  {panel==='replies'?<Choose {...place} choose={text=>{write(draft.trim()?draft.trimEnd()+'\n'+fillName(text,name):fillName(text,name));close()}} room={4096-draft.length} name={name}/>:<Assign {...place} close={close} changed={changed}/>}</ScrollView>}</View>
 }
 const Bar=({title,close,disabled=false}:{title:string,close:()=>void,disabled?:boolean})=><View style={{flexDirection:'row',alignItems:'center',paddingLeft:16,paddingRight:4,minHeight:48}}><View style={{flex:1}}><Heading>{title}</Heading></View><IconTap icon="close" label={'Close '+title.toLowerCase()} disabled={disabled} press={close}/></View>

@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react'
+import React,{useLayoutEffect,useState} from 'react'
 import {View} from 'react-native'
 import type {z} from 'zod'
 import type {Scope} from './Leads'
@@ -66,7 +66,8 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  const [name,rename]=useState(start.name),[graph,set]=useState(start.graph),[answers,reply]=useState<string[]>([]),[result,show]=useState<z.infer<typeof trial>|null>(null)
  const [listed,list]=useState(false),[picked,pick]=useState('start'),[past,keep]=useState<Graph[]>([])
  const wide=useWide(),drawing=drawable&&wide&&!listed
- useEffect(()=>{full(drawing);return ()=>full(false)},[drawing,full])
+ // Before painting, so the page never shows squeezed beside the menu first.
+ useLayoutEffect(()=>{full(drawing);return ()=>full(false)},[drawing,full])
  const [fits,fit]=useState<Record<string,boolean>>({})
  // Only owners give leads to agents, by hand or by automation.
  const types=(Object.keys(stepNames) as Step['type'][]).filter(t=>t!=='assign'||!!agents)

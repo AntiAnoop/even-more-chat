@@ -11,12 +11,13 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction} from './data'
 import ChatTools from './ChatTools'
+import {FileView,fileInfo} from './ChatFiles'
 import {NoteBubble,NoteComposer,inOrder,notes,notesBefore} from './Notes'
 
 const thread=z.object({
  notes,more:z.boolean().default(false),can_settle:z.boolean().default(false),
  reply:z.enum(['open','opted_out','disabled','window_closed']),
- items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
+ items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),file:fileInfo.nullable().default(null),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
 })
 const outcomes=z.enum(['queued','sending','unknown','sent','cancelled','blocked','conflict','disabled','tenant_limit','global_limit'])
@@ -165,7 +166,7 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
    const last=items[i-1],day=dayName(m.at),fresh=!last||dayName(last.at)!==day
    if('note' in m)return <React.Fragment key={m.note.id}>{fresh&&chip(day)}<NoteBubble note={m.note} removed={removed} {...where}/></React.Fragment>
    const first=fresh||'note' in last||last.direction!==m.direction||last.bot!==m.bot
-   return <React.Fragment key={key(m)}>{fresh&&chip(day)}<Enter y={12} run={started.current&&i===items.length-1}><Bubble m={m} first={first}>
+   return <React.Fragment key={key(m)}>{fresh&&chip(day)}<Enter y={12} run={started.current&&i===items.length-1}><Bubble m={m} first={first} file={m.file&&<FileView client={client} workspace={workspace} thread={id} message={m.id} file={m.file}/>}>
    {m.state==='unknown'&&data.can_settle&&(asking!==m.id?<Row><Tap label="Settle this reply" disabled={busy} press={()=>ask(m.id)}/></Row>:<>
    <Muted>Check with the customer first. This only records the answer and sends nothing.</Muted>
    <Row><Tap label="They got it" disabled={busy} press={()=>void settle(m.id,true)}/><Tap label="They did not" disabled={busy} press={()=>void settle(m.id,false)}/><Tap label="Cancel" tone="quiet" disabled={busy} press={()=>ask('')}/></Row></>)}
@@ -174,13 +175,14 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  </ScrollView>{footer}</View></Screen>
 }
 const lift={shadowColor:'#0b141a',shadowOpacity:.13,shadowRadius:.5,shadowOffset:{width:0,height:1},elevation:1}
-function Bubble({m,first,children}:{m:Data['items'][number],first:boolean,children:React.ReactNode}){
+function Bubble({m,first,file,children}:{file?:React.ReactNode,m:Data['items'][number],first:boolean,children:React.ReactNode}){
  const side=useWide(),round=side?7.5:12,mine=m.direction==='out',back=mine?color.mine:color.them,mark=m.state&&markOf(m.state,m.progress)
  const time=new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
  return <View style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:side?'65%':'82%',marginTop:first?12:2,borderRadius:round,borderTopRightRadius:mine&&first?0:round,borderTopLeftRadius:!mine&&first?0:round,paddingHorizontal:9,paddingTop:6,paddingBottom:8,gap:4,backgroundColor:back,...lift}}>
  {first&&<View aria-hidden style={{position:'absolute',top:0,[mine?'right':'left']:-8,width:0,height:0,borderTopWidth:12,borderTopColor:back,borderLeftWidth:mine?0:8,borderRightWidth:mine?8:0,borderLeftColor:'transparent',borderRightColor:'transparent'}}/>}
  {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>Bot</Text>}
- <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{cleared(m.body)}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
+ {file}
+ <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{file&&/^(📷 Photo$|📄 )/u.test(m.body)?'':cleared(m.body)}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
  <View style={{position:'absolute',right:0,bottom:-4,flexDirection:'row',alignItems:'center',gap:3}}><Text style={{fontSize:11,color:color.muted}}>{time}</Text>
  {mark&&<View accessible accessibilityRole="image" accessibilityLabel={mark.label}><Icon name={mark.icon} size={15} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/></View>}</View></View>
  {mark?.bad&&<Text style={{fontSize:13,fontWeight:'600',color:color.red}}>{mark.label}</Text>}{children}</View>

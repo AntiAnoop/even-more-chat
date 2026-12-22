@@ -40,3 +40,6 @@ Meta ads (practice): people who start a chat from an ad become leads, and extra 
 Usage: settle campaign and automation messages that were never confirmed.
 Template pictures lose hidden details such as location. Android follows the phone's dark mode.
 Drag and drop on the website: draw a chatbot by dragging steps and connecting them, and move leads between stages on a board. Phones keep the step list and move leads with a button.
+Chats: saved replies, sending an approved template, assigning to an agent, picking up unassigned chats (off by default), and sending and receiving pictures and PDFs.
+Home page with today's work and a setup list. Usage shows every limit, and owners can ask for a higher one for free. Operators see system health.
+Automations can give leads to agents, check a lead's own field and start when a tag is added. The demo comes with more sample data.

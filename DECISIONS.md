@@ -27,3 +27,6 @@ For a new ADR create docs/adr/NNN-short-title.md from template.md, state superse
 - Messages without a chat share the outbound queue. No conversation is invented for them.
 - Workspace data requires a password sign-in. Session level is read from Auth on every check.
 - The drag-and-drop page and the step list edit the same saved steps. No drawing library was added.
+- Templates sent by a person use `template_block`, including consent for every category, and count as replies in the daily limit.
+- Workspace limits live in `crm_fake.workspace_limits`, are read only through `tenant_units`, are capped by the shared limit and are always free.
+- Chat files stay in a private Postgres table for now, with their message's ID. They can move to Supabase Storage before hosting.

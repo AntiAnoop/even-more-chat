@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop after PR 41, plus migration 043. The full story is in docs/BUILD_LOG.md.
+- **Based on:** develop after PR 43, plus migrations 041, 042, 044 and 045. The full story is in docs/BUILD_LOG.md.
 - **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -43,6 +43,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Ad chats and answers (migration 039): `receive_ad_chat` adds the lead, stores the message and links the chat. A form maps its questions to custom fields; existing values win, and answers that do not fit are left out and reported. `ad_leads.form_id` is null for a chat.
 - Unconfirmed (migration 040): owner-only list on the Usage page. Team notes stop at 500 per chat.
 - Drag and drop (migration 043): a step may name the step after it (`go`) and its place (`x`, `y`). `next_step` follows `go`, so real runs and the tester agree. All drawing rules are in `shared/canvas.ts`: lines never lead back, and the list is kept in an order that runs forward. `shared/FlowCanvas.tsx` is web only and from 900 px; phones use the list. `shared/StepForm.tsx` holds the settings for both. The lead board (`shared/Board.tsx`, `lead_board`) moves leads by mouse or by the Move button.
+- Chat tools (migration 041): shared saved replies, an approved template sent by a person (same `template_block` as automations, consent needed for every category, exact preview), assigning from a chat, and an owner setting, off by default, that lets agents pick up unassigned chats seeing only name and time.
+- Home and limits (migration 042): `home_overview` for every role. `crm_fake.tenant_units` is the only place that decides a workspace's daily limit. Owners ask for more, operators decide, always free and never above the shared limit.
+- Automation steps (migration 044): give a lead to an agent (owners' automations only), check a lead field, start when a person adds a tag. `next_step` now takes the lead's fields. History names the automation's owner through `crm.automation_owner`.
+- Files in chats (migration 045): JPEG, PNG and PDF, 1 MB each, 40 MB per workspace, in a private table. A file has its message's ID, so limits, STOP, one attempt and access stay with the message. Erasing and clean-up remove it; an export lists it without its content.
+- `npm run demo` adds phone numbers, permissions, a template, saved replies and a PDF through `showcase`. Browser tests start without them.
 - Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
 - Leaving the app: the open workspace stays in memory behind a cover (`Activity` in `shared/Root.tsx`), its timers stop, and access is checked again before it shows. So never write "is this still mounted" flags that an effect cleanup sets. Offline, 15 idle minutes, sign-out or lost access still remove everything, drafts included. `tests/demo-away.mjs` covers this.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
@@ -60,7 +65,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-The owner wants everything built and tested in practice mode first, without any Meta account. Being built on their own branches: saved replies, templates and claiming in a chat (041), Home page, limits and requests (042). After that: pictures in chats and more automation steps. iPhone-specific work waits, at the owner's request.
+The owner wants everything built and tested in practice mode first, without any Meta account. Do not ask for one. Practice gaps still open are in KNOWN_ISSUES.md and PROGRESS.md: phone notifications, several deals per contact, Hindi. iPhone-specific work waits, at the owner's request.
 Live work needs P0. Follow docs/BUILD_BRIEF.md section 12.
 
 ## Checks
