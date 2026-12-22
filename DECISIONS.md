@@ -20,3 +20,4 @@ For a new ADR create docs/adr/NNN-short-title.md from template.md, state superse
 P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
 P1B uses opt-in loopback Supabase public keys and no persistent login. Expo 58 bundled versions and pinned overrides resolve the baseline audit. Re-evaluate plist, esbuild and minimatch overrides on upgrades. Do not use local auto-confirm on hosted systems.
 PR #2 uses local Mailpit for confirmations, manual agent codes bound to the confirmed address, Expo SecureStore for native refresh tokens and memory-only web sessions.
+Local pilot assumption: one normalized team identifier per membership and 20 invitations per issuer per rolling ten minutes. Cancellation counts toward the burst limit. Neither is a commercial entitlement.
