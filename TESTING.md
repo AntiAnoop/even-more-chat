@@ -7,11 +7,12 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 | Command | Covers | Needs |
 |---|---|---|
 | `npm run check` | Types, all Node tests including SQL policies on embedded PostgreSQL, web build | Node, installed packages |
-| `node tests/browser.cjs` | Signed-in screens at 360px with a mocked API | Chrome, port 5173 free |
+| `node tests/browser.cjs` | Signed-in screens at 360px with a mocked API | Chrome or CHROME_PATH, port 5173 free |
 | `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
 | `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox and revocation | Docker and LOCAL_ANON_KEY; runs in CI |
 | `bash tests/capacity-ci.sh` | Quota under parallel PostgreSQL sessions | CI only |
 | `npm run fake:ingest`, `fake:worker`, `fake:reply` | Command-line simulator | Port 4782 free |
+| `npm run fake:dispatch` | Simulated sending for signed-in replies | Local Supabase stack running |
 
 The CRM checks workflow runs these on every pull request, apart from the simulator commands. See docs/queue-recovery.md for the restore drill.
 

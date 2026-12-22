@@ -3,6 +3,7 @@ import {View,Text,TextInput,Button,Pressable} from 'react-native'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {stages} from './model'
+import Thread from './Thread'
 
 const inbox=z.array(z.object({thread_id:z.uuid(),lead_name:z.string().nullable(),last_inbound:z.iso.datetime({offset:true}),preview:z.string().nullable(),opted_out:z.boolean()}))
 const usage=z.array(z.object({resource:z.enum(['outbound','automation']),committed:z.number().int().nonnegative(),held:z.number().int().nonnegative()}))
@@ -55,6 +56,7 @@ export default function Access({client,workspace,role,busy,run,refresh}:Props){
  const [threads,setThreads]=useState<z.infer<typeof inbox>>([])
  const [units,setUnits]=useState<z.infer<typeof usage>>([])
  const [page,setPage]=useState('Leads')
+ const [open,show]=useState('')
  const [members,setMembers]=useState<z.infer<typeof staff>>([])
  const [items,setItems]=useState<z.infer<typeof leads>>([])
  const [events,setEvents]=useState<z.infer<typeof history>>([])
@@ -89,16 +91,16 @@ export default function Access({client,workspace,role,busy,run,refresh}:Props){
    }
    void load().catch(()=>{if(active)status('Could not load records. Refresh to check your access.')})
    return ()=>{active=false}
- },[workspace,page,offset,client,owner])
+ },[workspace,page,offset,client,owner,open])
  const send:Action=(fn,args)=>void run(async()=>{
    await client.rpc(fn,{workspace,...args}).throwOnError()
    await refresh()
  })
  return <View style={{gap:12}}>
  {pages.length>1&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>
- {pages.map(label=><Choice key={label} active={page===label} label={label} disabled={busy} press={()=>{if(label!==page){status('Loading…');skip(0);setPage(label)}}}/>)}
+ {pages.map(label=><Choice key={label} active={page===label} label={label} disabled={busy} press={()=>{show('');if(label!==page){status('Loading…');skip(0);setPage(label)}}}/>)}
  </View>}
- {loading?<Text>{loading}</Text>:page==='Inbox'?<>
+ {page==='Inbox'&&open?<Thread key={open} client={client} workspace={workspace} id={open} title={threads.find(t=>t.thread_id===open)?.lead_name??'Unlinked conversation'} back={()=>show('')}/>:loading?<Text>{loading}</Text>:page==='Inbox'?<>
  <Text style={heading}>Recent conversations</Text>
  <Text>Latest 50 synthetic conversations in your scope</Text>
  {!threads.length&&<Text>No conversations in your scope.</Text>}
@@ -107,6 +109,7 @@ export default function Access({client,workspace,role,busy,run,refresh}:Props){
  {t.opted_out&&<Text style={{color:'#942d20'}}>Opted out</Text>}
  <Text>{t.preview??'No message preview'}</Text>
  <Text>{new Date(t.last_inbound).toLocaleString()}</Text>
+ <Button title={'Open conversation with '+(t.lead_name??'unlinked contact')} disabled={busy} onPress={()=>show(t.thread_id)}/>
  </View>)}
  </>:page==='Usage'?<>
  <Text style={heading}>Workspace usage</Text>

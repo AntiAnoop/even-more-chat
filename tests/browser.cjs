@@ -7,16 +7,31 @@ const assert=require('node:assert/strict')
  await server.listen()
  let browser
  try{
- browser=await chromium.launch({channel:'chrome',headless:true})
+ browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})})
  const p=await browser.newPage({viewport:{width:360,height:800}})
  p.setDefaultTimeout(5500)
- const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/503|403/.test(m.text()))errors.push(m.text())})
  const id=crypto.randomUUID(), code=crypto.randomUUID()
+ const other=crypto.randomUUID(), sent=[], replies=[]
+ let lose=true,refuse=false
  const user={id:crypto.randomUUID(),email:'owner@example.com',email_confirmed_at:new Date().toISOString(),app_metadata:{},user_metadata:{},aud:'authenticated'}
  await p.routeWebSocket('ws://127.0.0.1:54321/**',()=>{})
  await p.route('http://127.0.0.1:54321/**',async route=>{
  const path=new URL(route.request().url()).pathname
- const body=path.endsWith('/demo_inbox')?[{thread_id:id,lead_name:'Enquiry',preview:'Test conversation',last_inbound:'2026-12-22T05:00:00+00:00',opted_out:true}]:
+ if(path.endsWith('/demo_reply')&&route.request().method()==='POST'){
+   const body=route.request().postDataJSON()
+   if(refuse){await route.fulfill({status:403,json:{code:'42501',message:'denied'},headers:{'access-control-allow-origin':'*'}});return}
+   sent.push(body)
+   if(!replies.some(m=>m.id===body.request))replies.push({id:body.request,direction:'out',body:body.message,at:'2026-12-22T06:01:00+00:00',state:'queued'})
+   // Accept the first request but lose its response.
+   if(lose){lose=false;await route.fulfill({status:503,json:{message:'lost'},headers:{'access-control-allow-origin':'*'}});return}
+   await route.fulfill({json:'queued',headers:{'access-control-allow-origin':'*'}});return
+ }
+ if(path.endsWith('/demo_thread')&&route.request().method()==='POST'){
+   const blocked=route.request().postDataJSON().thread===id
+   await route.fulfill({json:{reply:blocked?'opted_out':'open',items:[{id,direction:'in',body:blocked?'Test conversation':'Fees please',at:'2026-12-22T06:00:00+00:00',state:null},...(blocked?[]:replies)]},headers:{'access-control-allow-origin':'*'}});return
+ }
+ const body=path.endsWith('/demo_inbox')?[{thread_id:id,lead_name:'Enquiry',preview:'Test conversation',last_inbound:'2026-12-22T05:00:00+00:00',opted_out:true},{thread_id:other,lead_name:'Riya',preview:'Fees please',last_inbound:'2026-12-22T06:00:00+00:00',opted_out:false}]:
  path.endsWith('/demo_usage')?[{resource:'outbound',committed:3,held:2}]:
  path.endsWith('/owner_step_up')?false:path.endsWith('/token')?{access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,token_type:'bearer',user}:path.endsWith('/user')?user:path.endsWith('/tenants')?[{id,name:'Academy',activation:'demo',memberships:[{role:'owner'}]}]:path.endsWith('/invite_agent')?code:path.endsWith('/member_scopes')?[{member_id:id,address:'test@example.com',member_role:'agent',team_name:'north'}]:path.endsWith('/leads')?[{id,name:'Enquiry',stage:'New',version:0}]:[]
  await route.fulfill({json:body,headers:{'access-control-allow-origin':'*'}})
@@ -37,6 +52,33 @@ const assert=require('node:assert/strict')
  await p.getByText('Test conversation').waitFor()
  await p.getByText('Opted out',{exact:true}).waitFor()
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=360))
+ await click('Open conversation with Enquiry')
+ await p.getByText(/This contact opted out/).waitFor()
+ assert.equal(await p.getByLabel('Reply',{exact:true}).count(),0)
+ await click('Back to Inbox')
+ await click('Open conversation with Riya')
+ await p.getByLabel('Reply',{exact:true}).fill('Fees are attached')
+ await click('Send reply')
+ await p.getByText(/No confirmation received/).waitFor()
+ assert.equal(await p.getByLabel('Reply',{exact:true}).isEditable(),false)
+ await click('Check again')
+ await p.getByText('Queued',{exact:true}).waitFor()
+ assert.equal(sent.length,2);assert.equal(sent[0].request,sent[1].request);assert.equal(replies.length,1)
+ assert.equal(await p.getByLabel('Reply',{exact:true}).inputValue(),'')
+ replies[0].state='unknown'
+ await click('Refresh messages')
+ await p.getByText(/Not confirmed · do not resend/).waitFor()
+ replies[0].state='sent'
+ await click('Refresh messages')
+ await p.getByText(/Accepted by simulator/).waitFor()
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=360))
+ if(process.env.SHOT)await p.screenshot({path:process.env.SHOT,fullPage:true})
+ refuse=true
+ await p.getByLabel('Reply',{exact:true}).fill('Second')
+ await click('Send reply')
+ await p.getByText(/Reply refused/).waitFor()
+ assert.equal(await p.getByLabel('Reply',{exact:true}).inputValue(),'Second')
+ assert.equal(replies.length,1)
  await click('Usage')
  await p.getByText(/3 used today.*2 on hold/).waitFor()
  assert.equal(await p.getByText('Test conversation').count(),0)

@@ -68,3 +68,7 @@ The local worker prioritizes eligible opt-outs, then rotates among ready workspa
 ### Simulate a lost reply confirmation
 
 Run `npm run fake:ingest`, then `npm run fake:reply` twice. The reply command processes up to 50 inbound jobs and targets the latest synthetic conversation. It initializes a ten-unit daily local quota if no outbound policy exists. The first run simulates a lost confirmation and recovers the result from a stored receipt. Repeating the command for that conversation returns the existing state. An attempt without a receipt remains on hold. The simulator has no external provider connection.
+
+### Reply from the signed-in Inbox
+
+With the local Supabase stack running, a conversation linked to a lead and an outbound capacity policy in place, open Inbox and choose a conversation. Run `npm run fake:dispatch` in another terminal to process queued replies. Send `/reject`, `/timeout` or `/lost` as the whole reply to simulate a rejection, an uncertain result or a lost confirmation. Nothing is sent to WhatsApp.

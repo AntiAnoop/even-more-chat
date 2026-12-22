@@ -70,7 +70,7 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
    await returning.page.getByText('Workspace leads').waitFor()
    if(populated){
      await returning.button('Usage').click()
-     await returning.page.getByText(/0 used today.*1 on hold/).waitFor()
+     await returning.page.getByText(/1 used today.*1 on hold/).waitFor()
    }
    await returning.button('Sign out').click()
    await returning.page.getByLabel('Password').waitFor()
