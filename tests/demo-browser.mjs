@@ -9,7 +9,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await agent.click('Open conversation with Mira Example')
  await agent.page.getByLabel('Reply',{exact:true}).fill('Yes, admissions are open.')
  await agent.click('Send reply')
- await agent.page.getByLabel(/^Accepted by simulator/).first().waitFor()
+ await agent.page.getByLabel(/^(Accepted by simulator|Delivered|Read)/).first().waitFor()
  await agent.fits();await shot(agent.page,'thread-phone')
  await agent.click('Back to Chats')
  await agent.click('Open conversation with Kabir Example')
@@ -116,7 +116,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await demo.db.query('select crm_fake.finish(workspace,job,token) from crm_fake.claim_next()')
  await owner.click('Chats');await owner.click('Open conversation with Arjun Example')
  await until(owner,'Refresh messages',()=>owner.page.getByText('Bot',{exact:true}));await owner.page.getByText(/1. Fees/).last().waitFor()
- await until(owner,'Refresh messages',()=>owner.page.getByLabel(/^Accepted by simulator/).first())
+ await until(owner,'Refresh messages',()=>owner.page.getByLabel(/^(Accepted by simulator|Delivered|Read)/).first())
  await shot(owner.page,'bot-desktop')
  // Phone width for the builder.
  const manager=await enter(people.manager,360)

@@ -4,7 +4,7 @@ import Icon from './Icon'
 import Wallpaper from './Wallpaper'
 import {Screen,useWide} from './Shell'
 import {useSafe} from './safe'
-import {marks} from './receipts'
+import {markOf} from './receipts'
 import {Enter} from './motion'
 import {Avatar,IconTap,Muted,Notice,Pill,Row,Tap,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
@@ -15,7 +15,7 @@ import {NoteBubble,NoteComposer,inOrder,notes,notesBefore} from './Notes'
 const thread=z.object({
  notes,more:z.boolean().default(false),can_settle:z.boolean().default(false),
  reply:z.enum(['open','opted_out','disabled','window_closed']),
- items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),at:z.iso.datetime({offset:true}),
+ items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
 })
 const outcomes=z.enum(['queued','sending','unknown','sent','cancelled','blocked','conflict','disabled','tenant_limit','global_limit'])
@@ -66,10 +66,10 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
        if(!active)return
        const next=thread.parse(result.data)
        const again=anew.current;anew.current=false;setData(old=>join(again?null:old,next))
-       const moving=next.items.some(i=>i.state==='queued'||i.state==='sending')
+       const moving=next.items.some(i=>i.state==='queued'||i.state==='sending')||(next.items.at(-1)?.state==='sent'&&!['read','failed'].includes(next.items.at(-1)?.progress??''))
        timer=setTimeout(()=>void load(),moving&&polls.current++<POLLS?3000:CALM)
        // The chat list shows the latest message and its status, so it follows along.
-       const end=next.items.at(-1),state=end?key(end)+end.state:''
+       const end=next.items.at(-1),state=end?key(end)+end.state+end.progress:''
        if(state!==tail.current){if(tail.current!==null)onSeen.current();tail.current=state}
        // Opening a chat, or a new message arriving while it is open, counts as reading it.
        const latest=next.items.filter(i=>i.direction==='in').at(-1)?.id??''
@@ -173,13 +173,13 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
 }
 const lift={shadowColor:'#0b141a',shadowOpacity:.13,shadowRadius:.5,shadowOffset:{width:0,height:1},elevation:1}
 function Bubble({m,first,children}:{m:Data['items'][number],first:boolean,children:React.ReactNode}){
- const side=useWide(),round=side?7.5:12,mine=m.direction==='out',back=mine?color.mine:color.them,mark=m.state&&marks[m.state]
+ const side=useWide(),round=side?7.5:12,mine=m.direction==='out',back=mine?color.mine:color.them,mark=m.state&&markOf(m.state,m.progress)
  const time=new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
  return <View style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:side?'65%':'82%',marginTop:first?12:2,borderRadius:round,borderTopRightRadius:mine&&first?0:round,borderTopLeftRadius:!mine&&first?0:round,paddingHorizontal:9,paddingTop:6,paddingBottom:8,gap:4,backgroundColor:back,...lift}}>
  {first&&<View aria-hidden style={{position:'absolute',top:0,[mine?'right':'left']:-8,width:0,height:0,borderTopWidth:12,borderTopColor:back,borderLeftWidth:mine?0:8,borderRightWidth:mine?8:0,borderLeftColor:'transparent',borderRightColor:'transparent'}}/>}
  {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>Bot</Text>}
  <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{cleared(m.body)}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
  <View style={{position:'absolute',right:0,bottom:-4,flexDirection:'row',alignItems:'center',gap:3}}><Text style={{fontSize:11,color:color.muted}}>{time}</Text>
- {mark&&<View accessible accessibilityRole="image" accessibilityLabel={mark.label}><Icon name={mark.icon} size={15} tint={mark.bad?color.red:color.muted}/></View>}</View></View>
+ {mark&&<View accessible accessibilityRole="image" accessibilityLabel={mark.label}><Icon name={mark.icon} size={15} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/></View>}</View></View>
  {mark?.bad&&<Text style={{fontSize:13,fontWeight:'600',color:color.red}}>{mark.label}</Text>}{children}</View>
 }

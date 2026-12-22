@@ -2,6 +2,8 @@
 
 Use synthetic data only. No Meta connection. Two local modes exist: a no-login demo (below) and signed-in workspaces that need Docker (P1B section). Read [audit](AUDIT.md) before development. The original specification is in docs/BUILD_BRIEF.md.
 
+New here? [What was built, and how](docs/BUILD_LOG.md). To look around, run `npm run demo` and open http://127.0.0.1:5173.
+
 ## Run locally
 
 Use Node 26.13.1 as tested. In PowerShell from the extracted folder run

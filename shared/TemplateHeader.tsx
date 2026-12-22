@@ -1,4 +1,5 @@
 import React,{useState} from 'react'
+import {cleanBase64} from './picture'
 import {Image,View} from 'react-native'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import type {Scope} from './Leads'
@@ -50,7 +51,8 @@ export function HeaderChoice({client,workspace,denied,header,busy,change}:Place 
      tell(error instanceof Error&&error.message===TOO_BIG?'This picture is larger than 1 MB. Choose a smaller one.':'Could not open this picture. Choose another one.');return
    }
    if(!file)return
-   const {data}=file
+   let data=''
+   try{data=cleanBase64(file.data)}catch{tell('Use a JPEG or PNG picture of up to 1 MB. This one may be damaged.');return}
    let saved=''
    // Empty while it uploads, so the draft cannot be saved with the old picture.
    change({type:'image',image:''})

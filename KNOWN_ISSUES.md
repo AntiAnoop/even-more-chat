@@ -16,13 +16,13 @@
 | K-012 | High | Open | Lost authenticator: recovery codes work (migration 036). There is no manual identity check for someone without their password, or without both authenticator and recovery code |
 | K-013 | Medium | Open | GitHub returned 403 for branch protection on this private plan. Review and green CI before merge are manual rules |
 | K-014 | Medium | Open | The original demo inbox is a separate unauthenticated SQLite store. Never load personal data |
-| K-015 | Medium | Open | Template pictures keep hidden photo details such as location, and damaged files are not detected. Clean these before live sending |
-| K-016 | Medium | Open | An unconfirmed template sent without a chat cannot be settled by a person and holds one unit, like campaigns |
+| K-015 | Low | Closed | The app removes place, time, camera and comments from template pictures and refuses damaged files (`shared/picture.ts`). A direct API call skips this, but only the uploader's own picture is affected |
+| K-016 | Medium | Closed | The owner settles unconfirmed campaign messages and templates without a chat on the Usage page (migration 040). Nothing is sent |
 | K-017 | Low | Closed | One automation sends the same template to a phone number at most once in 24 hours, even with duplicate or merged leads |
 | K-018 | Low | Open | Apps without the newest version cannot open Automations once a template step exists. The builder lists the 100 newest templates |
 | K-019 | Low | Closed | Turning an automation off now cancels its queued messages |
 | K-020 | Medium | Open | Supabase's own reset endpoint can answer differently for real accounts when asked too often. The app hides it, direct calls do not. Review Auth rate limits before live |
-| K-021 | Low | Open | Team notes have no limit per conversation |
+| K-021 | Low | Closed | A conversation holds at most 500 team notes (migration 040) |
 | K-023 | Low | Open | Losing the connection removes unfinished work, because access cannot be confirmed offline |
 | K-022 | Low | Open | White text on WhatsApp's green is about 3:1, below WCAG AA. Owner's choice, see ADR 011 |
 

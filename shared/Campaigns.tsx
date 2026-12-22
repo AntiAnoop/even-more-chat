@@ -42,6 +42,8 @@ export default function Campaigns({client,workspace,denied}:Scope){
  {data.campaigns.map(c=><Card key={c.id}><Row between><Heading>{c.name}</Heading><Pill tone={status[c.state][1]} label={status[c.state][0]}/></Row>
  <Muted>{'Template '+c.template_name+(c.scheduled_at?' · '+new Date(c.scheduled_at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')}</Muted>
  {results.filter(([k])=>c.counts[k]).map(([k,label])=><Body key={k}>{`${label}: ${c.counts[k]}`}</Body>)}
+ {!!c.counts.sent&&<Muted>{`Delivered: ${c.reach.delivered} · Read: ${c.reach.read}${c.reach.failed?' · Not delivered: '+c.reach.failed:''}`}</Muted>}
+ {!!c.counts.unknown&&<Muted>The owner can settle unconfirmed messages in Usage.</Muted>}
  {Object.entries(c.skipped).map(([k,n])=><Muted key={k}>{`${whyNot[k]??k}: ${n}`}</Muted>)}
  {!!c.counts.pending&&c.state==='running'&&<Muted>Waiting messages continue automatically. If the daily limit is reached, they continue the next day.</Muted>}
  <Row>{c.state==='draft'&&c.mine&&<Tap tone="primary" label="Continue" hint={'Continue '+c.name} disabled={busy} press={()=>show({id:c.id,saved:true})}/>}

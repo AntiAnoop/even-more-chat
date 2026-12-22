@@ -1,0 +1,58 @@
+# What was built, and how
+
+A plain record for the owner and for anyone who continues the work. Status lives in PROGRESS.md, the next task in HANDOFF.md, and exact changes in the linked pull requests. Everything below runs on made-up data. Nothing is live.
+
+## In one minute
+- **Product:** a free CRM for small businesses that talk to customers on WhatsApp. Web, Android and iPhone share one codebase.
+- **Built:** accounts and teams, chats, leads, tasks, campaigns, chatbots, reports, ad leads, privacy tools, customer approvals.
+- **Not built or not done:** a live Meta connection, hosting, real phone tests, privacy review, app stores.
+- **Tools used:** Codex built pull requests 1 to 19. Claude Code built 21 onwards. GitHub is the shared memory, one tool works at a time.
+
+## How it is put together
+| Part | What it does | Where |
+|---|---|---|
+| Screens | One set of React Native screens for phones and web | `shared/`, started from `web/` and `mobile/` |
+| Rules and data | PostgreSQL decides who may see or change what. Screens only ask | `supabase/migrations/`, numbered, never edited after merging |
+| Background work | Receives messages, runs bots, sends replies and campaigns, cleans up | `server/automation.ts` and the files it calls |
+| Practice WhatsApp | Stands in for Meta: accepts, rejects, loses or delays messages on purpose | `server/fake-provider.ts`, schema `crm_fake` |
+| Real WhatsApp | Meta's formats, written and tested with made-up calls, **switched off** | `server/meta.ts`, `docs/meta-connection.md` |
+| Demo | The whole app with sample people, no Docker | `npm run demo` |
+
+### Rules that shaped the code
+1. **Never send twice.** Each message gets one attempt. If the answer is lost it is held as "not confirmed" until a delivery report or a person settles it.
+2. **STOP always wins**, for every lead with that number, even after merging or erasing. Unknown permission never counts as yes.
+3. **The database is the guard.** Every table has a workspace ID and access rules, so a changed app cannot read another customer's data.
+4. **Save first, then answer.** Incoming events are stored before success is reported, and repeats are ignored.
+5. **Limits are fair use, not payment.** Each workspace has daily room, and campaigns leave some for replies.
+
+## What was built, in order
+| Pull requests | What | How |
+|---|---|---|
+| 1 to 9 | Sign-in, workspaces, roles, invitations, two-step login | Supabase accounts, access rules on every table, owner needs an authenticator |
+| 10 to 19 | Practice message queue, limits, restore drill | Signed test webhook, leased jobs, fair turns, one attempt per reply |
+| 21, 22 | Notes cleaned up, replies from the signed-in Inbox | Access checked when queued and again when sent |
+| 23 | Phone-first design and one-command demo | Shared kit in `shared/ui.tsx`, real SQL running in memory |
+| 24, 25 | Pipeline, custom fields, notes, follow-ups, permission records, CSV | Versioned edits, so two people cannot overwrite each other |
+| 26, 27 | Templates, campaigns, chatbot builder | Audience frozen when confirmed; bots can only move forward |
+| 28, 29 | Reports, API keys, webhooks, export and erase, finished chats | Keys stored as fingerprints, erasing covers every table |
+| 31 to 33 | Duplicate merging, clean-up, closing a workspace, template buttons, files on phones | Merging moves everything, deletion waits 30 days |
+| 34, 38 | WhatsApp-style look, light and dark | WhatsApp's colours, our own artwork, no Meta logo (ADR 011) |
+| 35 | Team notes in chats, template pictures, template step in automations | Notes have their own table, so they can never be sent |
+| 36 | Customer approvals, account recovery | Five places; sign-in level is read live |
+| 39 | Leads from Meta ad forms (practice) | One entry point, once per submission |
+| 40 | Unfinished work survives leaving the app; clearer import | The page stays covered in memory and access is checked again |
+| 41 | Delivered and read ticks, chats from ads, extra form answers, settling unconfirmed messages, cleaned pictures, Android dark mode, switched-off Meta connection | Migrations 038 to 040, `shared/picture.ts`, `server/meta.ts` |
+
+## How it was tested
+Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
+
+## What is left
+| Step | Who | Note |
+|---|---|---|
+| Meta business account, test number | Owner | Then the switched-off code can be tried with a test number |
+| Connect it: match numbers and message IDs, store Meta's events, sync templates, sign-up screen | Coding tool | After the step above. List in `docs/meta-connection.md` |
+| Hosting, secrets vault, backups, alerts | Owner approves, coding tool sets up | |
+| Android phone test | Owner | iPhone work waits, at the owner's request |
+| Privacy and legal review, public name | Owner | The name must not contain "WhatsApp" |
+| Pilot with a few customers, then stores | Both | |
+| Optional: drag-and-drop chatbot canvas. Later: AI answers | Coding tool | The step list already does everything a canvas would |
