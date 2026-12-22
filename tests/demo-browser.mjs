@@ -76,7 +76,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await choose('huge.csv','x'.repeat(1_500_001));await owner.page.getByText('Choose a file smaller than 1.5 MB.').waitFor()
  await choose('leads.csv',sheet)
  await owner.click('Assign import to '+people.agent);await owner.click('Check rows')
- await owner.page.getByText('1 ready to import. 2 will be skipped.').waitFor()
+ await owner.page.getByText('1 ready to import. 2 will be skipped. Press Import to add them.').waitFor()
  await owner.page.getByText('Row 3: Phone number already belongs to a lead').waitFor()
  await owner.page.getByText('Row 4: Phone number is not valid').waitFor()
  await owner.fits();await shot(owner.page,'import-desktop')

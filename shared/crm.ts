@@ -30,7 +30,8 @@ export const presets:Record<string,[string,typeof outcomes[number]][]>={
  General:[['New','open'],['Qualified','open'],['Won','won'],['Lost','lost']]}
 // Indian numbers may be typed without a country code.
 export function phone(raw:string){
- const digits=raw.replace(/[\s()-]/g,'')
+ // Also as spreadsheets and ad exports write them: 9876543210.0, p:+91..., 0091...
+ const digits=raw.trim().replace(/^p:/i,'').replace(/\.0+$/,'').replace(/[\s().\-\u200e\u202a-\u202e]/g,'').replace(/^00/,'+')
  if(!digits)return ''
  return /^[6-9]\d{9}$/.test(digits)?'+91'+digits:/^0[6-9]\d{9}$/.test(digits)?'+91'+digits.slice(1):/^91[6-9]\d{9}$/.test(digits)?'+'+digits:digits
 }

@@ -23,6 +23,7 @@
 | K-019 | Low | Closed | Turning an automation off now cancels its queued messages |
 | K-020 | Medium | Open | Supabase's own reset endpoint can answer differently for real accounts when asked too often. The app hides it, direct calls do not. Review Auth rate limits before live |
 | K-021 | Low | Open | Team notes have no limit per conversation |
+| K-023 | Low | Open | Losing the connection removes unfinished work, because access cannot be confirmed offline |
 | K-022 | Low | Open | White text on WhatsApp's green is about 3:1, below WCAG AA. Owner's choice, see ADR 011 |
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.

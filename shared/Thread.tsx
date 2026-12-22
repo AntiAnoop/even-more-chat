@@ -54,11 +54,10 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
  // Kept until the server gives a definite answer, so retrying cannot queue twice.
  const pending=useRef<{id:string,body:string}|null>(null)
  const [unconfirmed,hold]=useState(false)
- const polls=useRef(0),alive=useRef(true),anew=useRef(false),read=useRef<string|null>(null),tail=useRef<string|null>(null),onSeen=useRef(seen)
+ const polls=useRef(0),anew=useRef(false),read=useRef<string|null>(null),tail=useRef<string|null>(null),onSeen=useRef(seen)
  onSeen.current=seen
  const side=useWide(),edge=useSafe()
  const scroller=useRef<ScrollViewInstance>(null),place=useRef({height:0,y:0,view:0,follow:true,older:false}),[tall,grow]=useState(24)
- useEffect(()=>{alive.current=true;return ()=>{alive.current=false}},[])
  useEffect(()=>{
    let active=true,timer:ReturnType<typeof setTimeout>|undefined
    async function load(){
@@ -93,11 +92,11 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
    if(!first)return
    const page=thread.parse((await client.rpc('demo_thread',{workspace,thread:id,before:first.at,before_id:first.id}).throwOnError()).data)
    place.current.older=true
-   if(alive.current)setData(now=>now&&now.items[0]?.id===first.id?{...now,items:[...page.items,...now.items],notes:[...page.notes,...now.notes],more:page.more}:now)
+   setData(now=>now&&now.items[0]?.id===first.id?{...now,items:[...page.items,...now.items],notes:[...page.notes,...now.notes],more:page.more}:now)
  })
  const settle=async(reply:string,sent:boolean)=>{
    await act(async()=>{await client.rpc('settle_reply',{workspace,thread:id,reply,was_sent:sent}).throwOnError()})
-   if(alive.current){ask('');polls.current=0;reload(n=>n+1)}
+   ask('');polls.current=0;reload(n=>n+1)
  }
  function refresh(){polls.current=0;warn('');reload(n=>n+1)}
  async function send(){
@@ -109,14 +108,12 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
    try{
      const result=await client.rpc('demo_reply',{workspace,thread:id,request:attempt.id,message:attempt.body}).throwOnError()
      const outcome=outcomes.parse(result.data)
-     if(!alive.current)return
      pending.current=null;hold(false)
      const problem=refused[outcome]
      if(!problem)edit('')
      refresh()
      if(problem)warn(problem)
    }catch(error){
-     if(!alive.current)return
      // A coded error is a database or API refusal, so nothing was queued.
      // Without a code the response was lost and the outcome is unknown.
      if(error instanceof Object&&'code' in error&&error.code){
@@ -124,7 +121,7 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
        refresh()
        warn('Reply refused. Your access may have changed. Your draft was not sent.')
      }else{hold(true);warn('No confirmation received. Check again to retry safely. The same reply will not be queued twice.')}
-   }finally{if(alive.current)lock(false)}
+   }finally{lock(false)}
  }
  // Follow new messages at the bottom. Stay put when older ones are added above, or while reading further up.
  function resized(height:number){
