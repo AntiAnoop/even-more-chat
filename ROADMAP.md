@@ -18,9 +18,6 @@ Order is dependency-driven, not one giant build prompt or guaranteed public date
 
 See docs/BUILD_BRIEF.md sections 18–21 for detailed acceptance gates. Track statuses in PROGRESS, not by rewriting the roadmap. Each task has testable vertical functionality, failure states, permission and docs.
 
-## Concrete first issue: P1A-01
-- Inspect and integrate starter docs with actual repo, don't overwrite existing changes.
-- Check local tooling and current compatible versions, record ADR.
-- Create minimal pnpm/TS workspace, native + responsive web + worker packages and shared contracts. Add honest health/shell and fake provider interface with test. Use Expo development-build path, not web wrapper.
-- Establish local-only configuration, environment guard, synthetic fixture and one root check script, CI checks feasible on available free resources.
-- Run actual install/check/build where available, record commands/missing tooling, no claims of install or native build until verified. Next issue P1B auth/RLS, then P1C durable.
+## Current position
+
+P1A and P1B are usable locally, P1C is in progress. See PROGRESS.md for status and HANDOFF.md for the next task. The original P1A-01 issue is complete except for a second-machine and real-device check.

@@ -1,6 +1,21 @@
 # Testing and release evidence
 
-No application tests yet, except prior simulated HTML prototype logic checks. Establish actual test commands in P1A, then record environment and outcomes. Never claim an unrun test passed. Canonical criteria in docs/BUILD_BRIEF.md section 18.
+Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md section 18.
+
+## Commands
+
+| Command | Covers | Needs |
+|---|---|---|
+| `npm run check` | Types, all Node tests including SQL policies on embedded PostgreSQL, web build | Node, installed packages |
+| `node tests/browser.cjs` | Signed-in screens at 360px with a mocked API | Chrome, port 5173 free |
+| `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
+| `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox and revocation | Docker and LOCAL_ANON_KEY; runs in CI |
+| `bash tests/capacity-ci.sh` | Quota under parallel PostgreSQL sessions | CI only |
+| `npm run fake:ingest`, `fake:worker`, `fake:reply` | Command-line simulator | Port 4782 free |
+
+The CRM checks workflow runs these on every pull request, apart from the simulator commands. See docs/queue-recovery.md for the restore drill.
+
+## Required evidence before release
 
 | Test | Required evidence before related release |
 |---|---|
@@ -16,24 +31,3 @@ No application tests yet, except prior simulated HTML prototype logic checks. Es
 | MOB-01..04 | Android and iOS real devices, secure auth/revoke, offline retry, app foreground, push/deep links, accessibility, external billing link policy/deletion |
 | OPS-01..03 | DB/VPS failure and queue alert, isolated encrypted restore, deletion tombstone/media/credential recovery, reconcile external side effects |
 | AI-01+ (later) | injection, tenant isolation, grounded FAQ, human handoff, cost/limit/failure, no platform paid fallback |
-
-## Planned command groups (commands not created yet)
-- root deterministic lint/typecheck/unit/contract tests, build web and native typecheck.
-- local Supabase migration/seed/RLS SQL tests with explicit local environment guard.
-- fake Meta signature/status/timeout/retry/capacity integration and load/crash test.
-- Web Playwright, native Maestro + physical device tests; CI no live credentials.
-- Backup/restore in isolated synthetic environment with verification.
-- Approved live provider test only after explicit authorization, no broadcast campaigns.
-
-After P1A replace proposed commands with exact root script names and prerequisites. Log evidence in PROGRESS and relevant docs/evidence (sanitized). Include environment/date, agent, commit, command/exit/result, failed/skipped/not run, related test IDs. Do not disable failing tests.
-
-## Current checkpoint supersedes baseline
-P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
-Evidence: https://github.com/AntiAnoop/whatsapp-crm/actions/runs/51071271336 passed. See README for local test commands.
-PR #2 integration evidence https://github.com/AntiAnoop/whatsapp-crm/actions/runs/51073663150. See README for manual owner and agent checks.
-Run node tests/browser.cjs with Chrome installed and port 5173 free. The isolated 360px owner smoke test uses mocked API responses. CI separately verifies real local Auth and SQL.
-tests/access.test.ts applies the full migration chain. tests/local-auth.mjs verifies role changes on an existing account. Browser smoke covers lead, team and history tabs.
-The local-auth.mjs integration also starts Vite on 127.0.0.1:5173 and headless Chrome. Close any existing development server on that port before the isolated test. No real credentials are required.
-Chrome smoke tests advance the clock and toggle network state. Isolated session tests simulate a rejected MFA response and retry with Supabase.
-P1C run npm run fake:ingest twice. Two runs produced two committed events and two jobs from 20 signed requests. npm run check covers replay, queue rollback, conflicting payloads and HTTP failures.
-See docs/queue-recovery.md for trusted isolated PGlite restore, duplicate replay, damaged archives, missing scheduler records and opt-out integrity checks.

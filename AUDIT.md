@@ -1,5 +1,7 @@
 ﻿# v1.4 review and implementation audit
 
+Historical review from the first P1 commits. For current status read PROGRESS.md and KNOWN_ISSUES.md.
+
 Both briefs matched byte for byte (SHA-256 3FB5A93D76E4DF186435DD44BB7200E6E3E495C753B022BF38F91326926B2E82). The 19-file pack supplied planning, agent guidance and an older HTML prototype. It lacked executable application packages, migrations, CI and automated tests. Historical monetization conflicts with v1.4. No wallet, seat pricing or live provider code is included.
 
 ## Release blockers
