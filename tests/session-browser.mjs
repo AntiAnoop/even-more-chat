@@ -45,6 +45,15 @@ export async function sessionBrowser({key,member,owner,generator,revoke}){
    await input.waitFor()
    assert.equal(await returning.page.getByText(/Synthetic school/).count(),0)
    assert.equal(await returning.page.getByText(/Add this setup key/).count(),0)
+   // Simulate a rejected challenge once. The retry uses the real isolated Auth service.
+   await returning.page.route('**/auth/v1/factors/*/verify',async route=>{
+     await route.fulfill({status:422,json:{code:422,error_code:'mfa_verification_failed',msg:'Verification failed'},headers:{'access-control-allow-origin':'*'}})
+   },{times:1})
+   await input.fill('000000')
+   await returning.button('Verify').click()
+   await returning.page.getByText(/Verification failed/).waitFor()
+   assert.equal(await input.inputValue(),'')
+   assert.equal(await returning.page.getByText(/Synthetic school/).count(),0)
    // Never reuse the enrollment code, even on fast machines.
    const wait=generator.remaining()
    await new Promise(resolve=>setTimeout(resolve,wait+300))
