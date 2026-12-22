@@ -6,7 +6,7 @@
 - Preserved prior v1.3 sample prototype and spec for historical UX and source context.
 - No production or local application implementation, native binary, provider approval, paid action or deployment performed.
 
-## Current checkpoint supersedes baseline
+## P1 development — 22 Dec 2026
 P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
 P1B adds optional Supabase local sign-in, workspace creation, review requests, isolated CI tests and Expo SDK 58.
 P1B team controls, local confirmation links, workspace switching, session renewal and agent revocation.

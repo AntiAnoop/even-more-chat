@@ -6,4 +6,4 @@ Standard features free forever with fair-use capacity/safety; no commercial seat
 
 Budget ceiling INR 2–3k ordinary monthly infra, approved free-tier services and existing VPS, no automatic costs. Five initially admitted live workspaces after verified safeguards. Supabase Auth/Postgres/Storage/Realtime/Vault, durable Node VPS worker, Expo native + React/Vite web, shared TypeScript contracts/client/domain/tokens. Official Meta APIs only. Critical inbound durability and tenant security before scale. AI suggestions/FAQ automation later after policy and server quality/cost governance.
 
-Canonical detailed requirements: docs/BUILD_BRIEF.md. All assumptions, open gates and status maintained in PROGRESS, HANDOFF, DECISIONS. Earlier financial models superseded. No app production code exists in this pack.
+Canonical detailed requirements: docs/BUILD_BRIEF.md. All assumptions, open gates and status maintained in PROGRESS, HANDOFF, DECISIONS. Earlier financial models superseded. Local development code exists; nothing is deployed.

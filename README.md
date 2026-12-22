@@ -1,6 +1,6 @@
-# WhatsApp CRM · Local admissions demo
+# WhatsApp CRM · Local development
 
-Use synthetic data only. No Meta connection or login. Read [audit](AUDIT.md) before development. The original specification is in docs/BUILD_BRIEF.md.
+Use synthetic data only. No Meta connection. Two local modes exist: a no-login demo (below) and signed-in workspaces that need Docker (P1B section). Read [audit](AUDIT.md) before development. The original specification is in docs/BUILD_BRIEF.md.
 
 ## Run locally
 
@@ -41,7 +41,7 @@ Use a feature branch from develop and open a pull request into develop. Inspect 
 
 Use two confirmed synthetic accounts. As the owner, open a workspace and create an agent invitation for the other email. Copy the code before leaving the screen. Codes expire in 24 hours and only the newest code for that address and workspace remains valid. Invitations are manual and never sent by the application.
 
-Sign in as the intended agent, paste the code into Join as agent, then use Switch workspace to return to the list. The agent cannot list the team, invite users or request activation. As the owner, cancel pending codes or revoke access from the roster. Server checks apply on the next request. Refresh or resume the agent client to clear stale views. This slice supports owner and agent roles only. Use synthetic addresses and keep Mailpit private.
+Sign in as the intended agent, paste the code into Join as agent, then use Switch workspace to return to the list. The agent cannot list the team, invite users or request activation. As the owner, cancel pending codes or revoke access from the roster. Server checks apply on the next request. Refresh or resume the agent client to clear stale views. Roles are owner, manager, agent and analyst. Use synthetic addresses and keep Mailpit private.
 
 ### Team and lead permissions
 

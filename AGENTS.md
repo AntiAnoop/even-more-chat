@@ -24,11 +24,13 @@ Work vertical feature slices under the current phase; ordinary reversible local 
 Follow established format/typecheck/test commands when available; record failures and not-run honestly. CI and migration guards should fail closed. No disabling tests to pass CI. New migrations additive/backward-compatible for installed native versions; never rewrite deployed migration. Add comments only where helpful.
 
 ## Cross-agent handoff and Git
+One tool at a time: do not start while another agent has an unfinished branch or scheduled run. Start each task branch from the latest develop. A task is finished only when code and notes are pushed.
 Before editing: clean status or preserve dirty changes; isolate task branch/worktree if concurrent, no simultaneous conflicting edits. Review and approve PR with tested changes as owner/repo policy specifies. Never commit secrets or .env. Use scoped commits, update docs with code, commit/push only when authorized. Different machines require actual saved/pushed changes; don't assume account session sync.
 After each task:
 - PROGRESS.md mark current requirement and state; add actual command, exit status, evidence.
-- HANDOFF.md update branch/base/commit if known, local dirty/unpushed state, changes, tests/skips/blockers, next action.
+- HANDOFF.md replace the whole page, never append: base commit, unpushed state, what works, limits, next task.
+- PROGRESS.md edit the phase table in place. Do not add "supersedes" notes below outdated text; fix the outdated text.
 - KNOWN_ISSUES.md for unresolved bugs/risks; DECISIONS.md + docs/adr for material decisions; CHANGELOG.md for user-visible changes.
 - Report owner: concise done/verified/not verified/next/approval needed. No hallucinated deployment, native build or provider status.
 
-Start from ROADMAP phase P1A with mock/synthetic provider and P0 read-only feasibility. Stop live path on missing provider/owner approval; continue safe unrelated local development.
+Start from the next task in HANDOFF.md, using the synthetic provider only. P0 read-only feasibility may run alongside. Stop live path on missing provider/owner approval; continue safe unrelated local development.
