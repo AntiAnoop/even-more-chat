@@ -5,12 +5,14 @@ import Leads from './Leads'
 import Tasks from './Tasks'
 import Setup from './Setup'
 import Transfer from './Transfer'
+import Templates from './Templates'
+import Campaigns from './Campaigns'
 import Team,{History,Usage} from './Team'
 import type {Session} from './data'
 import {Row,Tap,Title} from './ui'
 
 type Props=Session & {name:string,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
-const extras:Record<string,string[]>={owner:['Team','Pipeline and fields','Import and export','Usage','History'],manager:['Import and export'],agent:['Import and export']}
+const extras:Record<string,string[]>={owner:['Campaigns','Templates','Team','Pipeline and fields','Import and export','Usage','History'],manager:['Campaigns','Templates','Import and export'],agent:['Import and export']}
 export default function Access({client,workspace,role,name,page,go,busy,refresh,invites,account}:Props){
  const [open,show]=useState(''),[lead,view]=useState('')
  const extra=extras[role]??[]
@@ -26,6 +28,8 @@ export default function Access({client,workspace,role,name,page,go,busy,refresh,
  current==='Pipeline and fields'?<Setup {...session} denied={refresh}/>:
  current==='Team'?<Team {...session} denied={refresh} invites={invites}/>:
  current==='Import and export'?<Transfer {...session} denied={refresh}/>:
+ current==='Templates'?<Templates {...session} denied={refresh}/>:
+ current==='Campaigns'?<Campaigns {...session} denied={refresh}/>:
  current==='History'?<History {...session}/>:
  current==='Usage'?<Usage {...session}/>:<>
  <Title>More</Title>

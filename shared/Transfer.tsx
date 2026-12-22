@@ -4,7 +4,7 @@ import {z} from 'zod'
 import type {Scope} from './Leads'
 import {staff,type Member} from './Team'
 import {useLoad,useAction} from './data'
-import {loadConfig,phone,requestId,type Config} from './crm'
+import {leadCount,loadConfig,phone,requestId,type Config} from './crm'
 import {parseCsv,toCsv} from './csv'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,Title} from './ui'
 
@@ -64,7 +64,7 @@ function Import({client,workspace,denied,config,agents}:Scope & {config:Config,a
    const ok=await act(async()=>{result=outcome.parse((await client.rpc('import_leads',{workspace,request:request.current,items:items(),assignee:agent||null,apply}).throwOnError()).data)})
    if(!ok||!result)return
    if(!apply){show(result);return}
-   finish(`${(result as z.infer<typeof outcome>).ready} leads imported. Marketing consent stays unknown until you record it.`)
+   finish(`Imported ${leadCount((result as z.infer<typeof outcome>).ready)}. Marketing consent stays unknown until you record it.`)
    request.current=requestId();load(null);show(null);edit('')
  }
  // Any change needs a new preview and is a new request.
@@ -83,7 +83,7 @@ function Import({client,workspace,denied,config,agents}:Scope & {config:Config,a
  {!map.includes('name')&&<Muted>Choose which column holds the name.</Muted>}
  {preview&&<><Notice tone="warn">{`${preview.ready} ready to import. ${problems.length} will be skipped.`}</Notice>
  {problems.slice(0,20).map(([i,r])=><Muted key={i}>{`Row ${i+2}: ${reasons[r]??'Not valid'}`}</Muted>)}{problems.length>20&&<Muted>{`And ${problems.length-20} more.`}</Muted>}</>}
- <Row>{preview?<Tap tone="primary" label={`Import ${preview.ready} leads`} disabled={busy||!preview.ready} press={()=>void send(true)}/>:<Tap tone="primary" label="Check rows" disabled={busy||!map.includes('name')} press={()=>void send(false)}/>}
+ <Row>{preview?<Tap tone="primary" label={'Import '+leadCount(preview.ready)} disabled={busy||!preview.ready} press={()=>void send(true)}/>:<Tap tone="primary" label="Check rows" disabled={busy||!map.includes('name')} press={()=>void send(false)}/>}
  <Tap label="Start again" disabled={busy} press={()=>{load(null);reset()}}/></Row></>}
  </Card>
 }
@@ -105,7 +105,7 @@ function Export({client,workspace,role,denied,config}:Scope & {config:Config}){
      link.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));link.download='leads.csv';link.click()
      setTimeout(()=>URL.revokeObjectURL(link.href),10000)
    }else await Share.share({message:csv})
-   tell(`${rows.length} leads exported.`)
+   tell(`Exported ${leadCount(rows.length)}.`)
  })
  return <Card><Heading>Export leads</Heading><Muted>{role==='owner'?'Exports every lead in this workspace.':'Exports only the leads you can open. The owner can see that you exported.'}</Muted>
  {!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
