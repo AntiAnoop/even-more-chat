@@ -7,8 +7,8 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 | Command | Covers | Needs |
 |---|---|---|
 | `npm run check` | Types, all Node tests including SQL policies on embedded PostgreSQL, web build | Node, installed packages |
-| `node tests/browser.cjs` | Signed-in screens at 360px with a mocked API | Chrome or CHROME_PATH, port 5173 free |
-| `node tests/demo-browser.mjs` | Real app and real SQL together as agent, owner and analyst, phone and desktop | Chrome or CHROME_PATH, ports 5173 and 54321 free |
+| `node tests/browser.cjs` | Signed-in screens at 360px with a mocked API | Chrome or CHROME_PATH |
+| `node --test tests/demo-*.mjs` | Real app and real SQL together, phone and desktop. One file per feature | Chrome or CHROME_PATH |
 | `npm run demo` | Try the signed-in app by hand with made-up accounts. No Docker | Ports 5173 and 54321 free |
 | `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
 | `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox and revocation | Docker and LOCAL_ANON_KEY; runs in CI |
@@ -17,6 +17,8 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 | `npm run fake:dispatch` | Simulated sending for signed-in replies | Local Supabase stack running |
 
 The CRM checks workflow runs these on every pull request, apart from the simulator commands. See docs/queue-recovery.md for the restore drill.
+
+Browser tests start through `tests/app.mjs`. They pick free ports, so they can run side by side and beside `npm run demo`. Add a new `tests/demo-<feature>.mjs` for each feature.
 
 ## Required evidence before release
 

@@ -113,7 +113,7 @@ export default function Thread({client,workspace,id,title,back,status}:Props){
    }finally{if(alive.current)lock(false)}
  }
  return <View style={{gap:12}}>
- <Row between><Tap label="Back to Inbox" press={back}/><Tap label="Refresh messages" tone="quiet" press={refresh} disabled={sending}/></Row>
+ <Row between><Tap label="Back to Chats" press={back}/><Tap label="Refresh messages" tone="quiet" press={refresh} disabled={sending}/></Row>
  <Row><Title>{title}</Title>{data?.reply==='opted_out'&&<Pill tone="bad" label="Opted out"/>}</Row>
  {status}
  {!!notice&&<Notice>{notice}</Notice>}

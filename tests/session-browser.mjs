@@ -34,12 +34,12 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
    await agent.ready()
    const preview=agent.page.getByText('Synthetic appointment request',{exact:true})
    if(populated){
-     await agent.button('Inbox').click()
+     await agent.button('Chats').click()
      await preview.waitFor()
      await agent.button('More').click()
      await agent.button('Sign out').waitFor()
      assert.equal(await agent.button('Usage').count(),0)
-     await agent.button('Inbox').click()
+     await agent.button('Chats').click()
      await preview.waitFor()
    }
    await revoke()

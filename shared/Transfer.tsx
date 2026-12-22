@@ -1,9 +1,10 @@
 import React,{useState,useRef} from 'react'
-import {Platform,View} from 'react-native'
+import {View} from 'react-native'
 import {z} from 'zod'
 import type {Scope} from './Leads'
 import {staff,type Member} from './Team'
-import {saveFile,useLoad,useAction} from './data'
+import {useLoad,useAction} from './data'
+import {TOO_BIG,pickFile,saveFile} from './files'
 import {leadCount,loadConfig,phone,requestId,type Config} from './crm'
 import {parseCsv,toCsv} from './csv'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,Title} from './ui'
@@ -73,9 +74,9 @@ function Import({client,workspace,denied,config,agents}:Scope & {config:Config,a
  return <Card><Heading>Import leads from CSV</Heading><Muted>Use made-up data only. Nothing is sent to imported leads.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}{!!done&&<Notice tone="warn">{done}</Notice>}
  {!table?<>
- {Platform.OS==='web'&&React.createElement('input',{type:'file',accept:'.csv,text/csv','aria-label':'Choose CSV file',disabled:busy,onChange:(e:{target:{files:FileList|null}})=>{const file=e.target.files?.[0];if(!file)return;if(file.size>1_500_000){warn('Choose a file smaller than 1.5 MB.');return}void file.text().then(read,()=>warn('Could not read this file.'))}})}
+ <Tap tone="primary" label="Choose CSV file" disabled={busy} press={()=>void pickFile('csv',1_500_000).then(file=>{if(file)read(file.data)},(e:Error)=>warn(e.message===TOO_BIG?'Choose a file smaller than 1.5 MB.':'Could not read this file.'))}/>
  <Field label="Or paste CSV text" placeholder={'Name,Phone\nMira Example,98765 43210'} multiline autoCapitalize="none" value={text} onChangeText={edit} style={{minHeight:120,textAlignVertical:'top'}}/>
- <Tap tone="primary" label="Continue" hint="Continue with pasted text" disabled={busy||!text.trim()} press={()=>read(text)}/></>:<>
+ <Tap label="Continue" hint="Continue with pasted text" disabled={busy||!text.trim()} press={()=>read(text)}/></>:<>
  <Body>{`${table.length-1} rows found. Match each column.`}</Body>
  {table[0].map((header,i)=><View key={i} style={{gap:6}}><Body strong>{header||'Column '+(i+1)}</Body><Muted lines={1}>{'Example: '+(table[1][i]||'empty')}</Muted>
  <Row>{targets.map(([id,label])=><Tap key={id} label={label} hint={(header||'Column '+(i+1))+' is '+label} selected={map[i]===id} disabled={busy||(!!id&&map[i]!==id&&map.includes(id))} press={()=>{set(map.map((m,n)=>n===i?id:m));reset()}}/>)}</Row></View>)}
