@@ -36,3 +36,4 @@ P1B native session restore tests passed locally for rate limits, network errors,
 P1C fake inbound receipt and durable queue insertion implemented locally. Processing, quota, restore and authenticated inbox integration remain pending.
 P1C local worker passed lease recovery, stale token denial, transaction rollback and out-of-order opt-out tests.
 P1C local worker now isolates processing errors, limits retries and reports unresolved opt-outs. See tests/retry.test.ts.
+P1C migration 011 rotates eligible workspaces within priority classes. tests/fair.test.ts verifies five tenants across two rounds, opt-out preemption, delayed jobs and lease recovery.
