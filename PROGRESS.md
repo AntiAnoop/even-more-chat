@@ -29,3 +29,4 @@ P1B team slice. PR #2. GitHub run 51073663150 passed isolated Mailpit confirmati
 P1B access slice adds owner, agent, manager and analyst scopes, stage concurrency and team audit tests. See HANDOFF.md.
 Owner reassignment UI and migration 005 tested on embedded PostgreSQL. See HANDOFF.md and PR checks.
 P1B owner TOTP step-up implemented for local Supabase. See HANDOFF.md for limits and CI evidence.
+P1B revision-based grant invalidation implemented. See HANDOFF.md for the isolated Realtime test.

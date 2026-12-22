@@ -25,3 +25,9 @@ Next P1B: implement owner MFA enrollment and step-up in the isolated Supabase st
 Scheduled run started 2026-12-22 14:31 UTC. Branch feature/p1b-mfa. Local stack uses TOTP in supabase/config.toml. Migration 006 checks the signed assurance claim for accounts owning an active workspace. The first demo creation is allowed after email confirmation. Subsequent CRM access requires aal2 for the owner account across all memberships. shared/StepUp.tsx and shared/Root.tsx present setup and verification. The key is displayed during setup and must stay private. No factor reset or recovery workflow yet. Only synthetic accounts.
 
 Seven local tests, Chrome mock and web build passed. tests/access.test.ts denies missing assurance. tests/local-auth.mjs checks enrollment and verification with a synthetic authenticator in CI. See PR status before merging. Next work: test returning-owner challenges, clear stale data on grant changes, add private invalidations. Stay in P1B.
+
+## P1B access changes, based on b928ee0
+
+Scheduled run started 2026-12-22 14:37 UTC. Branch feature/p1b-revoke. Migration 007 updates a per-user random revision when workspace access changes or a lead leaves an assignment. RLS restricts it to its subject. Only user ID and revision are published. Existing authorization checks remain authoritative. shared/signals.ts and Root.tsx clear stale views on revision changes and recheck on reconnect and once a minute. Manual refresh restores authorized views. Use migration before clients. CI now starts local Realtime. Local npm run check passed 8 tests and web build. Mock Chrome smoke passed. Verify isolated Realtime delivery in the PR.
+
+Next P1B work: verify returning-owner MFA in a new session, test stale views in a browser against the isolated stack, and bound background activity across tabs. Avoid deploying to hosted environments.
