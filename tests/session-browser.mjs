@@ -2,7 +2,7 @@ import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
 
-export async function sessionBrowser({key,member,owner,generator,revoke}){
+export async function sessionBrowser({key,populated,member,owner,generator,revoke}){
  process.env.VITE_SUPABASE_PUBLISHABLE_KEY=key
  const server=await createServer({root:'web',server:{host:'127.0.0.1'}})
  let browser
@@ -31,9 +31,16 @@ export async function sessionBrowser({key,member,owner,generator,revoke}){
    const lead=agent.page.getByText(/Synthetic enquiry/)
    await lead.waitFor()
    await agent.ready()
+   const preview=agent.page.getByText('Synthetic appointment request',{exact:true})
+   if(populated){
+     await agent.button('Inbox').click()
+     await preview.waitFor()
+     assert.equal(await agent.button('Usage').count(),0)
+   }
    await revoke()
    await agent.page.getByText(/Access changed/).waitFor()
    assert.equal(await lead.count(),0)
+   assert.equal(await preview.count(),0)
    assert.equal(await agent.page.getByText(/Synthetic school/).count(),0)
    await agent.button('Refresh').click()
    await agent.page.getByText('No active workspaces.').waitFor()
@@ -61,6 +68,10 @@ export async function sessionBrowser({key,member,owner,generator,revoke}){
    await returning.button('Verify').click()
    await returning.button('Open workspace').click()
    await returning.page.getByText('Workspace leads').waitFor()
+   if(populated){
+     await returning.button('Usage').click()
+     await returning.page.getByText(/0 used today.*1 on hold/).waitFor()
+   }
    await returning.button('Sign out').click()
    await returning.page.getByLabel('Password').waitFor()
    assert.equal(await returning.page.getByText(/Synthetic school/).count(),0)

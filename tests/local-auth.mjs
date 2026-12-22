@@ -85,17 +85,31 @@ const grant=async role=>{
 await grant('agent')
 const created=await owner.rpc('create_lead',{workspace:id,lead_name:'Synthetic enquiry',assignee:agent.id})
 assert.ifError(created.error)
+const populated=process.env.GITHUB_ACTIONS==='true'
+const previews=async()=>{
+ const r=await outsider.rpc('demo_inbox',{workspace:id})
+ assert.ifError(r.error)
+ return r.data.map(t=>t.preview)
+}
+if(populated){
+ const {seedInbox}=await import('./inbox-fixture.mjs')
+ seedInbox(id,created.data)
+ assert.deepEqual(await previews(),['Synthetic appointment request'])
+ assert.deepEqual((await owner.rpc('demo_usage',{workspace:id})).data,[{resource:'outbound',committed:0,held:1}])
+}
 const list=async()=>{const r=await outsider.from('leads').select('stage,version').eq('tenant_id',id);assert.ifError(r.error);return r.data}
 assert.deepEqual(await list(),[{stage:'New',version:0}])
 const transfer=(client,expected,assignee)=>client.rpc('assign_lead',{workspace:id,lead_id:created.data,expected,assignee})
 assert.equal((await transfer(outsider,0,null)).error?.code,'42501')
 assert.ifError((await transfer(owner,0,null)).error)
 assert.deepEqual(await list(),[])
+assert.deepEqual(await previews(),[])
 assert.equal((await transfer(owner,0,agent.id)).error?.code,'P0001')
 assert.ifError((await transfer(owner,1,agent.id)).error)
 assert.deepEqual(await list(),[{stage:'New',version:2}])
 const move=()=>outsider.rpc('move_lead',{workspace:id,lead_id:created.data,expected:2,next_stage:'Qualified'})
 await grant('analyst')
+assert.deepEqual(await previews(),[])
 assert.equal((await move()).error?.code,'42501')
 await grant('manager')
 assert.ifError((await move()).error)
@@ -122,10 +136,11 @@ await new Promise((resolve,reject)=>{
    if(status==='CHANNEL_ERROR'){clearTimeout(timer);reject(Error('Realtime join failed'))}
  })
 })
-await sessionBrowser({key,member:memberLogin,owner:ownerLogin,generator,revoke:async()=>{
+await sessionBrowser({key,populated,member:memberLogin,owner:ownerLogin,generator,revoke:async()=>{
 assert.ifError((await owner.rpc('remove_agent',{workspace:id,target:agent.id,pending:false})).error)
 assert.deepEqual(await read(outsider),[])
 assert.deepEqual(await list(),[])
+assert.deepEqual(await previews(),[])
 const after=await signal()
 assert.notEqual(after,before)
 for(let i=0;i<100&&received?.revision!==after;i++)await new Promise(resolve=>setTimeout(resolve,150))

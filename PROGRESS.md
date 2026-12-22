@@ -42,3 +42,4 @@ P1C quota tests passed locally for 100 serialized requests, limits, duplicate ke
 P1C quota concurrency passed in CI with 100 requests and exactly 10 reservations. Local synthetic reply tests cover atomic rollback, duplicate keys, opt-outs, crash holds and late confirmation. No live adapter.
 P1C fake provider passed local lost confirmation, rejection, timeout, database restore and repeat invocation checks.
 P1C shared screens passed mock browser checks. Database tests cover pending opt-outs, tenant separation, MFA, assignment changes, team boundaries and revocation. Physical device checks outstanding.
+Inbox and Usage passed PR18 CI. Populated fixture verifies synthetic previews and held units locally. Authenticated Chrome checks pending.
