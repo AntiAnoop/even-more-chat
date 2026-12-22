@@ -9,7 +9,7 @@ await withDemo(async({demo,people,enter,shot})=>{
  await click('Chats');await rows.first().waitFor();assert.equal(await rows.count(),50)
  await click('Load more conversations');await page.waitForFunction(()=>document.querySelectorAll('[aria-label^="Open conversation with "]').length>=65)
  assert.equal(await page.getByRole('button',{name:'Load more conversations'}).count(),0)
- const box=page.getByLabel('Search conversations');await box.fill('person 060');await rows.nth(1).waitFor({state:'hidden'});assert.equal(await rows.count(),1)
+ const box=page.getByLabel('Search conversations');await box.fill('person 060');await page.waitForFunction(()=>{const all=document.querySelectorAll('[aria-label^="Open conversation with "]');return all.length===1&&all[0].ariaLabel==='Open conversation with Person 060'})
  await box.fill('mba fee');await page.getByRole('button',{name:'Open conversation with Sana Example'}).waitFor();assert.equal(await rows.count(),1)
  await box.fill('nothing like this');await page.getByText('No matches').waitFor();await fits();await shot(page,'chats-none');assert.deepEqual(s.errors,[])
 })
