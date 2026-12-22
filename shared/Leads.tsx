@@ -32,7 +32,7 @@ export default function Leads({open,show,message,...scope}:Scope & {open:string,
  const column=page(<><View style={{paddingHorizontal:16,paddingTop:4,gap:8}}>{!!problem&&<Notice>{problem}</Notice>}<Search label="Search leads" placeholder="Name, phone or tag" maxLength={60} value={typed} onChangeText={type}/></View>
  <Chips>{['',...config.stages.map(s=>s.name)].map(s=><Tap key={s} style={chipSize} label={s||'All'} hint={s?'Show '+s:'Show all stages'} selected={stage===s} press={()=>{filter(s);skip(0)}}/>)}</Chips>
  {!items.length&&<Empty icon="leadsLine" title={search||stage?'No matching leads':'No leads yet'} help={search||stage?'Try another search or stage.':role==='analyst'||staffed&&!owner?'Leads you can access appear here.':'Add a made-up lead to try the workspace.'}/>}
- {items.map(l=><Item key={l.id} avatar title={l.name} label={'Open lead '+l.name} selected={l.id===open} press={()=>show(l.id)} end={<Pill label={l.stage}/>}
+ {items.map(l=><Item raw key={l.id} avatar title={l.name} label={'Open lead '+l.name} selected={l.id===open} press={()=>show(l.id)} end={<Pill raw label={l.stage}/>}
    detail={<>{(owner||l.phone)&&<Muted lines={1}>{[l.phone,owner&&address(l.assigned).split('@')[0]].filter(Boolean).join(' · ')}</Muted>}{l.next_due&&<Text style={{fontSize:13,color:late(l.next_due)?color.red:color.amber}}>{dueText(l.next_due)}</Text>}</>}/>)}
  <View style={{padding:16}}><Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-size)}/>:<View/>}{list.data.length>size&&<Tap label="Next" press={()=>skip(offset+size)}/>}</Row></View></>,
  fab)
@@ -51,6 +51,6 @@ function NewLead({choose,agents,busy,create}:{choose:boolean,agents:Member[],bus
  <Field label="Phone (optional)" placeholder="98765 43210" keyboardType="phone-pad" maxLength={20} editable={!busy} value={number} onChangeText={dial}/>
  {!validPhone(clean)&&<Muted>Enter a 10-digit Indian number, or start with + and the country code.</Muted>}
  <Field label="Source (optional)" placeholder="Walk-in, website, referral" maxLength={60} editable={!busy} value={source} onChangeText={from}/>
- {choose&&<><Body strong>Assign to</Body><Row>{agents.map(m=><Tap key={m.member_id} label={m.address} hint={'Assign to '+m.address} selected={agent===m.member_id} disabled={busy} press={()=>pick(m.member_id)}/>)}<Tap label="Nobody yet" selected={!agent} disabled={busy} press={()=>pick('')}/></Row></>}
+ {choose&&<><Body strong>Assign to</Body><Row>{agents.map(m=><Tap raw key={m.member_id} label={m.address} hint={'Assign to '+m.address} selected={agent===m.member_id} disabled={busy} press={()=>pick(m.member_id)}/>)}<Tap label="Nobody yet" selected={!agent} disabled={busy} press={()=>pick('')}/></Row></>}
  <Tap tone="primary" label="Create lead" disabled={busy||!name.trim()||!validPhone(clean)} press={()=>void create({request:request.current,lead_name:name.trim(),lead_phone:clean||null,lead_source:source.trim()||null,assignee:agent||null})}/></Card>
 }

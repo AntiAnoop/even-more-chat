@@ -25,7 +25,7 @@ export default function Team({client,workspace,denied,invites}:Props & {invites:
 function Editor({person,send,busy}:{person:Member,send:(fn:string,args:Record<string,unknown>)=>void,busy:boolean}){
  const [team,setTeam]=useState(person.team_name??''),[role,setRole]=useState(person.member_role),[confirm,ask]=useState(false),[open,show]=useState(false)
  const name=team.trim(),valid=name?/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(name):role==='agent'
- return <><Item avatar title={person.address} label={'Access for '+person.address} detail={title(person.member_role)+' · '+(person.team_name?'Team '+person.team_name:'No team')} press={()=>show(!open)} end={<Icon name={open?'up':'down'} tint={color.muted}/>}/>
+ return <><Item raw avatar title={person.address} label={'Access for '+person.address} detail={title(person.member_role)+' · '+(person.team_name?'Team '+person.team_name:'No team')} press={()=>show(!open)} end={<Icon name={open?'up':'down'} tint={color.muted}/>}/>
  {open&&<View style={{gap:12,padding:16,paddingTop:4}}><Row>{roles.map(r=><Tap key={r} label={title(r)} hint={r} selected={r===role} disabled={busy} press={()=>setRole(r)}/>)}</Row>
  <Field label="Team name" placeholder="For example north" autoCapitalize="none" editable={!busy} maxLength={40} value={team} onChangeText={setTeam}/>
  {!valid&&<Muted>{name?'Use letters, numbers, hyphens or underscores.':'Managers and analysts need a team.'}</Muted>}

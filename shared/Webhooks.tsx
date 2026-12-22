@@ -29,7 +29,7 @@ export default function Webhooks({client,workspace,denied}:Scope){
  <Muted>Only the lead ID and stage are sent. Up to 5 public https addresses.</Muted>
  <Tap tone="primary" label="Add webhook" disabled={busy||!/^https:\/\/\S+\.\S+/.test(address.trim())||!wanted.length} press={()=>void send('create_webhook',{address:address.trim(),wanted},true).then(done=>{if(done)edit('')})}/></Card>
  {list.failed?<Notice>Could not load webhooks. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty icon="hook" title="No webhooks yet"/>:
- list.data.map(w=><Card key={w.id}><Row between><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':'Off'}/></Row><Body strong>{w.url}</Body><Muted>{w.events.map(name).join(', ')}</Muted>
+ list.data.map(w=><Card key={w.id}><Row between><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':'Off'}/></Row><Body strong raw>{w.url}</Body><Muted>{w.events.map(name).join(', ')}</Muted>
  {w.recent.map(d=><View key={d.id} style={{gap:4}}><Body>{`${name(d.event)} · ${states[d.state]??d.state}${d.status?' · '+d.status:''}`}</Body><Muted>{`${new Date(d.created_at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})} · tried ${d.attempts} ${d.attempts===1?'time':'times'}`}</Muted>
  {d.state==='failed'&&<Row><Tap label="Try again" hint={'Send again '+d.id} disabled={busy} press={()=>void send('retry_webhook',{delivery:d.id})}/></Row>}</View>)}
  {sure===w.id?<Row><Tap tone="danger" label="Yes, remove it" hint={'Confirm removing '+w.url} disabled={busy} press={()=>void send('change_webhook',{webhook:w.id,change:'remove'})}/><Tap label="Keep it" press={()=>ask('')}/></Row>:

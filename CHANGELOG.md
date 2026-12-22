@@ -45,3 +45,4 @@ Home page with today's work and a setup list. Usage shows every limit, and owner
 Automations can give leads to agents, check a lead's own field and start when a tag is added. The demo comes with more sample data.
 Chats: search covers all your conversations, including message text and phone numbers, and Load more shows older ones.
 Templates in a chat show their picture, footer and buttons. A person can have several deals with an amount and date, with totals in Reports. Notifications for leads given to you, follow-ups that are due, finished campaigns and answers about limits.
+The app header, menus and lists are tidier on every page. The daily screens can be used in Hindi.

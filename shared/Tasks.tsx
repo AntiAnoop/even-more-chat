@@ -18,6 +18,6 @@ export default function Tasks({client,workspace,role,denied,open}:Scope & {open:
  {list.failed?<View style={{padding:16}}><Notice>Could not load tasks. Refresh to check your access.</Notice></View>:!list.data?<View style={{padding:16}}><Muted>Loading…</Muted></View>:!tasks.length?<Empty icon="tasksLine" title="Nothing to follow up" help="Open a lead and add a follow-up."/>:
  groups.filter(g=>g[1].length).map(([name,rows])=><View key={name}><View style={{paddingHorizontal:16,paddingTop:16,paddingBottom:4}}><Heading>{`${name} (${rows.length})`}</Heading></View>
  {rows.map(t=><View key={t.id} style={{flexDirection:'row',alignItems:'center',paddingLeft:6}}>{role!=='analyst'&&<IconTap icon="circle" label={'Mark done '+t.title} tint={color.green} disabled={busy} press={()=>finish(t.id,t.version)}/>}
- <View style={{flex:1,minWidth:0}}><Item title={t.title} label={'Open lead '+t.lead_name+' for '+t.title} press={()=>open(t.lead_id)} detail={<><Muted lines={1}>{t.lead_name}</Muted><Text style={{fontSize:13,color:late(t.due_at)?color.red:color.amber}}>{dueText(t.due_at)}</Text></>}/></View></View>)}</View>)}
+ <View style={{flex:1,minWidth:0}}><Item raw title={t.title} label={'Open lead '+t.lead_name+' for '+t.title} press={()=>open(t.lead_id)} detail={<><Muted lines={1} raw>{t.lead_name}</Muted><Text style={{fontSize:13,color:late(t.due_at)?color.red:color.amber}}>{dueText(t.due_at)}</Text></>}/></View></View>)}</View>)}
  {tasks.length===100&&<View style={{padding:16}}><Muted>Showing the 100 most urgent tasks.</Muted></View>}</View></Screen>
 }

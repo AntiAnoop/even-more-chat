@@ -39,7 +39,7 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  {!!problem&&<Notice>{problem}</Notice>}
  <Card><Heading>Start from an example</Heading><Row>{Object.entries(recipes).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
  {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
- {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
+ {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading raw>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}
  {Object.entries(w.counts).map(([k,n])=><Muted key={k}>{`${endings[k]??k}: ${n}`}</Muted>)}
  <Row>{w.mine&&<Tap label="Edit" hint={'Edit '+w.name} disabled={busy} press={()=>edit({id:w.id,version:w.version,name:w.name,graph:w.draft})}/>}
@@ -91,7 +91,7 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  <Row><Tap label={result?'Start over':'Run test'} disabled={busy||!!issues.length} press={()=>void run([])}/></Row>
  {result?.trace.map((t,i)=><Body key={i}>{t.type==='answer'?'Customer: '+t.text:t.type==='retry'?'Asks again':`${t.step}. ${stepNames[t.type as Step['type']]??t.type}${t.text?': '+t.text:''}`}</Body>)}
  {result&&<Pill label={endings[result.end]??result.end}/>}
- {asked?.type==='ask'&&<Row>{asked.options.map(o=><Tap key={o.label} label={o.label} hint={'Test answer '+o.label} disabled={busy} press={()=>void run([...answers,o.label])}/>)}<Tap tone="quiet" label="Something else" disabled={busy} press={()=>void run([...answers,'?'])}/></Row>}</Card>
+ {asked?.type==='ask'&&<Row>{asked.options.map(o=><Tap raw key={o.label} label={o.label} hint={'Test answer '+o.label} disabled={busy} press={()=>void run([...answers,o.label])}/>)}<Tap tone="quiet" label="Something else" disabled={busy} press={()=>void run([...answers,'?'])}/></Row>}</Card>
  const saving=<Tap tone="primary" label="Save automation" disabled={busy||!name.trim()||!!issues.length} press={()=>void save(name.trim(),graph)}/>
  const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} agents={agents??[]} busy={busy} drawn={drawing} put={s=>put(i,s)}/>
  useBar({title:start.version===null?'New automation':'Edit automation',back:close,backLabel:'Back to Automations',locked:busy,

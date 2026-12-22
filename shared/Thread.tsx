@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react'
+import {say} from './say'
 import {Platform,Pressable,ScrollView,Text,TextInput,View,type ScrollViewInstance} from 'react-native'
 import Icon from './Icon'
 import Wallpaper from './Wallpaper'
@@ -140,9 +141,9 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  const started=useRef(false)
  useEffect(()=>{if(data)started.current=true},[data])
  const items=inOrder(data?.items??[],data?.notes??[]),ready=!!draft.trim()||unconfirmed
- const chip=(text:string,info=false)=><View style={[{alignSelf:'center',maxWidth:'92%',paddingHorizontal:12,paddingVertical:6,borderRadius:8,marginVertical:6,backgroundColor:info?color.amberSoft:color.them},lift]}><Text style={{fontSize:12.5,lineHeight:17,color:info?color.amber:color.muted,textAlign:'center'}}>{text}</Text></View>
- const hero=<Pressable accessibilityRole={view?'button':undefined} accessibilityLabel={view?'View lead':undefined} disabled={!view} onPress={view} style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}><Avatar name={title} size={40}/>
- <View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{title}</Text>{data?.reply==='opted_out'?<Pill tone="bad" label="Opted out"/>:!!view&&<Text style={{fontSize:13,color:color.muted}}>Tap to view lead</Text>}</View></Pressable>
+ const chip=(text:string,info=false)=><View style={[{alignSelf:'center',maxWidth:'92%',paddingHorizontal:12,paddingVertical:6,borderRadius:8,marginVertical:6,backgroundColor:info?color.amberSoft:color.them},lift]}><Text style={{fontSize:12.5,lineHeight:17,color:info?color.amber:color.muted,textAlign:'center'}}>{say(text)}</Text></View>
+ const hero=<Pressable accessibilityRole={view?'button':undefined} accessibilityLabel={view?say('View lead'):undefined} disabled={!view} onPress={view} style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}><Avatar name={title} size={40}/>
+ <View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{title}</Text>{data?.reply==='opted_out'?<Pill tone="bad" label="Opted out"/>:!!view&&<Text style={{fontSize:13,color:color.muted}}>{say('Tap to view lead')}</Text>}</View></Pressable>
  const plus=(!!view||data?.reply==='open'||data?.reply==='window_closed')&&<IconTap icon={tool==='menu'?'close':'add'} label={tool==='menu'?'Close menu':'Attach and more'} size={side?40:44} disabled={noting||sending||unconfirmed||!['','menu'].includes(tool)} press={()=>pickTool(tool?'':'menu')}/>
  const again=<Tap tone="primary" label="Check again" press={()=>void send()} disabled={sending}/>
  const go=unconfirmed?again:<IconTap icon={sending?'clock':'send'} label="Send reply" size={side?40:48} tint={side&&!ready?color.ink:color.onGreen} back={side&&!ready?'transparent':color.accent} disabled={sending||!ready} press={()=>void send()}/>
@@ -152,7 +153,7 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  <ChatTools {...where} role={role} name={named??''} linked={!!view} reply={data?.reply} panel={tool} open={pickTool} note={()=>jot(true)} draft={draft} write={edit} lead={view}/>
  {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{plus}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
  <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:side?6:4,backgroundColor:color.them},lift]}>{plus}
- <TextInput accessibilityLabel="Reply" placeholder="Message" placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
+ <TextInput accessibilityLabel={say('Reply')} placeholder={say('Message')} placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
    onContentSizeChange={e=>grow(Math.min(132,Math.max(24,e.nativeEvent.contentSize.height)))} onKeyPress={e=>{const key=e.nativeEvent as unknown as {key:string,shiftKey?:boolean,isComposing?:boolean};if(Platform.OS==='web'&&side&&key.key==='Enter'&&!key.shiftKey&&!key.isComposing){e.preventDefault();if(ready)void send()}}}
    style={{flex:1,minWidth:0,height:draft?tall:24,marginVertical:8,padding:0,fontSize:side?15:16,lineHeight:22,color:color.ink,outlineWidth:0,textAlignVertical:'center'}}/>{side&&go}</View>
  {!side&&go}</View>}
@@ -190,7 +191,7 @@ function Bubble({m,first,top,file,children}:{top?:React.ReactNode,file?:React.Re
  const time=new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
  return <View style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:side?'65%':'82%',marginTop:first?12:2,borderRadius:round,borderTopRightRadius:mine&&first?0:round,borderTopLeftRadius:!mine&&first?0:round,paddingHorizontal:9,paddingTop:6,paddingBottom:8,gap:4,backgroundColor:back,...lift}}>
  {first&&<View aria-hidden style={{position:'absolute',top:0,[mine?'right':'left']:-8,width:0,height:0,borderTopWidth:12,borderTopColor:back,borderLeftWidth:mine?0:8,borderRightWidth:mine?8:0,borderLeftColor:'transparent',borderRightColor:'transparent'}}/>}
- {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>Bot</Text>}
+ {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>{say('Bot')}</Text>}
  {top}{file}
  <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{file&&/^(📷 Photo$|📄 )/u.test(m.body)?'':cleared(bare(m))}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
  <View style={{position:'absolute',right:0,bottom:-4,flexDirection:'row',alignItems:'center',gap:3}}><Text style={{fontSize:11,color:color.muted}}>{time}</Text>

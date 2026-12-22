@@ -38,9 +38,9 @@ export function Picture({client,workspace,image,from}:Place & {image:string,from
 export function Framed({client,workspace,of,ask,children}:Place & {of?:{header:Header,footer:string},ask?:string,children:React.ReactNode}){
  const [open,show]=useState(!ask)
  const h=of?.header
- return <>{h?.type==='text'&&!!h.text.trim()&&<Body strong>{h.text}</Body>}
+ return <>{h?.type==='text'&&!!h.text.trim()&&<Body strong raw>{h.text}</Body>}
  {h?.type==='image'&&!!h.image&&(open?<Picture client={client} workspace={workspace} image={h.image}/>:<Row><Tap label="Show picture" hint={'Show picture of '+ask} press={()=>show(true)}/></Row>)}
- {children}{!!of?.footer.trim()&&<Muted>{of.footer}</Muted>}</>
+ {children}{!!of?.footer.trim()&&<Muted raw>{of.footer}</Muted>}</>
 }
 export function HeaderChoice({client,workspace,denied,header,busy,change}:Place & {denied:()=>void,header:Header,busy:boolean,change:(next:Header)=>void}){
  const {busy:sending,problem,act}=useAction(denied)

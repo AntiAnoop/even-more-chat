@@ -24,7 +24,7 @@ export default function SavedReplies({client,workspace,role,denied}:Scope){
  {list.failed?<Notice>Could not load saved replies. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
  {list.data.length>=100&&<Notice tone="warn">You have 100 saved replies, which is the most. Remove one to add another.</Notice>}
  {!list.data.length&&!editing&&<Empty title="No saved replies yet" help="Save answers you write often, such as fees or opening hours."/>}
- {list.data.filter(r=>r.id!==editing?.id).map(r=><Card key={r.id}><Heading>{r.name}</Heading><Body>{r.body}</Body>
+ {list.data.filter(r=>r.id!==editing?.id).map(r=><Card key={r.id}><Heading raw>{r.name}</Heading><Body raw>{r.body}</Body>
  {removing===r.id?<><Muted>Remove this for the whole team?</Muted><Row><Tap tone="danger" label="Remove reply" disabled={busy} press={()=>void send('remove_saved_reply',{reply:r.id,expected:r.version}).then(()=>ask(''))}/><Tap label="Keep it" disabled={busy} press={()=>ask('')}/></Row></>:
  <Row><Tap label="Edit" hint={'Edit '+r.name} disabled={busy||!!editing} press={()=>edit(r)}/><Tap tone="quiet" label="Remove" hint={'Remove '+r.name} disabled={busy} press={()=>ask(r.id)}/></Row>}</Card>)}</>}</>
 }

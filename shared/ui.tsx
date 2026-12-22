@@ -3,6 +3,7 @@ import {View,Text,Pressable,TextInput,useWindowDimensions,type TextInputProps,ty
 import Icon from './Icon'
 import {ease,over} from './motion'
 import type {IconName} from './icons'
+import {say,sayName} from './say'
 
 // One palette and one set of controls for web and phones. Colours match WhatsApp's; the artwork is our own.
 const light={ink:'#0a0a0a',muted:'rgba(0,0,0,.6)',green:'#1b8755',accent:'#1daa61',onGreen:'#ffffff',on:'#d9fdd3',onInk:'#15603e',soft:'#f6f5f4',hover:'rgba(194,189,184,.15)',press:'rgba(194,189,184,.3)',mine:'#d9fdd3',line:'rgba(0,0,0,.1)',outline:'rgba(0,0,0,.2)',page:'#f7f5f3',nav:'#f7f5f3',white:'#ffffff',card:'#ffffff',them:'#ffffff',wall:'#f5f1eb',doodle:'#eae0d3',field:'#959393',red:'#b80531',redSoft:'#fde8eb',amber:'#7a5200',amberSoft:'#fff0d4',seen:'#007bfc'}
@@ -14,39 +15,42 @@ type Tone='primary'|'soft'|'danger'|'quiet'
 const tones=():Record<Tone,[string,string]>=>({primary:[color.accent,color.onGreen],soft:['transparent',color.green],danger:[color.redSoft,color.red],quiet:['transparent',color.green]})
 export const ripple=()=>({color:color.press})
 // A button. With `selected` it is a filter chip: outlined, then filled green when chosen.
-export function Tap({label,press,tone='soft',disabled=false,selected,hint,style}:{label:string,press:()=>void,tone?:Tone,disabled?:boolean,selected?:boolean,hint?:string,style?:ViewStyle}){
+// raw, here and below: the text is somebody's own words or data, so it is never translated.
+export function Tap({label,raw,press,tone='soft',disabled=false,selected,hint,style}:{label:string,raw?:boolean,press:()=>void,tone?:Tone,disabled?:boolean,selected?:boolean,hint?:string,style?:ViewStyle}){
  const chip=selected!==undefined
  const [back,front]=selected?[color.on,color.onInk]:chip?['transparent',color.muted]:tones()[tone]
  const edge=selected?color.on:chip||tone==='soft'?color.outline:'transparent'
- return <Pressable accessibilityRole="button" accessibilityLabel={hint??label} accessibilityState={{disabled,selected}} disabled={disabled} onPress={press} hitSlop={4} android_ripple={ripple()}
+ return <Pressable accessibilityRole="button" accessibilityLabel={hint?sayName(hint):raw?label:say(label)} accessibilityState={{disabled,selected}} disabled={disabled} onPress={press} hitSlop={4} android_ripple={ripple()}
    style={state=>[{minHeight:44,justifyContent:'center',alignItems:'center',paddingHorizontal:chip?14:tone==='quiet'?14:20,borderRadius:22,borderWidth:1,borderColor:edge,overflow:'hidden',backgroundColor:back==='transparent'&&(state.pressed||over(state))?color.hover:back,opacity:disabled&&!selected?.45:state.pressed?.8:back!=='transparent'&&over(state)?.92:1},ease,style]}>
- <Text style={{color:front,fontWeight:'500',fontSize:chip?14:15,textAlign:'center'}}>{label}</Text></Pressable>
+ <Text style={{color:front,fontWeight:'500',fontSize:chip?14:15,textAlign:'center'}}>{raw?label:say(label)}</Text></Pressable>
 }
 export function IconTap({icon,label,press,disabled=false,tint,back='transparent',size=44}:{icon:IconName,label:string,press:()=>void,disabled?:boolean,tint?:string,back?:string,size?:number}){
- return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={press} hitSlop={4} android_ripple={{...ripple(),borderless:true,radius:size/2}}
+ return <Pressable accessibilityRole="button" accessibilityLabel={sayName(label)} accessibilityState={{disabled}} disabled={disabled} onPress={press} hitSlop={4} android_ripple={{...ripple(),borderless:true,radius:size/2}}
    style={state=>[{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',backgroundColor:back==='transparent'&&(state.pressed||over(state))?color.press:back,opacity:disabled?.4:state.pressed?.75:1},ease]}><Icon name={icon} tint={tint??color.ink}/></Pressable>
 }
 export function Card({children,style}:{children:React.ReactNode,style?:ViewStyle}){
  return <View style={[{backgroundColor:color.card,borderRadius:16,padding:16,gap:12},style]}>{children}</View>
 }
-export function Title({children}:{children:React.ReactNode}){
- return <Text accessibilityRole="header" style={{fontSize:22,lineHeight:28,fontWeight:'500',color:color.ink}}>{children}</Text>
+export function Title({children,raw}:{children:React.ReactNode,raw?:boolean}){
+ return <Text accessibilityRole="header" style={{fontSize:22,lineHeight:28,fontWeight:'500',color:color.ink}}>{raw?children:say(children)}</Text>
 }
-export function Heading({children}:{children:React.ReactNode}){
- return <Text accessibilityRole="header" style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{children}</Text>
+export function Heading({children,raw}:{children:React.ReactNode,raw?:boolean}){
+ return <Text accessibilityRole="header" style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{raw?children:say(children)}</Text>
 }
 // Text cleared by retention or erasure is stored as a marker.
-export const cleared=(text:string)=>text==='[removed]'||text==='[erased]'?'Message text removed':text
-export function Body({children,strong=false}:{children:React.ReactNode,strong?:boolean}){
- return <Text style={{fontSize:15,lineHeight:20,color:color.ink,fontWeight:strong?'500':'400'}}>{children}</Text>
+export const cleared=(text:string)=>text==='[removed]'||text==='[erased]'?say('Message text removed'):text
+export function Body({children,raw,strong=false}:{children:React.ReactNode,raw?:boolean,strong?:boolean}){
+ return <Text style={{fontSize:15,lineHeight:20,color:color.ink,fontWeight:strong?'500':'400'}}>{raw?children:say(children)}</Text>
 }
-export function Muted({children,lines}:{children:React.ReactNode,lines?:number}){
- return <Text numberOfLines={lines} style={{fontSize:14,lineHeight:20,color:color.muted}}>{children}</Text>
+export function Muted({children,raw,lines}:{children:React.ReactNode,raw?:boolean,lines?:number}){
+ return <Text numberOfLines={lines} style={{fontSize:14,lineHeight:20,color:color.muted}}>{raw?children:say(children)}</Text>
 }
-export function Pill({label,tone='good'}:{label:string,tone?:'good'|'warn'|'bad'}){
+// "Open" on a button is an action. On a label it is a state, which is another word in Hindi.
+const sayOpen=()=>{const word=say('Open state');return word==='Open state'?'Open':word}
+export function Pill({label,raw,tone='good'}:{label:string,raw?:boolean,tone?:'good'|'warn'|'bad'}){
  const [back,front]=tone==='bad'?[color.redSoft,color.red]:tone==='warn'?[color.amberSoft,color.amber]:[color.on,color.onInk]
  return <View style={{backgroundColor:back,borderRadius:99,paddingHorizontal:8,paddingVertical:2,alignSelf:'flex-start'}}>
- <Text style={{color:front,fontSize:12,lineHeight:16,fontWeight:'500'}}>{label}</Text></View>
+ <Text style={{color:front,fontSize:12,lineHeight:16,fontWeight:'500'}}>{raw?label:label==='Open'?sayOpen():say(label)}</Text></View>
 }
 export function Badge({count}:{count:number}){
  return <View accessible accessibilityLabel={count+' unread'} style={{minWidth:20,height:20,borderRadius:10,paddingHorizontal:6,alignItems:'center',justifyContent:'center',backgroundColor:color.accent}}>
@@ -54,50 +58,50 @@ export function Badge({count}:{count:number}){
 }
 export function Notice({children,tone='bad'}:{children:React.ReactNode,tone?:'bad'|'warn'}){
  return <View accessibilityRole="alert" style={{padding:14,borderRadius:12,backgroundColor:tone==='bad'?color.redSoft:color.amberSoft}}>
- <Text style={{color:tone==='bad'?color.red:color.amber,fontSize:14,lineHeight:20}}>{children}</Text></View>
+ <Text style={{color:tone==='bad'?color.red:color.amber,fontSize:14,lineHeight:20}}>{say(children)}</Text></View>
 }
 export function Empty({title,help,icon='chatsLine'}:{title:string,help?:string,icon?:IconName}){
  return <View style={{alignItems:'center',padding:32,gap:8}}><View style={{width:72,height:72,borderRadius:36,alignItems:'center',justifyContent:'center',backgroundColor:color.on,marginBottom:4}}><Icon name={icon} size={32} tint={color.onInk}/></View>
- <Heading>{title}</Heading>{!!help&&<Text style={{color:color.muted,textAlign:'center',fontSize:15}}>{help}</Text>}</View>
+ <Heading>{title}</Heading>{!!help&&<Text style={{color:color.muted,textAlign:'center',fontSize:15}}>{say(help)}</Text>}</View>
 }
 // The visible caption is also the accessible name.
 export function Field({label,style,...rest}:TextInputProps & {label:string}){
  const [on,focus]=useState(false)
- return <View style={{gap:6}}><Text style={{fontSize:14,fontWeight:'500',color:on?color.green:color.muted}}>{label}</Text>
- <TextInput accessibilityLabel={label} placeholderTextColor={color.muted} {...rest} onFocus={()=>focus(true)} onBlur={()=>focus(false)}
+ return <View style={{gap:6}}><Text style={{fontSize:14,fontWeight:'500',color:on?color.green:color.muted}}>{say(label)}</Text>
+ <TextInput accessibilityLabel={say(label)} placeholderTextColor={color.muted} {...rest} placeholder={say(rest.placeholder)} onFocus={()=>focus(true)} onBlur={()=>focus(false)}
    style={[{minHeight:48,borderWidth:on?2:1,borderColor:on?color.green:color.field,borderRadius:12,paddingHorizontal:on?13:14,paddingVertical:on?11:12,fontSize:16,backgroundColor:'transparent',color:color.ink,outlineWidth:0},ease,style]}/></View>
 }
 // On or off. The whole row can be pressed.
 export function Switch({label,help,on,set,disabled=false}:{label:string,help?:string,on:boolean,set:(on:boolean)=>void,disabled?:boolean}){
- return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{checked:on,disabled}} aria-checked={on} disabled={disabled} onPress={()=>set(!on)} style={{flexDirection:'row',alignItems:'center',gap:16,minHeight:44,opacity:disabled?.6:1}}>
- <View style={{flex:1,minWidth:0,gap:4}}><Text style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{label}</Text>{!!help&&<Muted>{help}</Muted>}</View>
+ return <Pressable accessibilityRole="switch" accessibilityLabel={say(label)} accessibilityState={{checked:on,disabled}} aria-checked={on} disabled={disabled} onPress={()=>set(!on)} style={{flexDirection:'row',alignItems:'center',gap:16,minHeight:44,opacity:disabled?.6:1}}>
+ <View style={{flex:1,minWidth:0,gap:4}}><Text style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{say(label)}</Text>{!!help&&<Muted>{help}</Muted>}</View>
  <View style={[{width:44,height:26,borderRadius:13,padding:3,backgroundColor:on?color.accent:color.field,alignItems:on?'flex-end':'flex-start'},ease]}><View style={{width:20,height:20,borderRadius:10,backgroundColor:'#ffffff'}}/></View></Pressable>
 }
 // One choice from a longer list. Closed, it looks like a field with the choice in it.
 export function Choice({label,hint=label,value,options,pick,disabled=false}:{label:string,hint?:string,value:string,options:readonly (readonly [string,string])[],pick:(value:string)=>void,disabled?:boolean}){
  const [open,show]=useState(false),name=options.find(o=>o[0]===value)?.[1]??value
- return <View style={{gap:6}}><Text style={{fontSize:14,fontWeight:'500',color:open?color.green:color.muted}}>{label}</Text>
+ return <View style={{gap:6}}><Text style={{fontSize:14,fontWeight:'500',color:open?color.green:color.muted}}>{say(label)}</Text>
  <View style={{borderWidth:1,borderColor:open?color.green:color.field,borderRadius:12,overflow:'hidden'}}>
- <Pressable accessibilityRole="button" accessibilityLabel={`${hint}: ${name}`} accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={()=>show(!open)} android_ripple={ripple()} style={state=>[{flexDirection:'row',alignItems:'center',minHeight:46,paddingHorizontal:14,gap:8,backgroundColor:over(state)?color.hover:'transparent',opacity:disabled?.6:1},ease]}><Text style={{flex:1,fontSize:16,color:color.ink}}>{name}</Text><Icon name={open?'up':'down'} tint={color.muted}/></Pressable>
- {open&&options.map(([id,text])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={hint+' '+text} accessibilityState={{selected:id===value,disabled}} disabled={disabled} onPress={()=>{show(false);if(id!==value)pick(id)}} android_ripple={ripple()} style={state=>[{flexDirection:'row',alignItems:'center',minHeight:44,paddingHorizontal:14,borderTopWidth:1,borderColor:color.line,backgroundColor:state.pressed||over(state)?color.hover:'transparent'},ease]}><Text style={{flex:1,fontSize:15,color:id===value?color.green:color.ink,fontWeight:id===value?'500':'400'}}>{text}</Text>{id===value&&<Icon name="check" size={20} tint={color.green}/>}</Pressable>)}</View></View>
+ <Pressable accessibilityRole="button" accessibilityLabel={`${say(hint)}: ${name}`} accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={()=>show(!open)} android_ripple={ripple()} style={state=>[{flexDirection:'row',alignItems:'center',minHeight:46,paddingHorizontal:14,gap:8,backgroundColor:over(state)?color.hover:'transparent',opacity:disabled?.6:1},ease]}><Text style={{flex:1,fontSize:16,color:color.ink}}>{name}</Text><Icon name={open?'up':'down'} tint={color.muted}/></Pressable>
+ {open&&options.map(([id,text])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={say(hint)+' '+text} accessibilityState={{selected:id===value,disabled}} disabled={disabled} onPress={()=>{show(false);if(id!==value)pick(id)}} android_ripple={ripple()} style={state=>[{flexDirection:'row',alignItems:'center',minHeight:44,paddingHorizontal:14,borderTopWidth:1,borderColor:color.line,backgroundColor:state.pressed||over(state)?color.hover:'transparent'},ease]}><Text style={{flex:1,fontSize:15,color:id===value?color.green:color.ink,fontWeight:id===value?'500':'400'}}>{text}</Text>{id===value&&<Icon name="check" size={20} tint={color.green}/>}</Pressable>)}</View></View>
 }
 export function Search({label,...rest}:TextInputProps & {label:string}){
  const [on,focus]=useState(false)
  return <View style={{flexDirection:'row',alignItems:'center',gap:12,height:40,borderRadius:20,paddingHorizontal:on?11:12,borderWidth:on?2:1,borderColor:on?color.accent:color.soft,backgroundColor:on?color.white:color.soft}}><Icon name="search" size={20} tint={on?color.green:color.muted}/>
- <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={color.muted} autoCapitalize="none" {...rest} onFocus={()=>focus(true)} onBlur={()=>focus(false)} style={{flex:1,minWidth:0,height:36,padding:0,fontSize:15,color:color.ink,outlineWidth:0}}/></View>
+ <TextInput accessibilityLabel={say(label)} placeholderTextColor={color.muted} autoCapitalize="none" {...rest} placeholder={say(rest.placeholder??label)} onFocus={()=>focus(true)} onBlur={()=>focus(false)} style={{flex:1,minWidth:0,height:36,padding:0,fontSize:15,color:color.ink,outlineWidth:0}}/></View>
 }
 export function Row({children,between=false}:{children:React.ReactNode,between?:boolean}){
  return <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,alignItems:'center',justifyContent:between?'space-between':'flex-start'}}>{children}</View>
 }
 // One line of a list: picture or icon, name, detail, and something at the end.
-export function Item({title,label,detail,icon,avatar,end,press,selected=false,fresh=false,lines=1}:{title:string,label?:string,detail?:React.ReactNode,icon?:IconName,avatar?:boolean,end?:React.ReactNode,press:()=>void,selected?:boolean,fresh?:boolean,lines?:number}){
+export function Item({title,raw,label,detail,icon,avatar,end,press,selected=false,fresh=false,lines=1}:{title:string,raw?:boolean,label?:string,detail?:React.ReactNode,icon?:IconName,avatar?:boolean,end?:React.ReactNode,press:()=>void,selected?:boolean,fresh?:boolean,lines?:number}){
  // Wide screens: rounded rows set in from the edges. Phones: edge to edge.
  const inset=useWindowDimensions().width>=900
- return <Pressable accessibilityRole="button" accessibilityLabel={label??title} accessibilityState={{selected}} onPress={press} android_ripple={ripple()}
+ return <Pressable accessibilityRole="button" accessibilityLabel={sayName(label??title)} accessibilityState={{selected}} onPress={press} android_ripple={ripple()}
    style={state=>[{flexDirection:'row',gap:avatar?14:20,alignItems:'center',minHeight:avatar?72:60,marginHorizontal:inset?10:0,paddingHorizontal:inset?10:16,paddingVertical:10,borderRadius:inset?12:0,backgroundColor:selected||state.pressed?color.press:over(state)?color.hover:'transparent'},ease]}>
  {avatar&&<Avatar name={title}/>}{icon&&<Icon name={icon} tint={color.muted}/>}
- <View style={{flex:1,minWidth:0,gap:1}}><Text numberOfLines={1} style={{fontSize:16,lineHeight:22,fontWeight:fresh?'600':avatar?'500':'400',color:color.ink}}>{title}</Text>
- {typeof detail==='string'?<Muted lines={lines}>{detail}</Muted>:detail}</View>{end}</Pressable>
+ <View style={{flex:1,minWidth:0,gap:1}}><Text numberOfLines={1} style={{fontSize:16,lineHeight:22,fontWeight:fresh?'600':avatar?'500':'400',color:color.ink}}>{raw?title:say(title)}</Text>
+ {typeof detail==='string'?<Muted raw={raw} lines={lines}>{detail}</Muted>:detail}</View>{end}</Pressable>
 }
 const hues:[string,string,string,string][]=[['#d9fdd3','#1b8755','#103529','#25d366'],['#ffdae7','#d42a66','#36192a','#ff72a1'],['#e8e0ff','#5e47de','#242447','#a791ff'],['#fee2d8','#c4532d','#35221e','#fc9775'],['#caecfa','#027eb5','#092c3d','#53bdeb'],['#cbf2ee','#028377','#092d2f','#42c7b8'],['#fff0d4','#9d6c2c','#362c1f','#ffd279'],['#d2e8fe','#0063cb','#092642','#53a6fd']]
 export function Avatar({name,size=49,icon='personFill'}:{name:string,size?:number,icon?:IconName}){
@@ -107,5 +111,5 @@ export function Avatar({name,size=49,icon='personFill'}:{name:string,size?:numbe
 }
 export function when(at:string){
  const date=new Date(at),today=new Date(),days=Math.round((new Date(today).setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5)
- return !days?date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):days===1?'Yesterday':days>1&&days<7?date.toLocaleDateString([],{weekday:'long'}):date.toLocaleDateString([],{day:'numeric',month:'short'})
+ return !days?date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):days===1?say('Yesterday'):days>1&&days<7?date.toLocaleDateString([],{weekday:'long'}):date.toLocaleDateString([],{day:'numeric',month:'short'})
 }

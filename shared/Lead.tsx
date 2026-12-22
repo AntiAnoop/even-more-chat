@@ -1,4 +1,5 @@
 import React,{useState,useRef} from 'react'
+import {say} from './say'
 import {View,Text} from 'react-native'
 import {z} from 'zod'
 import type {Member} from './Team'
@@ -29,15 +30,15 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  return <Screen title="Lead info" back={back} backLabel="Back to Leads" actions={<IconTap icon="refresh" label="Refresh lead" press={item.reload}/>}>
  {!!problem&&<Notice>{problem}</Notice>}
  {item.failed?<Notice>Could not load this lead. You may no longer have access.</Notice>:!lead?<Muted>Loading…</Muted>:<>
- <Card style={{alignItems:'center',paddingVertical:24}}><Avatar name={lead.name} size={96}/><Title>{lead.name}</Title><View style={{flexDirection:'row',flexWrap:'wrap',gap:8,justifyContent:'center'}}><Pill label={lead.stage}/>{lead.tags.map(t=><Pill key={t} tone="warn" label={t}/>)}</View>
+ <Card style={{alignItems:'center',paddingVertical:24}}><Avatar name={lead.name} size={96}/><Title raw>{lead.name}</Title><View style={{flexDirection:'row',flexWrap:'wrap',gap:8,justifyContent:'center'}}><Pill raw label={lead.stage}/>{lead.tags.map(t=><Pill key={t} tone="warn" label={t}/>)}</View>
  {message&&<Tap tone="primary" label="Message" press={()=>message(id)}/>}</Card>
- <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
+ <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap raw key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
  <CameFrom client={client} workspace={workspace} lead={id}/>
  <Deals client={client} workspace={workspace} lead={id} writer={writer} denied={denied} changed={item.reload}/>
  <Tasks lead={lead} writer={writer} busy={busy} send={send}/>
  {editing?<Edit key={lead.version} lead={lead} fields={config.fields} busy={busy} close={()=>edit(false)} save={async args=>{if(await send('update_lead',{lead:id,expected:lead.version,...args}))edit(false)}}/>:
  <Card><Row between><Heading>Details</Heading>{writer&&<Tap label="Edit" hint="Edit details" tone="quiet" press={()=>edit(true)}/>}</Row>
- {[['Phone',lead.phone??undefined],['Source',lead.source??undefined],...config.fields.map(f=>[f.label,lead.details[f.id]] as const)].map(([label,value],i)=><View key={i} style={{gap:2}}><Muted>{label}</Muted><Body>{terse(value)}</Body></View>)}</Card>}
+ {[['Phone',lead.phone??undefined],['Source',lead.source??undefined],...config.fields.map(f=>[f.label,lead.details[f.id]] as const)].map(([label,value],i)=><View key={i} style={{gap:2}}><Muted>{label}</Muted><Body raw={value!=null&&typeof value!=='boolean'}>{terse(value)}</Body></View>)}</Card>}
  <Consent key={'c'+lead.consent+lead.phone} lead={lead} state={lead.consent} writer={writer} busy={busy} send={send}/>
  {role==='owner'&&<Assignment key={'a'+lead.version} lead={lead} agents={members.filter(m=>m.member_role==='agent')} address={lead.assigned?members.find(m=>m.member_id===lead.assigned)?.address??'Needs review':'Unassigned'} busy={busy} send={send}/>}
  <Timeline lead={lead} writer={writer} busy={busy} send={send}/>
@@ -54,7 +55,7 @@ function Tasks({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boolean,
  return <Card><Heading>Follow-ups</Heading>
  {!lead.tasks.length&&<Muted>No follow-ups yet.</Muted>}
  {lead.tasks.map(t=><Row key={t.id} between><View style={{flex:1,gap:2,minWidth:160}}><Text style={{fontSize:16,color:t.done_at?color.muted:color.ink,textDecorationLine:t.done_at?'line-through':'none'}}>{t.title}</Text>
- <Text style={{fontSize:13,color:t.done_at?color.muted:late(t.due_at)?color.red:color.amber}}>{t.done_at?'Done':dueText(t.due_at)}</Text></View>
+ <Text style={{fontSize:13,color:t.done_at?color.muted:late(t.due_at)?color.red:color.amber}}>{t.done_at?say('Done'):dueText(t.due_at)}</Text></View>
  {writer&&<Tap label={t.done_at?'Reopen':'Done'} hint={(t.done_at?'Reopen ':'Mark done ')+t.title} disabled={busy} press={()=>void send('finish_task',{task:t.id,expected:t.version,done:!t.done_at})}/>}</Row>)}
  {writer&&<><Field label="New follow-up" placeholder="Call back about fees" maxLength={200} editable={!busy} value={title} onChangeText={edit}/>
  <Row>{([['Today',0],['Tomorrow',1],['In 3 days',3],['Next week',7]] as const).map(([label,value])=><Tap key={label} label={label} selected={days===value} disabled={busy} press={()=>pick(value)}/>)}</Row>
@@ -80,7 +81,7 @@ function Edit({lead,fields,busy,close,save}:{lead:Detail,fields:CustomField[],bu
  <Field label="Tags, separated by commas" autoCapitalize="none" maxLength={400} editable={!busy} value={tags} onChangeText={label}/>
  {fields.map(f=>{
    const v=values[f.id],put=(next?:string|boolean)=>set(old=>{const copy={...old};if(next===undefined)delete copy[f.id];else copy[f.id]=next;return copy})
-   if(f.kind==='checkbox'||f.kind==='select')return <View key={f.id} style={{gap:6}}><Body strong>{f.label}</Body><Row>
+   if(f.kind==='checkbox'||f.kind==='select')return <View key={f.id} style={{gap:6}}><Body strong raw>{f.label}</Body><Row>
      {(f.kind==='select'?f.options.map(o=>[o,o] as const):[['Yes',true],['No',false]] as const).map(([text,value])=><Tap key={text} label={text} hint={f.label+': '+text} selected={v===value} disabled={busy} press={()=>put(value)}/>)}
      <Tap label="Not set" hint={f.label+': not set'} selected={v===undefined} disabled={busy} press={()=>put()}/></Row></View>
    return <View key={f.id} style={{gap:4}}><Field label={f.label} placeholder={f.kind==='date'?'2027-01-15':f.kind==='link'?'https://':undefined} keyboardType={f.kind==='number'?'numeric':undefined} autoCapitalize={f.kind==='link'?'none':undefined} maxLength={500} editable={!busy} value={typeof v==='string'?v:''} onChangeText={put}/>{!!wrong(f)&&<Muted>{wrong(f)}</Muted>}</View>
@@ -89,9 +90,9 @@ function Edit({lead,fields,busy,close,save}:{lead:Detail,fields:CustomField[],bu
 }
 function Assignment({lead,agents,address,busy,send}:{lead:Detail,agents:Member[],address:string,busy:boolean,send:Send}){
  const [editing,toggle]=useState(false),[target,pick]=useState(lead.assigned??'')
- return <Card><Heading>Assigned to</Heading><Body>{address}</Body>
+ return <Card><Heading>Assigned to</Heading><Body raw>{address}</Body>
  {!editing?<Tap label="Change assignment" disabled={busy} press={()=>toggle(true)}/>:<>
- <Row>{agents.map(m=><Tap key={m.member_id} label={m.address} hint={'Assign to '+m.address} selected={target===m.member_id} disabled={busy} press={()=>pick(m.member_id)}/>)}
+ <Row>{agents.map(m=><Tap raw key={m.member_id} label={m.address} hint={'Assign to '+m.address} selected={target===m.member_id} disabled={busy} press={()=>pick(m.member_id)}/>)}
  <Tap label="Unassigned" selected={!target} disabled={busy} press={()=>pick('')}/></Row>
  <Row><Tap tone="primary" label="Save assignment" disabled={busy||target===(lead.assigned??'')} press={()=>void send('assign_lead',{lead_id:lead.id,expected:lead.version,assignee:target||null})}/>
  <Tap label="Cancel" disabled={busy} press={()=>{pick(lead.assigned??'');toggle(false)}}/></Row></>}
@@ -121,7 +122,7 @@ function Timeline({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boole
  return <Card><Heading>Notes and activity</Heading>
  {writer&&<><Field label="Private note" placeholder="Only your team sees this" multiline maxLength={2000} editable={!busy} value={note} onChangeText={edit} style={{minHeight:72,textAlignVertical:'top'}}/>
  <Tap tone="primary" label="Add note" disabled={busy||!note.trim()} press={()=>void send('add_note',{lead:lead.id,request:request.current,note:note.trim()}).then(done=>{if(done){edit('');request.current=requestId()}})}/></>}
- {lead.activity.map(a=><View key={a.id} style={{gap:2,padding:a.kind==='note'?12:0,borderRadius:12,backgroundColor:a.kind==='note'?color.amberSoft:'transparent'}}><Body>{a.body}</Body>
+ {lead.activity.map(a=><View key={a.id} style={{gap:2,padding:a.kind==='note'?12:0,borderRadius:12,backgroundColor:a.kind==='note'?color.amberSoft:'transparent'}}><Body raw>{a.body}</Body>
  <Muted>{(a.mine===null?'System':a.mine?'You':'Teammate')+' · '+new Date(a.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Muted></View>)}
  <Muted>Latest 50 entries</Muted></Card>
 }

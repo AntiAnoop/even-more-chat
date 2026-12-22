@@ -30,13 +30,13 @@ export default function Templates({client,workspace,denied}:Scope){
  {list.failed?<Notice>Could not load templates. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
  <Card><Heading>Start from an example</Heading><Row>{Object.entries(starters).map(([label,s])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open({...blank,...s})}/>)}</Row></Card>
  {!list.data.length&&<Empty icon="templates" title="No templates yet" help="Write one or start from an example."/>}
- {list.data.map(t=><Card key={t.id}><Row between><Heading>{t.name}</Heading><Pill tone={status[t.state][1]} label={status[t.state][0]}/></Row>
- <Muted>{t.category+' · '+(languages.find(l=>l[0]===t.language)?.[1]??t.language)}</Muted><Framed client={client} workspace={workspace} of={t} ask={t.name}><Body>{t.body}</Body></Framed><Buttons list={t.buttons}/>{!!t.reason&&<Notice>{t.reason}</Notice>}
+ {list.data.map(t=><Card key={t.id}><Row between><Heading raw>{t.name}</Heading><Pill tone={status[t.state][1]} label={status[t.state][0]}/></Row>
+ <Muted>{t.category+' · '+(languages.find(l=>l[0]===t.language)?.[1]??t.language)}</Muted><Framed client={client} workspace={workspace} of={t} ask={t.name}><Body raw>{t.body}</Body></Framed><Buttons list={t.buttons}/>{!!t.reason&&<Notice>{t.reason}</Notice>}
  <Row>{t.state==='draft'&&<><Tap tone="primary" label="Submit for review" hint={'Submit '+t.name} disabled={busy||t.variables.some(v=>!t.samples[v]?.trim())} press={()=>void send('submit_template',{template:t.id,expected:t.version})}/><Tap label="Edit" hint={'Edit '+t.name} disabled={busy} press={()=>edit({id:t.id,version:t.version,draft:t})}/></>}
  {t.state!=='draft'&&<Tap label="Copy as new draft" hint={'Copy '+t.name} disabled={busy} press={()=>open(t)}/>}</Row></Card>)}</>}</>
 }
 export function Buttons({list}:{list:Button[]}){
- return <>{list.map(b=><View key={b.text} style={{borderWidth:1,borderColor:color.line,borderRadius:10,padding:10,alignItems:'center'}}><Body strong>{b.text}</Body>{b.type==='link'&&<Muted>{b.url}</Muted>}</View>)}</>
+ return <>{list.map(b=><View key={b.text} style={{borderWidth:1,borderColor:color.line,borderRadius:10,padding:10,alignItems:'center'}}><Body strong raw>{b.text}</Body>{b.type==='link'&&<Muted raw>{b.url}</Muted>}</View>)}</>
 }
 function Editor({scope,start,busy,problem,close,save}:{scope:Pick<Scope,'client'|'workspace'|'denied'>,start:Draft,busy:boolean,problem:string,close:()=>void,save:(draft:Draft)=>Promise<void>}){
  const [d,set]=useState<Draft>({name:start.name,language:start.language,category:start.category,body:start.body,samples:start.samples,buttons:start.buttons,header:start.header,footer:start.footer})

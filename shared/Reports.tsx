@@ -47,7 +47,7 @@ export default function Reports({client,workspace,role}:Session){
  <Card><Heading>All leads by stage, now</Heading><Bars rows={r.stages}/></Card>
  <DealReport client={client} workspace={workspace} days={days} round={round}/>
  {!!r.sources.length&&<Card><Heading>New leads by source</Heading><Bars rows={r.sources.map(s=>({name:s.name,n:s.n,note:s.won+' won'}))}/></Card>}
- {!!r.members?.length&&<Card><Heading>Team</Heading>{r.members.map(m=><View key={m.name} style={{gap:2}}><Body strong>{m.name}</Body><Muted>{`${m.leads} leads now · ${m.replies} replies · ${m.won} won from new leads`}</Muted></View>)}</Card>}
+ {!!r.members?.length&&<Card><Heading>Team</Heading>{r.members.map(m=><View key={m.name} style={{gap:2}}><Body strong raw>{m.name}</Body><Muted>{`${m.leads} leads now · ${m.replies} replies · ${m.won} won from new leads`}</Muted></View>)}</Card>}
  {!!r.campaigns&&!!Object.keys(r.campaigns).length&&<Card><Heading>Campaign messages</Heading>{Object.entries(r.campaigns).map(([k,n])=><Body key={k}>{`${sends[k]??k}: ${n}`}</Body>)}<Muted>Delivered and read are not reported in practice mode.</Muted></Card>}
  {!!r.automations&&!!Object.keys(r.automations).length&&<Card><Heading>Automation runs</Heading>{Object.entries(r.automations).map(([k,n])=><Body key={k}>{`${endings[k]??k}: ${n}`}</Body>)}</Card>}</>}</>
 }
