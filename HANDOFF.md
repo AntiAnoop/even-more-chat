@@ -57,3 +57,5 @@ P1C feature/p1c-ingest ready for CI. All 12 tests and web build passed. tests/ho
 ## P1C local worker, based on a9c8d62
 
 PR10 passed and merged. Branch feature/p1c-worker. Migration 009, server/drain.ts, server/local-hook.ts and tests/worker.test.ts implement synthetic claim and finish with 30-second leases and priority opt-outs. npm run fake:worker processed two persisted events on the first run and zero on the second. Both reported two messages, zero pending. npm run check passed 13 tests and web build. Check PR before merging. Next: bounded retries, lease renewal, failed-job visibility and fair tenant scheduling. No live workloads.
+PR11 merged at 2ef19b7. Branch feature/p1c-retry integrates migration 010, drain.ts and tests/retry.test.ts. Next check ../retrycheck.log, run fake:worker against the persisted queue, document failures and submit PR.
+P1C retry verification passed 15 tests and the web build. Persisted fake worker reopened two messages with zero pending, failed or expired. Next verify PR and add tenant fairness within priority classes. Preserve opt-out priority, including downstream suppression while quarantined.
