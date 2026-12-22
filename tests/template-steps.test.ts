@@ -203,3 +203,29 @@ test('closing the workspace cancels a waiting template and deletion leaves nothi
  assert.equal((await one<{v:string}>('select crm_fake.delete_closed() v')).v,w);assert.equal(await count('crm_fake.outbound_intents'),0)
  }finally{await db.close()}
 })
+test('one person gets a template once, even with two leads or after a merge',async()=>{
+ const {db,call,w,one,count,template,step,graph,save,publish,add,sent,last,used,start}=await setup()
+ try{
+ const t=await template('Hello {{name}}.',{name:'Sam'}),phone='+919812312312'
+ await publish(await save(graph({id:'w',type:'wait',minutes:60},step(t,byName))))
+ const due=()=>db.exec("update crm_fake.runs set run_at=now()-interval '1 minute' where state='waiting'")
+ const a=await add('Twin A',{phone}),b=await add('Twin B',{phone});await start();await due();await start()
+ assert.equal((await sent(a)).length+(await sent(b)).length,1)
+ assert.deepEqual([(await last(a)).reason,(await last(b)).reason].filter(Boolean),['same_phone'])
+ const other='+919812312313',c=await add('Merge A',{phone:other}),d=await add('Merge B',{phone:other});await start()
+ const v=async(id:string)=>(await one<{version:number}>('select version from public.leads where id=$1',[id])).version
+ await call(owner,'merge_leads($1,$2,$3)',[w,c,JSON.stringify({[c]:await v(c),[d]:await v(d)})])
+ await due();await start();assert.equal(await count('crm_fake.outbound_intents where phone=$1',[other]),1);assert.equal((await used()).r,2)
+ }finally{await db.close()}
+})
+test('a message after a template uses a chat that started meanwhile, and switching off takes back what waits',async()=>{
+ const {db,template,step,graph,save,publish,turn,add,sent,last,used,start,chat}=await setup()
+ try{
+ const flow=await save(graph({id:'w',type:'wait',minutes:60},step(await template('Hello {{name}}.',{name:'Sam'}),byName),{id:'m',type:'message',text:'More'}));await publish(flow)
+ const lead=await add('Later');await start();const thread=await chat(lead);await db.exec("update crm_fake.runs set run_at=now()-interval '1 minute' where state='waiting'");await start()
+ assert.equal((await last(lead)).state,'done')
+ const both=await db.query<{body:string,state:string}>('select body,state from crm_fake.outbound_intents where thread_id=$1 order by created_at',[thread]);assert.deepEqual(both.rows.map(r=>r.body),['Hello Later.','More'])
+ assert.equal((await used()).r,2);await turn(flow,false);await turn(flow,true);await dispatchReplies(db)
+ assert.deepEqual(await used(),{r:0,c:0});assert.equal((await sent(lead))[0].state,'cancelled');assert.ok((await last(lead)).log.some(l=>/turned off/.test(l)))
+ }finally{await db.close()}
+})
