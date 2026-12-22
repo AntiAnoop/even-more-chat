@@ -1,3 +1,4 @@
+import {recoveryAuth} from './recovery-auth.mjs'
 import {sessionBrowser} from './session-browser.mjs'
 import {TOTP} from 'otpauth'
 import assert from 'node:assert/strict'
@@ -163,4 +164,5 @@ await outsider.removeChannel(channel)
 await owner.auth.signOut({scope:'local'})
 }})
 await outsider.auth.signOut()
+await recoveryAuth({url,key,mailbox,account})
 console.log('Local signup, confirmation, renewal, concurrent acceptance and revocation passed')

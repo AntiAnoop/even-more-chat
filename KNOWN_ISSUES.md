@@ -13,8 +13,15 @@
 | K-009 | High | Deferred | AI provider actual account payment/UPI and WhatsApp/data terms; verify later; AI disabled |
 | K-010 | High | Closed | Repository, tooling, source and CI exist since PR 1 |
 | K-011 | High | Open | No physical Android or iOS test of login, secure storage, keyboard or reconnect |
-| K-012 | High | Open | No recovery for a lost authenticator. Use a new synthetic account |
+| K-012 | High | Open | Lost authenticator: recovery codes work (migration 036). There is no manual identity check for someone without their password, or without both authenticator and recovery code |
 | K-013 | Medium | Open | GitHub returned 403 for branch protection on this private plan. Review and green CI before merge are manual rules |
 | K-014 | Medium | Open | The original demo inbox is a separate unauthenticated SQLite store. Never load personal data |
+| K-015 | Medium | Open | Template pictures keep hidden photo details such as location, and damaged files are not detected. Clean these before live sending |
+| K-016 | Medium | Open | An unconfirmed template sent without a chat cannot be settled by a person and holds one unit, like campaigns |
+| K-017 | Low | Closed | One automation sends the same template to a phone number at most once in 24 hours, even with duplicate or merged leads |
+| K-018 | Low | Open | Apps without the newest version cannot open Automations once a template step exists. The builder lists the 100 newest templates |
+| K-019 | Low | Closed | Turning an automation off now cancels its queued messages |
+| K-020 | Medium | Open | Supabase's own reset endpoint can answer differently for real accounts when asked too often. The app hides it, direct calls do not. Review Auth rate limits before live |
+| K-021 | Low | Open | Team notes have no limit per conversation |
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.

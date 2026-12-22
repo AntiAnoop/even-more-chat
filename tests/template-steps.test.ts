@@ -203,6 +203,18 @@ test('closing the workspace cancels a waiting template and deletion leaves nothi
  assert.equal((await one<{v:string}>('select crm_fake.delete_closed() v')).v,w);assert.equal(await count('crm_fake.outbound_intents'),0)
  }finally{await db.close()}
 })
+test('pausing a workspace takes back a template that is waiting, and the automation cannot start again',async()=>{
+ const {db,ids,w,one,template,step,graph,save,publish,turn,add,sent,used,start,call}=await setup()
+ try{
+ const flow=await save(graph(step(await template('Hello {{name}}.',{name:'Sam'}),byName)));await publish(flow)
+ const lead=await add('Waiting');await start();assert.equal((await sent(lead))[0].state,'queued');assert.equal((await used()).r,1)
+ await db.query('insert into crm_fake.operators(user_id) values($1)',[ids[people.operator]]);await db.query("update public.tenants set activation='approved' where id=$1",[w])
+ const {review}=await one<{review:number}>('select review from public.tenants where id=$1',[w])
+ await call(people.operator,'decide_workspace($1,$2,$3,$4)',[w,'restrict','Complaints',review])
+ await dispatchReplies(db);assert.equal((await sent(lead))[0].state,'cancelled');assert.deepEqual(await used(),{r:0,c:0})
+ await assert.rejects(turn(flow,true),{code:'RS001'})
+ }finally{await db.close()}
+})
 test('one person gets a template once, even with two leads or after a merge',async()=>{
  const {db,call,w,one,count,template,step,graph,save,publish,add,sent,last,used,start}=await setup()
  try{

@@ -11,7 +11,7 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 | `node --test tests/demo-*.mjs` | Real app and real SQL together, phone and desktop. One file per feature | Chrome or CHROME_PATH |
 | `npm run demo` | Try the signed-in app by hand with made-up accounts. No Docker | Ports 5173 and 54321 free |
 | `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
-| `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox and revocation | Docker and LOCAL_ANON_KEY; runs in CI |
+| `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox, revocation and account recovery | Docker and LOCAL_ANON_KEY; runs in CI |
 | `bash tests/capacity-ci.sh` | Quota under parallel PostgreSQL sessions | CI only |
 | `npm run fake:ingest`, `fake:worker`, `fake:reply` | Command-line simulator | Port 4782 free |
 | `npm run fake:dispatch` | Simulated sending for signed-in replies | Local Supabase stack running |

@@ -133,7 +133,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await owner.click('More');await owner.click('Webhooks')
  await owner.page.getByLabel('Address').fill('https://hooks.example.com/crm');await owner.click('Add webhook')
  await owner.page.getByText(/^whsec_/).waitFor();await owner.click('I have copied it')
- await demo.db.query("insert into leads(tenant_id,id,name) select tenant_id,gen_random_uuid(),'Hook Example' from leads limit 1")
+ await demo.db.query("insert into leads(tenant_id,id,name) values($1,gen_random_uuid(),'Hook Example')",[demo.workspace])
  await until(owner,'Refresh Webhooks',()=>owner.page.getByText(/Lead added · Accepted/))
  await owner.fits();await shot(owner.page,'webhooks-desktop')
  // Done moves a conversation out of the open list, and a new message brings it back.
@@ -146,7 +146,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await demo.db.query('select crm_fake.finish(workspace,job,token) from crm_fake.claim_next()')
  await owner.click('Show open conversations');await until(owner,'Refresh Chats',()=>riya)
  // Two leads with one number become one.
- await demo.db.query("insert into leads(tenant_id,id,name,phone) select tenant_id,gen_random_uuid(),n,'+919700000001' from (select tenant_id from leads limit 1) t,unnest(array['Twin One','Twin Two']) n")
+ await demo.db.query("insert into leads(tenant_id,id,name,phone) select $1,gen_random_uuid(),n,'+919700000001' from unnest(array['Twin One','Twin Two']) n",[demo.workspace])
  await owner.click('More');await owner.click('Duplicate leads');await owner.click('Keep Twin One')
  await owner.fits();await shot(owner.page,'duplicates-desktop')
  await owner.click('Merge into Twin One');await owner.page.getByText('No duplicates found').waitFor()

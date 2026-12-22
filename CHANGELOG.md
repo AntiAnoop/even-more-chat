@@ -25,3 +25,10 @@ Find and merge duplicate leads with the same phone number.
 Workspace time zone, automatic removal of old message text, full export, and closing a workspace with 30 days to reopen.
 Settle replies that were never confirmed, and load older messages.
 Quick reply and website buttons on message templates.
+Familiar chat design for every screen, with unread counts, side-by-side view on wide screens and dark mode.
+Choose CSV files and share exports as files on phones.
+Add notes inside a conversation that only your team sees. They are never sent to the customer.
+Optional header (text or picture) and footer on message templates.
+Automations can send an approved template when the reply window is closed or there is no chat yet (simulated).
+Approve, decline or pause customer workspaces, with five places.
+Reset a forgotten password with an e-mailed code. Recover a lost authenticator with one-time codes. Signed-out devices lose access immediately.

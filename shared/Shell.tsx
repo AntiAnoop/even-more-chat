@@ -26,12 +26,12 @@ export default function Shell({tabs,active,go,busy,unread,inside,children}:Props
  {!side&&!inside&&<View style={{flexDirection:'row',paddingBottom:edge.bottom,backgroundColor:color.white,borderTopWidth:1,borderColor:color.line}}>{items}</View>}
  </KeyboardAvoidingView>
 }
-type ScreenProps={title:string,note?:string,hero?:React.ReactNode,back?:()=>void,backLabel?:string,actions?:React.ReactNode,footer?:React.ReactNode,float?:React.ReactNode,plain?:boolean,fixed?:boolean,children:React.ReactNode}
+type ScreenProps={title:string,note?:string,hero?:React.ReactNode,back?:()=>void,backLabel?:string,actions?:React.ReactNode,footer?:React.ReactNode,float?:React.ReactNode,plain?:boolean,fixed?:boolean,alone?:boolean,children:React.ReactNode}
 // One page: a bar on top, content that scrolls, and optionally a fixed footer or floating button.
 // plain: edge-to-edge list on white. fixed: the content scrolls itself.
-export function Screen({title,note,hero,back,backLabel='Back',actions,footer,float,plain=false,fixed=false,children}:ScreenProps){
+export function Screen({title,note,hero,back,backLabel='Back',actions,footer,float,plain=false,fixed=false,alone=false,children}:ScreenProps){
  // Wide screens keep the list beside the page, so there is nothing to go back to.
- const edge=useSafe(),arrow=!useWide()&&!!back
+ const edge=useSafe(),wide=useWide(),arrow=(alone||!wide)&&!!back
  useEffect(()=>{
    if(!back||Platform.OS!=='android')return
    const press=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true})

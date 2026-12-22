@@ -7,11 +7,11 @@ Edit this table in place after each task. Per-change detail is in Git history an
 | Product decisions v1.4 | Documented | docs/BUILD_BRIEF.md |
 | P0 external feasibility | Not verified | Needs Meta permission and billing evidence, UPI/INR status, VPS inventory, store rules |
 | P1A repository foundation | Tested local | PR 1. Checks also ran on macOS from a source ZIP. Real-device check missing |
-| P1B accounts and tenancy | Tested local and CI | PRs 1 to 9. Missing: account recovery, physical-device session test, operator approval screen |
+| P1B accounts and tenancy | Tested local and CI | PRs 1 to 9. Account recovery and customer approvals (PR 36). Missing: physical-device session test |
 | P1C mock messaging and usage | In progress | PRs 10 to 19. Inbound queue, quota, restore drill, simulated provider, Usage, and replies from the signed-in Inbox (PR 22, tested local and CI), mobile-first app shell with Inbox, Leads and More (tested local). Unconfirmed replies can be settled and older messages load (tested local). Missing: delivery states |
 | P2 live connection | Not started | Blocked by P0 and owner approval |
-| P3 CRM and team | Tested local | Pipelines, custom fields, search, notes, follow-ups, activity (PR 24), consent records, CSV import and export, conversations marked done, duplicate merging. Missing: conversation notes (lead notes work), file picker on phones (paste works), physical-device check |
-| P4 Campaigns and bots | Tested local | Templates with simulated review; campaigns with preview, snapshot, schedule, pause, cancel and quota; automation and chatbot builder with test runs, versions and human takeover. Template buttons and workspace time zone. Missing: media in templates, template steps in automations, drag-and-drop canvas |
+| P3 CRM and team | Tested local | Pipelines, custom fields, search, notes, follow-ups, activity (PR 24), consent records, CSV import and export, conversations marked done, duplicate merging. Team notes in chats and file choosing on phones. Missing: physical-device check |
+| P4 Campaigns and bots | Tested local | Templates with simulated review; campaigns with preview, snapshot, schedule, pause, cancel and quota; automation and chatbot builder with test runs, versions and human takeover. Template buttons and workspace time zone. Template pictures and template steps in automations. Missing: drag-and-drop canvas (optional) |
 | P5 Reports and integrations | In progress | Role-scoped reports, lead API keys and signed webhooks (simulated sending only), per-lead export and erasure, automatic clean-up, workspace export and closing (all tested local). Missing: live webhook test, Meta Lead Ads (blocked on P0) |
 | P6 to P8 | Not started | See ROADMAP.md |
 
