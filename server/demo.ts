@@ -29,7 +29,11 @@ export async function demoDatabase(){
    await tx.exec('set local role authenticated')
    return work(tx)
  }) as Promise<T>
- const call=<T=string>(who:string,sql:string,args:unknown[]=[])=>as(ids[who],async tx=>(await tx.query<{v:T}>('select '+sql+' v',args)).rows[0].v)
+ const call=<T=string>(who:string,sql:string,args:unknown[]=[])=>as(ids[who],async tx=>{
+   const name=/^([a-z_]+)\(/.exec(sql)?.[1]
+   if(name)await asPostgrest(tx,name)
+   return (await tx.query<{v:T}>('select '+sql+' v',args)).rows[0].v
+ })
  const w=await call(people.owner,"create_workspace('Demo Academy')")
  for(const [role,team] of [['manager','north'],['agent','north'],['analyst','north']] as const){
    const code=await call(people.owner,'invite_agent($1,$2)',[w,people[role]])
@@ -94,12 +98,20 @@ async function table(tx:Transaction,name:string,url:URL){
  }
  return (await tx.query(`select ${columns.join(',')} from public.${name}${where.length?' where '+where.join(' and '):''}${order} limit ${limit|0} offset ${offset|0}`,args)).rows
 }
+// PostgREST runs functions that are not volatile in a read-only transaction. One that locks or writes fails there.
+async function asPostgrest(tx:Transaction,name:string){
+ const {rows}=await tx.query("select from pg_catalog.pg_proc where pronamespace='public'::regnamespace and proname=$1 and provolatile<>'v'",[name])
+ if(rows.length)await tx.exec('set transaction read only')
+}
 async function rpc(tx:Transaction,name:string,body:Record<string,unknown>){
+ await asPostgrest(tx,name)
  const keys=Object.keys(body)
  if(!ident.test(name)||keys.some(k=>!ident.test(k)))throw Error('Unsupported call')
  const kind=(await tx.query<{proretset:boolean,args:string[],types:string[]}>(`select p.proretset,p.proargnames args,
    array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
-   from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=$1`,[name])).rows[0]
+   from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=$1
+  -- Like PostgREST: of functions with one name, the one that takes these arguments.
+  and coalesce(p.proargnames,'{}')@>$2::text[] order by p.pronargs limit 1`,[name,keys])).rows[0]
  if(!kind)throw Error('Unknown call')
  const list=keys.map((key,i)=>`${key}=>$${i+1}::${kind.types[kind.args.indexOf(key)]}`).join(',')
  const values=keys.map(key=>{
@@ -147,9 +159,36 @@ export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every
  return {...demo,close:async()=>{clearInterval(timer);server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await demo.db.close()}}
 }
 
+// Only for `npm run demo`: enough made-up data to try every page at once. Tests start from the plain workspace.
+export async function showcase({db,call,workspace:w}:Awaited<ReturnType<typeof demoDatabase>>){
+ const {owner,manager,agent}=people,lead=(name:string)=>call<{id:string,version:number}>(owner,"(select jsonb_build_object('id',id,'version',version) from leads where name=$1)",[name])
+ const details:[string,string,string,string[]][]=[['Mira Example','+919800000001','Contacted',['bba']],['Arjun Example','+919800000002','New',['visit']],['Sana Example','+919800000003','Qualified',['mba']],['Riya Example','+919800000005','Closed',['bba']]]
+ const pipeline=await call<{version:number,stages:Record<string,unknown>[]}>(owner,'crm_config($1)',[w])
+ await call(owner,'save_pipeline($1,$2,$3,null)',[w,pipeline.version,JSON.stringify(pipeline.stages.map((s,i)=>({...s,color:['blue','teal','purple','green'][i]})))])
+ for(const [name,phone,stage,tags] of details){
+   let l=await lead(name);await call(owner,'update_lead($1,$2,$3,$4,$5,$6,$7,$8)',[w,l.id,l.version,name,phone,'Website',tags,'{}'])
+   if(stage!=='New'){l=await lead(name);await call(owner,'move_lead($1,$2,$3,$4)',[w,l.id,l.version,stage])}
+   await call(owner,'record_consent($1,$2,$3,true,$4)',[w,l.id,randomUUID(),'Made-up form for the demo'])
+ }
+ await call(agent,'add_task($1,$2,$3,$4,$5)',[w,(await lead('Sana Example')).id,randomUUID(),'Send the fee structure',new Date(Date.now()+2*36e5)])
+ for(const [title,amount] of [['BBA admission',85000],['Hostel room',40000]])await call(owner,'save_deal($1,$2,$3,null,$4,$5,null)',[w,(await lead('Mira Example')).id,randomUUID(),title,amount])
+ const template=randomUUID()
+ await call(owner,"save_template($1,$2,null,'admission_reminder','en','marketing',$3,$4)",[w,template,'Hello {{name}}, admissions for {{course}} are open. Shall we call you?',JSON.stringify({name:'Mira',course:'BBA'})])
+ await call(owner,'submit_template($1,$2,0)',[w,template]);await db.query('select crm_fake.review_templates()')
+ for(const [name,text] of [['Office hours','Hello {{name}}, our office is open from 9 am to 6 pm, Monday to Saturday.'],['Fees','Hello {{name}}, I will share the fee details with you now.']])await call(manager,'save_saved_reply($1,$2,null,$3,$4)',[w,randomUUID(),name,text])
+ await db.query("select crm_fake.practice_file($1,t.id,$2,'marksheet.pdf','Here is my marksheet') from crm_fake.threads t join public.leads l on l.tenant_id=t.tenant_id and l.id=t.lead_id where l.name='Mira Example'",[w,samplePdf()])
+}
+// One page that says it is an example.
+function samplePdf(){
+ const text='BT /F1 20 Tf 60 720 Td (Example marksheet. Made-up data.) Tj ET',parts=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Kids[3 0 R]/Count 1>>','<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',`<</Length ${text.length}>>stream\n${text}\nendstream`,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']
+ let out='%PDF-1.4\n';const at=parts.map((p,i)=>{const n=out.length;out+=`${i+1} 0 obj${p}endobj\n`;return n}),end=out.length
+ out+=`xref\n0 6\n0000000000 65535 f \n${at.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${end}\n%%EOF`
+ return Buffer.from(out).toString('base64')
+}
+
 if(import.meta.main){
  process.env.VITE_SUPABASE_PUBLISHABLE_KEY='local-demo-only'
- await startDemo()
+ await showcase(await startDemo())
  const {createServer}=await import('vite')
  const web=await createServer({root:'web',server:{host:'127.0.0.1',port:5173,strictPort:true}})
  await web.listen()

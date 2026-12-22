@@ -1,7 +1,7 @@
 import {z} from 'zod'
-const button=z.union([z.object({type:z.literal('reply'),text:z.string()}),z.object({type:z.literal('link'),text:z.string(),url:z.string()})])
+export const button=z.union([z.object({type:z.literal('reply'),text:z.string()}),z.object({type:z.literal('link'),text:z.string(),url:z.string()})])
 export type Button=z.infer<typeof button>
-const header=z.union([z.object({type:z.literal('none')}),z.object({type:z.literal('text'),text:z.string()}),z.object({type:z.literal('image'),image:z.string()})])
+export const header=z.union([z.object({type:z.literal('none')}),z.object({type:z.literal('text'),text:z.string()}),z.object({type:z.literal('image'),image:z.string()})])
 export type Header=z.infer<typeof header>
 export const picture=z.object({type:z.enum(['image/jpeg','image/png']),data:z.string()}).nullable()
 export const goodLink=(url:string)=>/^https:\/\/[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/[^\s{}<>"]*)?$/.test(url)
@@ -10,7 +10,7 @@ export type Template=z.infer<typeof templates>[number]
 export const rule=z.union([z.object({from:z.literal('name')}),z.object({from:z.literal('text'),text:z.string()}),z.object({from:z.literal('field'),field:z.uuid()})])
 export type Rule=z.infer<typeof rule>
 const tally=z.record(z.string(),z.number())
-export const campaigns=z.array(z.object({id:z.uuid(),name:z.string(),state:z.enum(['draft','scheduled','running','paused','completed','cancelled']),version:z.number(),scheduled_at:z.string().nullable(),template_id:z.uuid(),template_name:z.string(),stage_id:z.uuid().nullable(),tag:z.string().nullable(),mapping:z.record(z.string(),rule),mine:z.boolean(),counts:tally,reach:z.object({delivered:z.number(),read:z.number(),failed:z.number()}).default({delivered:0,read:0,failed:0}),skipped:tally}))
+export const campaigns=z.array(z.object({id:z.uuid(),name:z.string(),state:z.enum(['draft','scheduled','running','paused','completed','cancelled']),version:z.number(),scheduled_at:z.string().nullable(),template_id:z.uuid(),template_name:z.string(),stage_id:z.uuid().nullable(),tag:z.string().nullable(),field_id:z.uuid().nullish(),field_value:z.string().nullish(),mapping:z.record(z.string(),rule),mine:z.boolean(),counts:tally,reach:z.object({delivered:z.number(),read:z.number(),failed:z.number()}).default({delivered:0,read:0,failed:0}),skipped:tally}))
 export type Campaign=z.infer<typeof campaigns>[number]
 export const preview=z.object({version:z.number(),ready:z.number(),units:z.number(),excluded:tally,examples:z.array(z.object({name:z.string(),body:z.string()})),digest:z.string()})
 export type Preview=z.infer<typeof preview>

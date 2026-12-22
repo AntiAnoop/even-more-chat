@@ -1,0 +1,26 @@
+import {hindi} from './hindi.ts'
+
+export const tongues=[['en','English'],['hi','हिन्दी']] as const
+let language='en'
+export const speak=(next:string)=>{language=next==='hi'?'hi':'en'}
+const starts=Object.entries(hindi).filter(([k])=>k.endsWith('*')).map(([k,v])=>[k.slice(0,-1),v] as const)
+const find=(text:string)=>{
+ if(Object.hasOwn(hindi,text))return hindi[text]
+ const numbers:string[]=[],shape=text.replace(/\d[\d,.]*\d|\d/g,n=>{numbers.push(n);return '#'})
+ return numbers.length&&Object.hasOwn(hindi,shape)?hindi[shape].replace(/#/g,()=>numbers.shift()??''):undefined
+}
+// Words of the app in the chosen language. Whatever has no translation stays in English.
+export function say(text:string):string
+export function say<T>(text:T):T
+export function say(text:unknown){
+ if(language==='en'||typeof text!=='string')return text
+ return find(text)??(text.includes(' · ')?text.split(' · ').map(part=>find(part)??part).join(' · '):text)
+}
+// For names read aloud, such as "Open lead Mira". Only the words before the name change.
+export function sayName(text:string){
+ if(language==='en')return text
+ const hit=say(text)
+ if(hit!==text)return hit
+ const start=starts.find(([words])=>text.startsWith(words)&&text.length>words.length)
+ return start?start[1].replace('*',()=>text.slice(start[0].length)):text
+}

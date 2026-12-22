@@ -39,3 +39,11 @@ Delivered and read ticks, and a clear "Not delivered" (simulated). Campaigns sho
 Meta ads (practice): people who start a chat from an ad become leads, and extra form answers can fill your own fields.
 Usage: settle campaign and automation messages that were never confirmed.
 Template pictures lose hidden details such as location. Android follows the phone's dark mode.
+Drag and drop on the website: draw a chatbot by dragging steps and connecting them, and move leads between stages on a board. Phones keep the step list and move leads with a button.
+Chats: saved replies, sending an approved template, assigning to an agent, picking up unassigned chats (off by default), and sending and receiving pictures and PDFs.
+Home page with today's work and a setup list. Usage shows every limit, and owners can ask for a higher one for free. Operators see system health.
+Automations can give leads to agents, check a lead's own field and start when a tag is added. The demo comes with more sample data.
+Chats: search covers all your conversations, including message text and phone numbers, and Load more shows older ones.
+Templates in a chat show their picture, footer and buttons. A person can have several deals with an amount and date, with totals in Reports. Notifications for leads given to you, follow-ups that are due, finished campaigns and answers about limits.
+The app header, menus and lists are tidier on every page. The daily screens can be used in Hindi.
+Stages have colours, a new workspace can start from your type of business, chats have tags, lead search and campaigns can use your own fields, and automations can start when a follow-up is due.

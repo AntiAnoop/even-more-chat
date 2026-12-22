@@ -42,6 +42,13 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 39 | Leads from Meta ad forms (practice) | One entry point, once per submission |
 | 40 | Unfinished work survives leaving the app; clearer import | The page stays covered in memory and access is checked again |
 | 41 | Delivered and read ticks, chats from ads, extra form answers, settling unconfirmed messages, cleaned pictures, Android dark mode, switched-off Meta connection | Migrations 038 to 040, `shared/picture.ts`, `server/meta.ts` |
+| 43 | Drag-and-drop chatbot page and lead board | `shared/canvas.ts` holds the drawing rules, the database checks them again |
+| 44 | Saved replies, templates and assigning in chats, Home page, higher limits on request, more automation steps, pictures and PDFs in chats | Migrations 041, 042, 044 and 045. Two parts built side by side in separate copies, then reviewed and tested together |
+| 45 | Every conversation can be reached | Search and paging moved into the database (migration 046). Before, the app only knew the latest 50 |
+| 46 | Whole templates in chats, several deals per person, notifications inside the app | Migrations 047 to 049. Amounts are a record only, nothing is paid in the app |
+| 47 | Every screen tidied on phone and desktop | One header per page, a + menu in chats, grouped More menu, compact lists, chatbot steps in a toolbox. No database change |
+| 48 | Hindi for the daily screens | Exact phrases in `shared/hindi.ts`, English for anything missing. Names, messages, stages and tags are never translated |
+| 49 | Stage colours, business types, tags in chats, custom fields in search and campaigns, automations for due follow-ups | Migration 050. `start_workspace` creates the workspace, its stages and time zone in one step |
 
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
@@ -55,4 +62,4 @@ Every pull request had to pass all GitHub checks before merging: types, database
 | Android phone test | Owner | iPhone work waits, at the owner's request |
 | Privacy and legal review, public name | Owner | The name must not contain "WhatsApp" |
 | Pilot with a few customers, then stores | Both | |
-| Optional: drag-and-drop chatbot canvas. Later: AI answers | Coding tool | The step list already does everything a canvas would |
+| Later: AI answers | Coding tool | Planned for after launch |

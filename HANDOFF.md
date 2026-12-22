@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop after PR 40, plus migrations 038 to 040. The full story is in docs/BUILD_LOG.md.
+- **Based on:** develop after PR 48, plus migration 050. The full story is in docs/BUILD_LOG.md.
 - **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -28,7 +28,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Reports and API keys (migration 022): `workspace_report` counts only leads the caller can see, in India time. API keys are owner-only, stored as a fingerprint, shown once, scoped, revocable and limited to 60 calls a minute. See docs/api.md. SQL-made IDs must use `public.stable_id`; a raw md5 fails the app's UUID validation.
 - Webhooks (migration 023): owner-only, IDs and stage only, six attempts, same ID on every retry. `simulatorRound` uses a simulated sender. `sendHttps` is written with private-network checks but is not connected, and its live request is untested. Secrets are stored readable in the private schema: move them to a vault before hosting.
 - Privacy (migration 024): owner-only `export_lead` and `erase_lead`. Erasing removes every row about the lead and blanks message text. A tombstone with IDs stays for reapplying after a restore, and a STOP is kept as a number fingerprint that `consent_state` checks. `tests/privacy.test.ts` searches every table, so any new table holding lead data must be added to `erase_lead`. No legal review has been done.
-- Conversations can be marked done (migration 025). Any new customer message reopens them. Open ones come first in the latest 50.
+- Conversations can be marked done (migration 025). Any new customer message reopens them. `chat_list` (migration 046) filters, searches names, numbers and message text, and pages up to 500. `demo_inbox` stays for older apps.
 - Duplicates (migrations 026 and 030): owner-only `list_duplicates` and `merge_leads`, exact same phone only. Everything moves to the kept lead, values that differ are listed in its activity, and a tombstone blocks the old ID. A new table with `lead_id` must be added to `merge_leads` as well as `erase_lead`; the tests check both.
 - Workspace data (migration 027): time zone for reports and automation hours, message text kept 30 to 365 days (default 90), full export, closing with 30 days to reopen, then permanent deletion of every row with that `tenant_id`. `tidy` in `server/automation.ts` does the clean-up and deletion, and a hosted worker must run it. It calls `settle_closed` first, because units held by unconfirmed messages also count in the limit shared by every workspace; `delete_closed` refuses to run while any are held. Triggers named `open_only` refuse new work in a closed workspace.
 - Reply review (migration 028): older messages load 50 at a time. Owners and managers can record whether an unconfirmed reply arrived. It never sends, and a provider receipt wins.
@@ -42,6 +42,20 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Delivery (migration 038): `crm_fake.record_progress` is the one way in for reports. Only the furthest one counts, and a report settles an unconfirmed message as sent. `simulate_progress` moves practice messages. Text `/fail` or a number ending 8888 fails, `/unread` or 7777 is never read.
 - Ad chats and answers (migration 039): `receive_ad_chat` adds the lead, stores the message and links the chat. A form maps its questions to custom fields; existing values win, and answers that do not fit are left out and reported. `ad_leads.form_id` is null for a chat.
 - Unconfirmed (migration 040): owner-only list on the Usage page. Team notes stop at 500 per chat.
+- Drag and drop (migration 043): a step may name the step after it (`go`) and its place (`x`, `y`). `next_step` follows `go`, so real runs and the tester agree. All drawing rules are in `shared/canvas.ts`: lines never lead back, and the list is kept in an order that runs forward. `shared/FlowCanvas.tsx` is web only and from 900 px; phones use the list. `shared/StepForm.tsx` holds the settings for both. The lead board (`shared/Board.tsx`, `lead_board`) moves leads by mouse or by the Move button.
+- Chat tools (migration 041): shared saved replies, an approved template sent by a person (same `template_block` as automations, consent needed for every category, exact preview), assigning from a chat, and an owner setting, off by default, that lets agents pick up unassigned chats seeing only name and time.
+- Home and limits (migration 042): `home_overview` for every role. `crm_fake.tenant_units` is the only place that decides a workspace's daily limit. Owners ask for more, operators decide, always free and never above the shared limit.
+- Automation steps (migration 044): give a lead to an agent (owners' automations only), check a lead field, start when a person adds a tag. `next_step` now takes the lead's fields. History names the automation's owner through `crm.automation_owner`.
+- Files in chats (migration 045): JPEG, PNG and PDF, 1 MB each, 40 MB per workspace, in a private table. A file has its message's ID, so limits, STOP, one attempt and access stay with the message. Erasing and clean-up remove it; an export lists it without its content.
+- Templates in chats are drawn whole (migration 047, `frame` in `demo_thread`, `read_frame` for the picture). Hidden once the template changed, by its digest.
+- Deals (migration 048): `public.deals` under a lead, open, won or lost, whole rupees, at most 50. The lead keeps its own stage. Merge, erase and export cover them.
+- Notifications (migration 049): `crm_fake.notices` stores only a kind and an ID; `my_notices` looks names up within the reader's access. Follow-ups that are due are derived, not stored. The app hides itself when its tab is hidden, so browser pop-ups need server push.
+- PostgREST runs stable functions in a read-only transaction. A function that calls `require_workspace_owner` or `require_marketer` takes a lock, so it must be volatile. `server/demo.ts` enforces this in every local test.
+- Page headers: a page inside `Screen` calls `useBar` in `shared/Shell.tsx` to set its title, back arrow and buttons. Do not draw a second header.
+- Hindi: `shared/ui.tsx` and `Shell.tsx` pass their words through `say`, which looks up the exact English phrase in `shared/hindi.ts`. Mark customer or owner text with `raw` so it is never translated. Changing an English phrase needs the same change there; `tests/say.test.ts` finds leftovers. The choice stays on the device (`shared/prefs.ts`). Settings pages used rarely are still English.
+- Extras (migration 050): `pipeline_stages.color` (a stage saved without a colour keeps its own); `start_workspace` for a business type; `chat_tags` and `tag_chat`; `lead_matches` is the one lead search rule, custom fields included; campaigns filter on one field through a second `save_campaign` with two more arguments, so older apps still work.
+- Follow-up trigger: `crm_fake.due_events` runs at the start of `runAutomations`, which a hosted worker must call. The event has the follow-up's ID, so it counts once. `tasks.automated` marks follow-ups made by automations; they never start one, which prevents loops. `workflows.enabled_at` keeps older ones out.
+- `npm run demo` adds phone numbers, permissions, a template, saved replies and a PDF through `showcase`. Browser tests start without them.
 - Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
 - Leaving the app: the open workspace stays in memory behind a cover (`Activity` in `shared/Root.tsx`), its timers stop, and access is checked again before it shows. So never write "is this still mounted" flags that an effect cleanup sets. Offline, 15 idle minutes, sign-out or lost access still remove everything, drafts included. `tests/demo-away.mjs` covers this.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
@@ -59,8 +73,8 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-Every local gap from PROGRESS.md is built except the optional drag-and-drop canvas. Next: a physical Android test, then P0. iPhone-specific work waits, at the owner's request.
-Live work needs P0. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
+The owner wants everything built and tested in practice mode first, without any Meta account. Do not ask for one. Practice gaps still open are in KNOWN_ISSUES.md and PROGRESS.md. iPhone-specific work waits, at the owner's request.
+Live work needs P0. Follow docs/BUILD_BRIEF.md section 12.
 
 ## Checks
 See TESTING.md.

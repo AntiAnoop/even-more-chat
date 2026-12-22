@@ -16,7 +16,7 @@ export default function ApiKeys({client,workspace,denied}:Scope){
    const done=await act(async()=>{reveal(z.string().parse((await client.rpc('create_api_key',{workspace,label:name.trim(),allow:scopes,valid_days:90}).throwOnError()).data))})
    if(done)edit('');list.reload()
  }
- return <><Muted>Connect your website form or tools like n8n. See docs/api.md in the project for how to call it.</Muted>
+ return <><Muted>Connect your website form or tools like n8n. Your developer needs the API guide that comes with this project.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {!!secret&&<Card><Notice tone="warn">Copy this key now. It is shown only once. Never put it in a public web page.</Notice><Text selectable style={{fontSize:15,fontWeight:'600',color:color.ink}}>{secret}</Text><Tap label="I have copied it" press={()=>reveal('')}/></Card>}
  <Card><Heading>New key</Heading><Field label="Key name" placeholder="Website form" maxLength={60} editable={!busy} value={name} onChangeText={edit}/>
@@ -24,7 +24,7 @@ export default function ApiKeys({client,workspace,denied}:Scope){
  <Muted>Works for 90 days, up to 60 calls a minute. Added leads have no marketing permission.</Muted>
  <Tap tone="primary" label="Create key" disabled={busy||!name.trim()||!scopes.length} press={()=>void create()}/></Card>
  {list.failed?<Notice>Could not load keys. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty icon="key" title="No keys yet"/>:
- list.data.map(k=>{const ended=!!k.revoked_at||new Date(k.expires_at)<new Date();return <Card key={k.id}><Row between><Heading>{k.name}</Heading><Pill tone={ended?'bad':'good'} label={k.revoked_at?'Revoked':ended?'Expired':'Active'}/></Row>
+ list.data.map(k=>{const ended=!!k.revoked_at||new Date(k.expires_at)<new Date();return <Card key={k.id}><Row between><Heading raw>{k.name}</Heading><Pill tone={ended?'bad':'good'} label={k.revoked_at?'Revoked':ended?'Expired':'Active'}/></Row>
  <Muted>{`Ends in ${k.hint} · ${k.scopes.map(s=>uses.find(u=>u[0]===s)?.[1]??s).join(', ')}`}</Muted><Muted>{`Expires ${date(k.expires_at)} · ${k.last_used_at?'Last used '+date(k.last_used_at):'Never used'}`}</Muted>
  {!ended&&(sure===k.id?<Row><Tap tone="danger" label="Yes, revoke it" hint={'Confirm revoking '+k.name} disabled={busy} press={()=>void act(async()=>{await client.rpc('revoke_api_key',{workspace,key_id:k.id}).throwOnError()}).then(()=>{ask('');list.reload()})}/><Tap label="Keep it" press={()=>ask('')}/></Row>:<Row><Tap tone="danger" label="Revoke" hint={'Revoke '+k.name} disabled={busy} press={()=>ask(k.id)}/></Row>)}</Card>})}</>
 }

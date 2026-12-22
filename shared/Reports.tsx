@@ -3,7 +3,9 @@ import {View,Text,Pressable} from 'react-native'
 import {z} from 'zod'
 import {useLoad,type Session} from './data'
 import {endings} from './automation'
-import {IconTap,Body,Card,Heading,Muted,Notice,Row,Tap,color} from './ui'
+import {DealReport} from './Deals'
+import {useBar} from './Shell'
+import {Body,Card,Heading,Muted,Notice,Row,Tap,color} from './ui'
 
 const tally=z.record(z.string(),z.number())
 const report=z.object({zone:z.string(),added:z.number(),won:z.number(),total:z.number(),daily:z.array(z.object({day:z.string(),n:z.number()})),stages:z.array(z.object({name:z.string(),n:z.number()})),
@@ -32,18 +34,20 @@ function Days({rows}:{rows:{day:string,n:number}[]}){
  <Row between><Muted>{day(rows[0].day)}</Muted><Muted>{day(rows[rows.length-1].day)}</Muted></Row></View>
 }
 export default function Reports({client,workspace,role}:Session){
- const [days,choose]=useState(30)
+ const [days,choose]=useState(30),[round,again]=useState(0)
  const list=useLoad(async()=>report.parse((await client.rpc('workspace_report',{workspace,days}).throwOnError()).data),workspace+days)
  const r=list.data
- return <><Row between><Row>{[7,30,90].map(d=><Tap key={d} label={`${d} days`} selected={days===d} press={()=>choose(d)}/>)}</Row><IconTap icon="refresh" label="Refresh Reports" press={list.reload}/></Row>
+ useBar({refresh:()=>{list.reload();again(n=>n+1)},refreshLabel:'Refresh Reports'})
+ return <><Row>{[7,30,90].map(d=><Tap key={d} label={`${d} days`} selected={days===d} press={()=>choose(d)}/>)}</Row>
  <Muted>{role==='owner'?'All leads in this workspace.':'Only leads you can open.'}{r?` Days follow ${r.zone.split('/').at(-1)?.replace(/_/g,' ')} time.`:''}</Muted>
  {list.failed?<Notice>Could not load reports. Refresh to check your access.</Notice>:!r?<Muted>Loading…</Muted>:<>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}><Stat label="New leads" value={r.added}/><Stat label="Won from these" value={r.won} help={r.added?Math.round(r.won/r.added*100)+'% of new leads':undefined}/>
  <Stat label="Typical reply time" value={r.median_minutes===null?'No data':span(r.median_minutes)} help="Median, replies by people"/><Stat label="Waiting for a reply" value={r.unanswered} help="Now"/><Stat label="Overdue follow-ups" value={r.overdue} help="Now"/></View>
  <Card><Heading>New leads each day</Heading>{r.added?<Days key={days} rows={r.daily}/>:<Muted>No new leads in this period.</Muted>}</Card>
  <Card><Heading>All leads by stage, now</Heading><Bars rows={r.stages}/></Card>
+ <DealReport client={client} workspace={workspace} days={days} round={round}/>
  {!!r.sources.length&&<Card><Heading>New leads by source</Heading><Bars rows={r.sources.map(s=>({name:s.name,n:s.n,note:s.won+' won'}))}/></Card>}
- {!!r.members?.length&&<Card><Heading>Team</Heading>{r.members.map(m=><View key={m.name} style={{gap:2}}><Body strong>{m.name}</Body><Muted>{`${m.leads} leads now · ${m.replies} replies · ${m.won} won from new leads`}</Muted></View>)}</Card>}
+ {!!r.members?.length&&<Card><Heading>Team</Heading>{r.members.map(m=><View key={m.name} style={{gap:2}}><Body strong raw>{m.name}</Body><Muted>{`${m.leads} leads now · ${m.replies} replies · ${m.won} won from new leads`}</Muted></View>)}</Card>}
  {!!r.campaigns&&!!Object.keys(r.campaigns).length&&<Card><Heading>Campaign messages</Heading>{Object.entries(r.campaigns).map(([k,n])=><Body key={k}>{`${sends[k]??k}: ${n}`}</Body>)}<Muted>Delivered and read are not reported in practice mode.</Muted></Card>}
  {!!r.automations&&!!Object.keys(r.automations).length&&<Card><Heading>Automation runs</Heading>{Object.entries(r.automations).map(([k,n])=><Body key={k}>{`${endings[k]??k}: ${n}`}</Body>)}</Card>}</>}</>
 }

@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react'
+import {say} from './say'
 import {Platform,Pressable,ScrollView,Text,TextInput,View,type ScrollViewInstance} from 'react-native'
 import Icon from './Icon'
 import Wallpaper from './Wallpaper'
@@ -6,16 +7,21 @@ import {Screen,useWide} from './Shell'
 import {useSafe} from './safe'
 import {markOf} from './receipts'
 import {Enter} from './motion'
-import {Avatar,IconTap,Muted,Notice,Pill,Row,Tap,cleared,color} from './ui'
+import {Avatar,Body,IconTap,Muted,Notice,Pill,Row,Tap,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction} from './data'
+import ChatTools,{type Panel} from './ChatTools'
+import {FileView,fileInfo} from './ChatFiles'
+import {Buttons} from './Templates'
+import {Picture} from './TemplateHeader'
+import {button,header} from './marketing'
 import {NoteBubble,NoteComposer,inOrder,notes,notesBefore} from './Notes'
 
 const thread=z.object({
  notes,more:z.boolean().default(false),can_settle:z.boolean().default(false),
  reply:z.enum(['open','opted_out','disabled','window_closed']),
- items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
+ items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),file:fileInfo.nullable().default(null),frame:z.object({header,footer:z.string().nullable(),buttons:z.array(button)}).nullable().default(null),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
 })
 const outcomes=z.enum(['queued','sending','unknown','sent','cancelled','blocked','conflict','disabled','tenant_limit','global_limit'])
@@ -23,7 +29,7 @@ type Data=z.infer<typeof thread>
 const closed={
  opted_out:'This contact opted out. Replies are blocked.',
  disabled:'This number is disabled. Replies are blocked.',
- window_closed:'The 24-hour reply window has closed. An approved template is needed, which is not available yet.'
+ window_closed:'The 24-hour reply window has closed. To write now, send an approved template.'
 }
 const refused:Partial<Record<z.infer<typeof outcomes>,string>>={
  blocked:'Replies to this contact are blocked. Your draft was not sent.',
@@ -46,8 +52,8 @@ function join(old:Data|null,next:Data):Data{
  return {...next,items:[...before,...next.items],notes:before.length?[...notesBefore(old.notes,next.items[0].at),...next.notes]:next.notes,more:before.length?old.more:next.more}
 }
 const dayName=(at:string)=>{const d=new Date(at),n=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);return n===0?'Today':n===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'})}
-type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
-export default function Thread({client,workspace,id,title,back,seen,view,status,trouble}:Props){
+type Props={role:string,client:SupabaseClient,workspace:string,id:string,title:string,named:string|null,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
+export default function Thread({role,client,workspace,id,title,named,back,seen,view,status,trouble}:Props){
  const [data,setData]=useState<Data|null>(null)
  const [draft,edit]=useState(''),[notice,warn]=useState(''),[sending,lock]=useState(false)
  const [round,reload]=useState(0)
@@ -130,23 +136,24 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
    else if(p.follow)scroller.current?.scrollToEnd({animated:false})
    p.height=height
  }
- const where={client,workspace,thread:id,changed:refresh},[noting,jot]=useState(false)
+ const where={client,workspace,thread:id,changed:refresh},[noting,jot]=useState(false),[tool,pickTool]=useState<Panel>('')
  const removed=(gone:string)=>{setData(now=>now&&{...now,notes:now.notes.filter(n=>n.id!==gone)});refresh()}
  const started=useRef(false)
  useEffect(()=>{if(data)started.current=true},[data])
  const items=inOrder(data?.items??[],data?.notes??[]),ready=!!draft.trim()||unconfirmed
- const chip=(text:string,info=false)=><View style={[{alignSelf:'center',maxWidth:'92%',paddingHorizontal:12,paddingVertical:6,borderRadius:8,marginVertical:6,backgroundColor:info?color.amberSoft:color.them},lift]}><Text style={{fontSize:12.5,lineHeight:17,color:info?color.amber:color.muted,textAlign:'center'}}>{text}</Text></View>
- const hero=<Pressable accessibilityRole={view?'button':undefined} accessibilityLabel={view?'View lead':undefined} disabled={!view} onPress={view} style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}><Avatar name={title} size={40}/>
- <View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{title}</Text>{data?.reply==='opted_out'?<Pill tone="bad" label="Opted out"/>:!!view&&<Text style={{fontSize:13,color:color.muted}}>Tap to view lead</Text>}</View></Pressable>
- const jotter=<IconTap icon="note" label="Add a team note" size={side?40:44} disabled={noting} press={()=>jot(true)}/>
+ const chip=(text:string,info=false)=><View style={[{alignSelf:'center',maxWidth:'92%',paddingHorizontal:12,paddingVertical:6,borderRadius:8,marginVertical:6,backgroundColor:info?color.amberSoft:color.them},lift]}><Text style={{fontSize:12.5,lineHeight:17,color:info?color.amber:color.muted,textAlign:'center'}}>{say(text)}</Text></View>
+ const hero=<Pressable accessibilityRole={view?'button':undefined} accessibilityLabel={view?say('View lead'):undefined} disabled={!view} onPress={view} style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}><Avatar name={title} size={40}/>
+ <View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{title}</Text>{data?.reply==='opted_out'?<Pill tone="bad" label="Opted out"/>:!!view&&<Text style={{fontSize:13,color:color.muted}}>{say('Tap to view lead')}</Text>}</View></Pressable>
+ const plus=(!!view||data?.reply==='open'||data?.reply==='window_closed')&&<IconTap icon={tool==='menu'?'close':'add'} label={tool==='menu'?'Close menu':'Attach and more'} size={side?40:44} disabled={noting||sending||unconfirmed||!['','menu'].includes(tool)} press={()=>pickTool(tool?'':'menu')}/>
  const again=<Tap tone="primary" label="Check again" press={()=>void send()} disabled={sending}/>
  const go=unconfirmed?again:<IconTap icon={sending?'clock':'send'} label="Send reply" size={side?40:48} tint={side&&!ready?color.ink:color.onGreen} back={side&&!ready?'transparent':color.accent} disabled={sending||!ready} press={()=>void send()}/>
  const footer=<View style={{paddingHorizontal:side?16:8,paddingTop:4,paddingBottom:(side?12:8)+edge.bottom,gap:8}}>
  {[notice,problem,trouble].filter(Boolean).map(text=><Notice key={text}>{text}</Notice>)}
  <NoteComposer open={noting} show={jot} hidden={!data} {...where}/>
- {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{view&&jotter}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
- <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:view?side?6:4:18,backgroundColor:color.them},lift]}>{view&&jotter}
- <TextInput accessibilityLabel="Reply" placeholder="Message" placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
+ <ChatTools {...where} role={role} name={named??''} linked={!!view} reply={data?.reply} panel={tool} open={pickTool} note={()=>jot(true)} draft={draft} write={edit} lead={view}/>
+ {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{plus}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
+ <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:side?6:4,backgroundColor:color.them},lift]}>{plus}
+ <TextInput accessibilityLabel={say('Reply')} placeholder={say('Message')} placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
    onContentSizeChange={e=>grow(Math.min(132,Math.max(24,e.nativeEvent.contentSize.height)))} onKeyPress={e=>{const key=e.nativeEvent as unknown as {key:string,shiftKey?:boolean,isComposing?:boolean};if(Platform.OS==='web'&&side&&key.key==='Enter'&&!key.shiftKey&&!key.isComposing){e.preventDefault();if(ready)void send()}}}
    style={{flex:1,minWidth:0,height:draft?tall:24,marginVertical:8,padding:0,fontSize:side?15:16,lineHeight:22,color:color.ink,outlineWidth:0,textAlignVertical:'center'}}/>{side&&go}</View>
  {!side&&go}</View>}
@@ -163,7 +170,7 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
    const last=items[i-1],day=dayName(m.at),fresh=!last||dayName(last.at)!==day
    if('note' in m)return <React.Fragment key={m.note.id}>{fresh&&chip(day)}<NoteBubble note={m.note} removed={removed} {...where}/></React.Fragment>
    const first=fresh||'note' in last||last.direction!==m.direction||last.bot!==m.bot
-   return <React.Fragment key={key(m)}>{fresh&&chip(day)}<Enter y={12} run={started.current&&i===items.length-1}><Bubble m={m} first={first}>
+   return <React.Fragment key={key(m)}>{fresh&&chip(day)}<Enter y={12} run={started.current&&i===items.length-1}><Bubble m={m} first={first} top={m.frame?.header.type==='image'?<View style={{width:260,maxWidth:'100%'}}><Picture client={client} workspace={workspace} image={m.frame.header.image} from={{thread:id,message:m.id}}/></View>:m.frame?.header.type==='text'?<Body strong>{m.frame.header.text}</Body>:null} file={m.file&&<FileView client={client} workspace={workspace} thread={id} message={m.id} file={m.file}/>}>
    {m.state==='unknown'&&data.can_settle&&(asking!==m.id?<Row><Tap label="Settle this reply" disabled={busy} press={()=>ask(m.id)}/></Row>:<>
    <Muted>Check with the customer first. This only records the answer and sends nothing.</Muted>
    <Row><Tap label="They got it" disabled={busy} press={()=>void settle(m.id,true)}/><Tap label="They did not" disabled={busy} press={()=>void settle(m.id,false)}/><Tap label="Cancel" tone="quiet" disabled={busy} press={()=>ask('')}/></Row></>)}
@@ -172,14 +179,22 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
  </ScrollView>{footer}</View></Screen>
 }
 const lift={shadowColor:'#0b141a',shadowOpacity:.13,shadowRadius:.5,shadowOffset:{width:0,height:1},elevation:1}
-function Bubble({m,first,children}:{m:Data['items'][number],first:boolean,children:React.ReactNode}){
+// The stored text holds the heading and footer too. They are drawn around it, so they are left out here.
+function bare({body,frame}:Data['items'][number]){
+ if(!frame)return body
+ const top=(frame.header.type==='image'?'[Picture]':frame.header.type==='text'?frame.header.text:'')+'\n\n',end='\n\n'+frame.footer
+ if(top.length>2&&body.startsWith(top))body=body.slice(top.length)
+ return frame.footer&&body.endsWith(end)?body.slice(0,-end.length):body
+}
+function Bubble({m,first,top,file,children}:{top?:React.ReactNode,file?:React.ReactNode,m:Data['items'][number],first:boolean,children:React.ReactNode}){
  const side=useWide(),round=side?7.5:12,mine=m.direction==='out',back=mine?color.mine:color.them,mark=m.state&&markOf(m.state,m.progress)
  const time=new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
  return <View style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:side?'65%':'82%',marginTop:first?12:2,borderRadius:round,borderTopRightRadius:mine&&first?0:round,borderTopLeftRadius:!mine&&first?0:round,paddingHorizontal:9,paddingTop:6,paddingBottom:8,gap:4,backgroundColor:back,...lift}}>
  {first&&<View aria-hidden style={{position:'absolute',top:0,[mine?'right':'left']:-8,width:0,height:0,borderTopWidth:12,borderTopColor:back,borderLeftWidth:mine?0:8,borderRightWidth:mine?8:0,borderLeftColor:'transparent',borderRightColor:'transparent'}}/>}
- {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>Bot</Text>}
- <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{cleared(m.body)}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
+ {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>{say('Bot')}</Text>}
+ {top}{file}
+ <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{file&&/^(📷 Photo$|📄 )/u.test(m.body)?'':cleared(bare(m))}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
  <View style={{position:'absolute',right:0,bottom:-4,flexDirection:'row',alignItems:'center',gap:3}}><Text style={{fontSize:11,color:color.muted}}>{time}</Text>
  {mark&&<View accessible accessibilityRole="image" accessibilityLabel={mark.label}><Icon name={mark.icon} size={15} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/></View>}</View></View>
- {mark?.bad&&<Text style={{fontSize:13,fontWeight:'600',color:color.red}}>{mark.label}</Text>}{children}</View>
+ {mark?.bad&&<Text style={{fontSize:13,fontWeight:'600',color:color.red}}>{mark.label}</Text>}{!!m.frame?.footer&&<Muted>{m.frame.footer}</Muted>}{!!m.frame?.buttons.length&&<Buttons list={m.frame.buttons}/>}{children}</View>
 }

@@ -160,8 +160,8 @@ test('an operator cannot reach anything inside a workspace',async()=>{
  const text=JSON.stringify(await queue());for(const secret of ['Mira','Tara','BBA','@demo.test','+91',...Object.values(ids).filter(id=>id!==ids[operator])])assert.ok(!text.includes(secret),secret)
  const {rows}=await db.query<{name:string,args:string[],types:string[]}>(`select p.proname as name,coalesce(p.proargnames[1:p.pronargs],'{}') args,array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
    from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and p.prorettype<>'trigger'::regtype and has_function_privilege('authenticated',p.oid,'execute')`)
- // The recovery ones touch only the caller's own account.
- const open=['is_operator','owner_step_up','verified_member','operator_queue','decide_workspace','create_workspace','create_recovery_codes','recovery_codes_left']
+ // The recovery ones touch only the caller's own account. The two that create make a new workspace of the caller's own.
+ const open=['is_operator','owner_step_up','verified_member','operator_queue','decide_workspace','create_workspace','start_workspace','create_recovery_codes','recovery_codes_left']
  let checked=0
  for(const f of rows.filter(r=>!open.includes(r.name))){
    const values=f.types.map((t,i)=>f.args[i]==='workspace'||f.args[i]==='w'?w:t==='uuid'?randomUUID():null)

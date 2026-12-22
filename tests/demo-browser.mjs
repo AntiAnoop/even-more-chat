@@ -192,9 +192,9 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await owner.page.getByText('Earlier 60',{exact:true}).waitFor()
  assert.equal(await owner.page.getByText(/^Earlier \d+\s*$/).count(),60);assert.equal(await owner.page.getByRole('button',{name:'Load older messages'}).count(),0)
  // Closing comes last because it removes everyone's access.
- await owner.click('More');await owner.click('Data and closing');await owner.click('Time zone Dubai')
+ await owner.click('More');await owner.click('Data and closing');await owner.click('Time zone: India');await owner.click('Time zone Dubai')
  // The buttons unlock once the change is stored.
- await owner.page.locator('[aria-label="Time zone Dubai"]:not([aria-disabled="true"])').waitFor()
+ await owner.page.locator('[aria-label="Time zone: Dubai"]:not([aria-disabled="true"])').waitFor()
  for(let n=0;n<20&&(await demo.db.query("select 1 from tenants where time_zone='Asia/Dubai'")).rows.length===0;n++)await owner.page.waitForTimeout(100)
  assert.equal((await demo.db.query("select 1 from tenants where time_zone='Asia/Dubai'")).rows.length,1)
  const [everything]=await Promise.all([owner.page.waitForEvent('download'),owner.click('Export workspace data')])
