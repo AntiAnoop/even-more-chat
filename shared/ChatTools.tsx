@@ -1,0 +1,106 @@
+import React,{useRef,useState} from 'react'
+import {ScrollView,View,useWindowDimensions} from 'react-native'
+import type {SupabaseClient} from '@supabase/supabase-js'
+import {z} from 'zod'
+import {Buttons} from './Templates'
+import Variables from './Variables'
+import {fillName,savedReplies} from './SavedReplies'
+import {loadConfig,requestId} from './crm'
+import {useAction,useLoad} from './data'
+import {templates,type Rule} from './marketing'
+import {Body,Empty,Heading,IconTap,Item,Muted,Notice,Row,Search,Tap,color} from './ui'
+
+const approved=z.array(templates.element.pick({id:true,name:true,category:true,body:true,buttons:true,variables:true}))
+type Template=z.infer<typeof approved>[number]
+const assignment=z.object({assigned:z.uuid().nullable(),version:z.number(),can_clear:z.boolean(),agents:z.array(z.object({id:z.uuid(),address:z.string()}))}).nullable()
+const seen=z.object({refused:z.string().nullable(),text:z.string().nullable()})
+// Every reason of template_block, and the limits.
+const reasons:Record<string,string>={
+ no_lead:'This chat is not linked to a lead yet.',opted_out:'This person sent STOP. Nothing can be sent to them.',
+ no_phone:'This lead has no phone number. Add one in the lead first.',phone_changed:'The phone number just changed. Try again.',
+ no_consent:'No marketing permission is recorded for this person. If they agreed, record it in the lead first.',
+ access_changed:'You no longer have this chat.',template_unavailable:'This template is not approved any more. Choose another one.',template_changed:'This template changed. Choose it again.',
+ number_off:'This WhatsApp number is turned off.',missing_data:'The lead has no value for part of this message. Choose something else to fill it.',
+ too_long:'The message is too long with this lead\'s details.',paused:'Sending is paused for this workspace. The owner can see why in More.',closed:'This workspace is closed.',
+ disabled:'Sending is turned off for now.',tenant_limit:'This workspace reached its daily limit, which resets at midnight UTC.',global_limit:'Shared sending capacity is full. Try again later.',
+ conflict:'This message could not be matched. Check the chat before sending again.'}
+const accepted=['queued','sending','unknown','sent']
+type Place={client:SupabaseClient,workspace:string,thread:string}
+type Props=Place & {role:string,name:string,linked:boolean,reply:'open'|'opted_out'|'disabled'|'window_closed'|undefined,locked:boolean,draft:string,write:(text:string)=>void,changed:()=>void,lead?:()=>void}
+// Stays mounted while the chat reloads, so a template without a confirmed answer is not lost.
+export default function ChatTools({role,name,linked,reply,locked,draft,write,changed,lead,...place}:Props){
+ const [panel,open]=useState<''|'replies'|'template'|'assign'>(''),tall=useWindowDimensions().height
+ const close=()=>open('')
+ if(!reply&&panel!=='template')return null
+ const template=reply==='open'||reply==='window_closed',tool=(label:string,value:typeof panel,hint?:string)=><View style={{borderRadius:22,backgroundColor:color.them}}><Tap label={label} hint={hint} style={{paddingHorizontal:14}} disabled={locked} press={()=>open(value)}/></View>
+ if(!panel)return <Row>{reply==='open'&&tool('Saved replies','replies')}{template&&tool(reply==='open'?'Template':'Send a template','template','Send a template')}{linked&&(role==='owner'||role==='manager')&&tool('Assign','assign')}</Row>
+ const title=panel==='replies'?'Saved replies':panel==='template'?'Send a template':'Assign this chat'
+ return <View style={{borderRadius:16,borderWidth:1,borderColor:color.line,backgroundColor:color.card,overflow:'hidden',display:reply?'flex':'none'}}>
+ {panel!=='template'&&<Bar title={title} close={close}/>}
+ {panel==='template'?<Sending {...place} tall={tall*.55} close={close} changed={changed} lead={lead}/>:<ScrollView style={{maxHeight:tall*.45}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
+ {panel==='replies'?<Choose {...place} choose={text=>{write(draft.trim()?draft.trimEnd()+'\n'+fillName(text,name):fillName(text,name));close()}} room={4096-draft.length} name={name}/>:<Assign {...place} close={close} changed={changed}/>}</ScrollView>}</View>
+}
+const Bar=({title,close,disabled=false}:{title:string,close:()=>void,disabled?:boolean})=><View style={{flexDirection:'row',alignItems:'center',paddingLeft:16,paddingRight:4,minHeight:48}}><View style={{flex:1}}><Heading>{title}</Heading></View><IconTap icon="close" label={'Close '+title.toLowerCase()} disabled={disabled} press={close}/></View>
+function Choose({client,workspace,choose,room,name}:Place & {choose:(text:string)=>void,room:number,name:string}){
+ const [typed,type]=useState('')
+ const list=useLoad(async()=>savedReplies.parse((await client.rpc('list_saved_replies',{workspace}).throwOnError()).data),workspace)
+ const words=typed.trim().toLowerCase(),shown=(list.data??[]).filter(r=>(r.name+' '+r.body).toLowerCase().includes(words))
+ if(list.failed)return <Inset><Notice>Could not load saved replies.</Notice><Row><Tap label="Try again" press={list.reload}/></Row></Inset>
+ if(!list.data)return <Inset><Muted>Loading…</Muted></Inset>
+ if(!list.data.length)return <Empty title="No saved replies yet" help="An owner or manager adds them in More, Saved replies."/>
+ return <><Inset><Search label="Search saved replies" value={typed} onChangeText={type}/></Inset>
+ {!shown.length&&<Inset><Muted>No matches</Muted></Inset>}
+ {shown.map(r=>{const fits=fillName(r.body,name).length<room;return <Item key={r.id} title={r.name} label={'Use '+r.name} detail={fits?fillName(r.body,name):'Too long to add to this message'} lines={2} press={()=>{if(fits)choose(r.body)}}/>})}</>
+}
+function Assign({client,workspace,thread,close,changed}:Place & {close:()=>void,changed:()=>void}){
+ const {busy,problem,act}=useAction(changed)
+ const now=useLoad(async()=>assignment.parse((await client.rpc('chat_assignment',{workspace,thread}).throwOnError()).data),workspace+thread),a=now.data
+ const give=async(assignee:string|null)=>{if(await act(async()=>{await client.rpc('assign_chat',{workspace,thread,expected:a?.version,assignee}).throwOnError()})){close();changed()}else now.reload()}
+ return <Inset>{!!problem&&<Notice>{problem}</Notice>}
+ {now.failed?<Notice>Could not load your team. You may no longer have access.</Notice>:!a?<Muted>{now.loading?'Loading…':'This chat is not linked to a lead yet.'}</Muted>:<>
+ <Muted>Only the agent you choose, their manager and owners can read this chat.</Muted>
+ {!a.agents.length&&<Notice tone="warn">There is no agent you can choose yet.</Notice>}
+ <Row>{a.agents.map(m=><Tap key={m.id} label={m.address} hint={'Assign chat to '+m.address} selected={a.assigned===m.id} disabled={busy||a.assigned===m.id} press={()=>void give(m.id)}/>)}
+ {a.can_clear&&<Tap label="Nobody" hint="Assign chat to nobody" selected={!a.assigned} disabled={busy||!a.assigned} press={()=>void give(null)}/>}</Row></>}</Inset>
+}
+const Inset=({children}:{children:React.ReactNode})=><View style={{paddingHorizontal:16,paddingVertical:4,gap:10}}>{children}</View>
+type Attempt={request:string,template:string,mapping:Record<string,Rule>,seen:string}
+function Sending({client,workspace,thread,tall,close,changed,lead}:Place & {tall:number,close:()=>void,changed:()=>void,lead?:()=>void}){
+ const {busy,problem,act,warn}=useAction(changed)
+ const [chosen,pick]=useState<Template|null>(null),[mapping,map]=useState<Record<string,Rule>>({}),[look,show]=useState<z.infer<typeof seen>|null>(null),[refused,refuse]=useState(''),[unconfirmed,hold]=useState(false)
+ // Kept until the server gives a definite answer, so retrying cannot send twice.
+ const pending=useRef<Attempt|null>(null)
+ const setup=useLoad(async()=>{const [list,config]=await Promise.all([client.rpc('chat_templates',{workspace,thread}).throwOnError(),loadConfig(client,workspace)]);return {list:approved.parse(list.data),fields:config.fields}},workspace+thread)
+ const empty=(r?:Rule)=>!r||r.from==='text'&&!r.text.trim()
+ const preview=(t:Template,m:Record<string,Rule>)=>act(async()=>{refuse('');show(seen.parse((await client.rpc('preview_chat_template',{workspace,thread,template:t.id,mapping:m}).throwOnError()).data))})
+ const choose=(t:Template)=>{const m:Record<string,Rule>=Object.fromEntries(t.variables.map(v=>[v,v==='name'?{from:'name'}:{from:'text',text:''}]));pick(t);map(m);show(null);refuse('');if(!t.variables.some(v=>empty(m[v])))void preview(t,m)}
+ const send=async()=>{
+   if(!pending.current){if(!chosen||!look?.text)return;pending.current={request:requestId(),template:chosen.id,mapping,seen:look.text}}
+   const attempt=pending.current
+   let lost=false,result=''
+   const done=await act(async()=>{
+     try{result=z.string().parse((await client.rpc('send_chat_template',{workspace,thread,...attempt}).throwOnError()).data)}
+     catch(error){lost=!(error instanceof Object&&'code' in error&&error.code);throw error}
+   })
+   hold(lost)
+   if(lost)return warn('No confirmation received. Check again safely. The same message will not be sent twice.')
+   pending.current=null
+   // Stale: the lead or template changed after the preview, so it has to be looked at again.
+   if(!done)return show(null)
+   if(!accepted.includes(result))return refuse(result)
+   close();changed()
+ }
+ const why=refused||look?.refused,locked=busy||unconfirmed
+ return <><Bar title="Send a template" close={close} disabled={locked}/><ScrollView style={{maxHeight:tall}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}><Inset>
+ {setup.failed?<><Notice>Could not load templates. You may no longer have access.</Notice><Row><Tap label="Try again" press={setup.reload}/></Row></>:!setup.data?<Muted>Loading…</Muted>:!setup.data.list.length?<Notice tone="warn">There is no approved template yet. An owner or manager creates them in More, Templates.</Notice>:<>
+ {!chosen?<><Muted>Choose a message that was approved before.</Muted>{setup.data.list.map(t=><View key={t.id} style={{borderWidth:1,borderColor:color.line,borderRadius:12,overflow:'hidden'}}><Item title={t.name} label={'Use template '+t.name} detail={t.body} lines={2} press={()=>choose(t)}/></View>)}</>:<>
+ <Row between><Body strong>{chosen.name}</Body><Tap tone="quiet" label="Change" hint="Choose another template" disabled={locked} press={()=>{pick(null);show(null);refuse('');warn('')}}/></Row>
+ {!look&&<><Body>{chosen.body}</Body><Variables single names={chosen.variables} rule={v=>mapping[v]??{from:'text',text:''}} put={(v,next)=>map({...mapping,[v]:next})} fields={setup.data.fields} busy={locked}/>
+ <Row><Tap tone="primary" label={busy?'Preparing…':'See the message'} disabled={locked||chosen.variables.some(v=>empty(mapping[v]))} press={()=>void preview(chosen,mapping)}/></Row></>}
+ {look&&<>{!!look.text&&<View style={{borderRadius:12,padding:12,gap:8,backgroundColor:color.mine}}><Body>{look.text}</Body><Buttons list={chosen.buttons}/></View>}
+ {!!why&&<Notice>{reasons[why]??'This cannot be sent now. Try again later.'}</Notice>}
+ <Row>{!why&&<Tap tone="primary" label={busy?'Sending…':unconfirmed?'Check again':'Send this message'} disabled={busy} press={()=>void send()}/>}
+ {!!why&&['no_phone','no_consent','missing_data'].includes(why)&&lead&&<Tap label="Open lead" press={lead}/>}
+ {!!chosen.variables.length&&<Tap label="Edit" hint="Edit what fills the template" disabled={locked} press={()=>{show(null);refuse('')}}/>}</Row></>}</>}</>}
+ {!!problem&&<Notice>{problem}</Notice>}</Inset></ScrollView></>
+}

@@ -10,6 +10,7 @@ import {Avatar,IconTap,Muted,Notice,Pill,Row,Tap,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction} from './data'
+import ChatTools from './ChatTools'
 import {NoteBubble,NoteComposer,inOrder,notes,notesBefore} from './Notes'
 
 const thread=z.object({
@@ -23,7 +24,7 @@ type Data=z.infer<typeof thread>
 const closed={
  opted_out:'This contact opted out. Replies are blocked.',
  disabled:'This number is disabled. Replies are blocked.',
- window_closed:'The 24-hour reply window has closed. An approved template is needed, which is not available yet.'
+ window_closed:'The 24-hour reply window has closed. To write now, send an approved template.'
 }
 const refused:Partial<Record<z.infer<typeof outcomes>,string>>={
  blocked:'Replies to this contact are blocked. Your draft was not sent.',
@@ -46,8 +47,8 @@ function join(old:Data|null,next:Data):Data{
  return {...next,items:[...before,...next.items],notes:before.length?[...notesBefore(old.notes,next.items[0].at),...next.notes]:next.notes,more:before.length?old.more:next.more}
 }
 const dayName=(at:string)=>{const d=new Date(at),n=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);return n===0?'Today':n===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'})}
-type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
-export default function Thread({client,workspace,id,title,back,seen,view,status,trouble}:Props){
+type Props={role:string,client:SupabaseClient,workspace:string,id:string,title:string,named:string|null,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
+export default function Thread({role,client,workspace,id,title,named,back,seen,view,status,trouble}:Props){
  const [data,setData]=useState<Data|null>(null)
  const [draft,edit]=useState(''),[notice,warn]=useState(''),[sending,lock]=useState(false)
  const [round,reload]=useState(0)
@@ -144,6 +145,7 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
  const footer=<View style={{paddingHorizontal:side?16:8,paddingTop:4,paddingBottom:(side?12:8)+edge.bottom,gap:8}}>
  {[notice,problem,trouble].filter(Boolean).map(text=><Notice key={text}>{text}</Notice>)}
  <NoteComposer open={noting} show={jot} hidden={!data} {...where}/>
+ <ChatTools {...where} role={role} name={named??''} linked={!!view} reply={data?.reply} locked={sending||unconfirmed} draft={draft} write={edit} lead={view}/>
  {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{view&&jotter}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
  <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:view?side?6:4:18,backgroundColor:color.them},lift]}>{view&&jotter}
  <TextInput accessibilityLabel="Reply" placeholder="Message" placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
