@@ -35,8 +35,9 @@ export async function reconcileReplies(db:Db){
  return rows.length
 }
 
-// Reply text selects a simulated outcome so failure states can be tried by hand.
-export function scenarioFor(body:string):Scenario{
+// Reply text selects a simulated outcome so failure states can be tried by hand. A template has a phone number, which selects it as in campaigns.
+export function scenarioFor(body:string,phone:string|null=null):Scenario{
+ if(phone)return phone.endsWith('0000')?'reject':phone.endsWith('9999')?'timeout':'accept'
  const command=body.trim()
  return command==='/reject'?'reject':command==='/timeout'?'timeout':command==='/lost'?'lost_ack':'accept'
 }
@@ -45,14 +46,14 @@ export function scenarioFor(body:string):Scenario{
 export async function dispatchReplies(db:Db,limit=20){
  if(!Number.isInteger(limit)||limit<1||limit>100)throw RangeError('Invalid batch size')
  const reconciled=await reconcileReplies(db)
- const {rows}=await db.query<{tenant_id:string,id:string,body:string}>(
-   `select tenant_id,id,body from (select tenant_id,id,body,created_at,
+ const {rows}=await db.query<{tenant_id:string,id:string,body:string,phone:string|null}>(
+   `select tenant_id,id,body,phone from (select tenant_id,id,body,phone,created_at,
      row_number() over(partition by tenant_id order by created_at,id) as turn
      from crm_fake.outbound_intents where state='queued') q
     order by turn,created_at,id limit $1`,[limit])
  const outcomes:Record<string,number>={}
  for(const r of rows){
-   const outcome=await simulateReply(db,r.tenant_id,r.id,scenarioFor(r.body))
+   const outcome=await simulateReply(db,r.tenant_id,r.id,scenarioFor(r.body,r.phone))
    outcomes[outcome]=(outcomes[outcome]??0)+1
  }
  return {reconciled,outcomes}
