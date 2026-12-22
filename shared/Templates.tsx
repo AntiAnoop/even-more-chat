@@ -4,7 +4,7 @@ import {useLoad,useAction} from './data'
 import {requestId} from './crm'
 import {View} from 'react-native'
 import {badBraces,goodLink,languages,placeholders,starters,templates,words,type Button,type Template} from './marketing'
-import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
+import {IconTap,Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
 
 type Draft=Pick<Template,'name'|'language'|'category'|'body'|'samples'|'buttons'>
 const blank:Draft={name:'',language:'en',category:'marketing',body:'',samples:{},buttons:[]}
@@ -21,12 +21,12 @@ export default function Templates({client,workspace,denied}:Scope){
  if(editing)return <Editor key={editing.id} start={editing.draft} busy={busy} problem={problem} close={()=>edit(null)} save={async d=>{
    if(await send('save_template',{template:editing.id,expected:editing.version,template_name:d.name,lang:d.language,kind:d.category,message:d.body,examples:d.samples,choices:d.buttons}))edit(null)
  }}/>
- return <><Row between><Title>Templates</Title><Row><Tap label="Refresh" hint="Refresh Templates" tone="quiet" press={list.reload}/><Tap label="New template" tone="primary" press={()=>open(blank)}/></Row></Row>
+ return <><Row between><Tap label="New template" tone="primary" press={()=>open(blank)}/><IconTap icon="refresh" label="Refresh Templates" press={list.reload}/></Row>
  <Muted>Review is simulated here. Real templates need approval from Meta.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {list.failed?<Notice>Could not load templates. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
  <Card><Heading>Start from an example</Heading><Row>{Object.entries(starters).map(([label,s])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open({...s,language:'en'})}/>)}</Row></Card>
- {!list.data.length&&<Empty title="No templates yet" help="Write one or start from an example."/>}
+ {!list.data.length&&<Empty icon="templates" title="No templates yet" help="Write one or start from an example."/>}
  {list.data.map(t=><Card key={t.id}><Row between><Heading>{t.name}</Heading><Pill tone={status[t.state][1]} label={status[t.state][0]}/></Row>
  <Muted>{t.category+' · '+(languages.find(l=>l[0]===t.language)?.[1]??t.language)}</Muted><Body>{t.body}</Body><Buttons list={t.buttons}/>{!!t.reason&&<Notice>{t.reason}</Notice>}
  <Row>{t.state==='draft'&&<><Tap tone="primary" label="Submit for review" hint={'Submit '+t.name} disabled={busy||t.variables.some(v=>!t.samples[v]?.trim())} press={()=>void send('submit_template',{template:t.id,expected:t.version})}/><Tap label="Edit" hint={'Edit '+t.name} disabled={busy} press={()=>edit({id:t.id,version:t.version,draft:t})}/></>}

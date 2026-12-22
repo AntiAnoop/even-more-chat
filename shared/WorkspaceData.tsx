@@ -3,7 +3,7 @@ import {z} from 'zod'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {saveFile} from './files'
-import {Card,Field,Heading,Muted,Notice,Row,Tap,Title} from './ui'
+import {Card,Field,Heading,Muted,Notice,Row,Tap} from './ui'
 
 const settings=z.object({name:z.string(),time_zone:z.string(),keep_days:z.number(),closed_at:z.string().nullable(),delete_at:z.string().nullable()})
 const files=z.array(z.object({lead:z.object({id:z.uuid()}).loose()}).loose())
@@ -29,9 +29,9 @@ export default function WorkspaceData({client,workspace,denied}:Scope){
    tell(`Exported ${all.length} ${all.length===1?'lead':'leads'}.`)
  })
  const s=item.data
- if(item.failed)return <><Title>Data and closing</Title><Notice>Could not load settings. Refresh to check your access.</Notice><Tap label="Try again" press={item.reload}/></>
- if(!s)return <><Title>Data and closing</Title><Muted>Loading…</Muted></>
- return <><Title>Data and closing</Title>{!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
+ if(item.failed)return <><Notice>Could not load settings. Refresh to check your access.</Notice><Tap label="Try again" press={item.reload}/></>
+ if(!s)return <><Muted>Loading…</Muted></>
+ return <>{!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
  {s.closed_at&&<Card><Heading>This workspace is closed</Heading><Notice>{`Everything in it is deleted permanently after ${day(s.delete_at??s.closed_at)}.`}</Notice><Muted>Nothing is sent and your team has no access. Incoming messages are still recorded until then, so a STOP is never lost.</Muted><Tap tone="primary" label="Reopen workspace" disabled={busy} press={()=>void send('reopen_workspace')}/></Card>}
  <Card><Heading>Time zone</Heading><Muted>Used for reports and office hours in automations. Daily limits still reset at midnight UTC.</Muted>
  <Row>{(zones.some(x=>x[0]===s.time_zone)?zones:[...zones,[s.time_zone,s.time_zone] as [string,string]]).map(([id,label])=><Tap key={id} label={label} hint={'Time zone '+label} selected={s.time_zone===id} disabled={busy} press={()=>void send('save_workspace_settings',{zone:id,days:s.keep_days})}/>)}</Row></Card>

@@ -2,8 +2,10 @@ import {watchAccess} from './signals'
 import StepUp from './StepUp'
 import Access from './Access'
 import React,{useState,useEffect,useRef} from 'react'
-import {AppState,Platform,Text,View,ScrollView} from 'react-native'
-import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
+import {AppState,Platform,StatusBar,Text,View,ScrollView,useColorScheme} from 'react-native'
+import Icon from './Icon'
+import {Safe,useSafe} from './safe'
+import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color,paint} from './ui'
 import {createClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import App from './App'
@@ -13,12 +15,14 @@ type Props={publicKey?:string,vault?:Vault}
 const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(['demo','requested']),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
 export default function Root({publicKey,vault}:Props){
- const [demo,show]=useState(false)
+ const [demo,show]=useState(false),scheme=useColorScheme()
+ paint(scheme)
  if(!publicKey)return <App/>
  if(demo)return <View style={{flex:1,paddingTop:40}}><Tap label="Back to sign in" press={()=>show(false)}/><App/></View>
- return <Workspace publicKey={publicKey} vault={vault} demo={()=>show(true)}/>
+ return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><Workspace publicKey={publicKey} vault={vault} demo={()=>show(true)}/></Safe>
 }
 function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>void}){
+ const edge=useSafe()
  const [client]=useState(()=>createClient('http://127.0.0.1:54321',publicKey,{
    auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}
  }))
@@ -201,7 +205,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      await refresh()
    },false,'danger')}</Card>)}
    </>
-   const account=<Card><Heading>Account</Heading><Body>{user}</Body><Row><Pill label={role}/><Pill tone="warn" label={current.activation==='demo'?'Demo':'Review requested'}/></Row>
+   const account=<Card style={{backgroundColor:color.page}}><Heading>Account</Heading><Body>{user}</Body><Row><Pill label={role}/><Pill tone="warn" label={current.activation==='demo'?'Demo':'Review requested'}/></Row>
    {role==='owner'&&current.activation==='demo'&&action('Request activation',async()=>{
      await client.rpc('request_activation',{workspace:selected}).throwOnError()
      await refresh()
@@ -211,9 +215,9 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    <Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/>
    </View>
  }
- return <ScrollView onTouchStart={touched} keyboardShouldPersistTaps="handled" style={{backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:48,width:'100%',maxWidth:520,alignSelf:'center',gap:14}}>
- <Pill tone="warn" label="Practice mode · test accounts only"/>
- <Title>{user?'Your workspaces':'Sign in'}</Title>
+ return <ScrollView onTouchStart={touched} keyboardShouldPersistTaps="handled" style={{flex:1,backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:edge.top+40,paddingBottom:edge.bottom+24,width:'100%',maxWidth:480,alignSelf:'center',gap:14}}>
+ <View style={{alignItems:'center',gap:12,paddingBottom:8}}><View style={{width:88,height:88,borderRadius:44,alignItems:'center',justifyContent:'center',backgroundColor:color.on}}><Icon name={user?'shop':'chats'} size={42} tint={color.onInk}/></View>
+ <Title>{user?'Your workspaces':'Sign in'}</Title><View><Pill tone="warn" label="Practice mode · test accounts only"/></View></View>
  {!!message&&<Notice tone="warn">{message}</Notice>}
  {!user?<Card>{retryRestore&&action('Retry saved session',restore)}
  <Field label="Email" editable={!busy} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail}/>

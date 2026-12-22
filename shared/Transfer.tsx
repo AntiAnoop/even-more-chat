@@ -7,7 +7,7 @@ import {useLoad,useAction} from './data'
 import {TOO_BIG,pickFile,saveFile} from './files'
 import {leadCount,loadConfig,phone,requestId,type Config} from './crm'
 import {parseCsv,toCsv} from './csv'
-import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,Title} from './ui'
+import {Body,Card,Field,Heading,Muted,Notice,Row,Tap} from './ui'
 
 const reasons:Record<string,string>={duplicate:'Phone number already belongs to a lead',repeated:'Same phone number appears earlier in the file',bad_name:'Name is missing or too long',bad_phone:'Phone number is not valid',bad_details:'A tag, source or custom field value is not valid'}
 const outcome=z.object({ready:z.number(),rows:z.array(z.string())})
@@ -18,7 +18,7 @@ export default function Transfer(scope:Scope){
    const [config,team]=await Promise.all([loadConfig(client,workspace),owner?client.rpc('member_scopes',{workspace}).throwOnError():null])
    return {config,members:team?staff.parse(team.data):[]}
  },workspace+role)
- return <><Title>{owner?'Import and export':'Export'}</Title>
+ return <>
  {setup.failed?<Notice>Could not load settings. Refresh to check your access.</Notice>:!setup.data?<Muted>Loading…</Muted>:<>
  {owner&&<Import {...scope} config={setup.data.config} agents={setup.data.members.filter(m=>m.member_role==='agent')}/>}
  <Export {...scope} config={setup.data.config}/></>}</>

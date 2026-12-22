@@ -32,7 +32,8 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
    const lead=agent.page.getByText(/Synthetic enquiry/)
    await lead.waitFor()
    await agent.ready()
-   const preview=agent.page.getByText('Synthetic appointment request',{exact:true})
+   // The chat list shows the latest message from either side. Here that is the agent's reply.
+   const preview=agent.page.getByText('Synthetic answer',{exact:true})
    if(populated){
      await agent.button('Chats').click()
      await preview.waitFor()
@@ -76,7 +77,7 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
    if(populated){
      await returning.button('Usage').click()
      await returning.page.getByText(/1 used today.*1 on hold/).waitFor()
-     await returning.button('More').click()
+     await returning.button('Back to More').click()
    }
    await returning.button('Sign out').click()
    await returning.page.getByLabel('Password').waitFor()
