@@ -32,7 +32,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
    await click('Save draft');await page.getByRole('button',{name:'Edit '+name}).waitFor();await page.getByText('Demo Academy',{exact:true}).last().waitFor()
    assert.equal(await picture.count(),0);await click('Show picture of '+name);await loaded();await s.fits()
    await click('Edit '+name);await loaded();assert.equal(await page.getByLabel('Footer (optional)').inputValue(),'Demo Academy');await click('Back to Templates')
-   await click('Submit '+name);await until(s,'Refresh Templates',()=>page.getByRole('button',{name:'Copy '+name}))
+   await click('Submit '+name);await until(s,'Refresh Templates',()=>page.getByText('Approved (simulated)').nth(width<1200?0:1))
    const stored=await demo.db.query('select id from crm_fake.images');assert.equal(stored.rows.length,1)
    assert.deepEqual(s.errors,[])
    if(width<1200)continue
