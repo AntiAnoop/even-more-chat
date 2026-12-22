@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop, through PR 24, then feature/p3-consent (PR 25), feature/p4-campaigns (PR 26), feature/p4-automation, feature/p5-reports, feature/p5-webhooks, feature/p5-privacy (PR 28 holds all of P5), feature/inbox-done
+- **Based on:** develop, with everything through feature/inbox-done. No other branch has unmerged work.
 - **Phase:** P5, reports and integrations. P1, P3 and P4 are usable locally. Nothing is live.
 
 ## What works now
@@ -30,7 +30,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
-- macOS: `npm run check` (34 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
+- macOS: `npm run check` (34 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium. Android and iOS bundles were exported before the conversation status change.
 - The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
