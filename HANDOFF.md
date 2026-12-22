@@ -47,6 +47,9 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Home and limits (migration 042): `home_overview` for every role. `crm_fake.tenant_units` is the only place that decides a workspace's daily limit. Owners ask for more, operators decide, always free and never above the shared limit.
 - Automation steps (migration 044): give a lead to an agent (owners' automations only), check a lead field, start when a person adds a tag. `next_step` now takes the lead's fields. History names the automation's owner through `crm.automation_owner`.
 - Files in chats (migration 045): JPEG, PNG and PDF, 1 MB each, 40 MB per workspace, in a private table. A file has its message's ID, so limits, STOP, one attempt and access stay with the message. Erasing and clean-up remove it; an export lists it without its content.
+- Templates in chats are drawn whole (migration 047, `frame` in `demo_thread`, `read_frame` for the picture). Hidden once the template changed, by its digest.
+- Deals (migration 048): `public.deals` under a lead, open, won or lost, whole rupees, at most 50. The lead keeps its own stage. Merge, erase and export cover them.
+- Notifications (migration 049): `crm_fake.notices` stores only a kind and an ID; `my_notices` looks names up within the reader's access. Follow-ups that are due are derived, not stored. The app hides itself when its tab is hidden, so browser pop-ups need server push.
 - PostgREST runs stable functions in a read-only transaction. A function that calls `require_workspace_owner` or `require_marketer` takes a lock, so it must be volatile. `server/demo.ts` enforces this in every local test.
 - `npm run demo` adds phone numbers, permissions, a template, saved replies and a PDF through `showcase`. Browser tests start without them.
 - Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
@@ -66,7 +69,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-The owner wants everything built and tested in practice mode first, without any Meta account. Do not ask for one. Practice gaps still open are in KNOWN_ISSUES.md and PROGRESS.md: phone notifications, several deals per contact, Hindi. iPhone-specific work waits, at the owner's request.
+The owner wants everything built and tested in practice mode first, without any Meta account. Do not ask for one. Practice gaps still open are in KNOWN_ISSUES.md and PROGRESS.md. iPhone-specific work waits, at the owner's request.
 Live work needs P0. Follow docs/BUILD_BRIEF.md section 12.
 
 ## Checks

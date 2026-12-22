@@ -15,11 +15,12 @@ export const line=(text:string)=>text.replace(/\s+/g,' ').trim()
 export const badHeader=(h:Header)=>h.type==='text'?!h.text.trim()||/[{}]/.test(h.text):h.type==='image'&&!h.image
 // Only the last picture is remembered, so several previews of one message download it once.
 let last:{client:SupabaseClient,key:string,load:Promise<string>}|undefined
-function address(client:SupabaseClient,workspace:string,image:string){
+type From={thread:string,message:string}
+function address(client:SupabaseClient,workspace:string,image:string,from?:From){
  const key=workspace+image
  if(last?.client===client&&last.key===key)return last.load
  const load=(async()=>{
-   const found=picture.parse((await client.rpc('read_image',{workspace,image}).throwOnError()).data)
+   const found=picture.parse((await (from?client.rpc('read_frame',{workspace,...from}):client.rpc('read_image',{workspace,image})).throwOnError()).data)
    if(!found)throw Error('missing')
    return `data:${found.type};base64,${found.data}`
  })()
@@ -27,8 +28,9 @@ function address(client:SupabaseClient,workspace:string,image:string){
  load.catch(()=>{if(last?.load===load)last=undefined})
  return load
 }
-function Picture({client,workspace,image}:Place & {image:string}){
- const seen=useLoad(()=>address(client,workspace,image),workspace+image)
+// `from` names the chat message it belongs to, for people who cannot open templates.
+export function Picture({client,workspace,image,from}:Place & {image:string,from?:From}){
+ const seen=useLoad(()=>address(client,workspace,image,from),workspace+image)
  return seen.failed?<><Notice>Could not load the picture.</Notice><Row><Tap label="Try again" hint="Load the picture again" press={seen.reload}/></Row></>:!seen.data?<Muted>Loading picture…</Muted>:
  <Image source={{uri:seen.data}} accessible accessibilityLabel="Picture at the top of the message" resizeMode="contain" style={{width:'100%',maxWidth:360,aspectRatio:1.91,borderRadius:10,backgroundColor:color.soft}}/>
 }

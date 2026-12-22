@@ -65,3 +65,23 @@ test('the demo data for trying every page loads',async()=>{
  assert.equal((await d.call<{state:string}[]>(d.owner,'list_templates($1)',[d.w]))[0].state,'approved')
  }finally{await d.db.close()}
 })
+test('a template in a chat is shown whole, to people of that chat, until it changes or is erased',async()=>{
+ const {db,call,w,chat,owner,agent,analyst}=await setup()
+ try{
+ const mira=await chat('Mira Example'),image=randomUUID(),id=randomUUID(),request=randomUUID()
+ const lead=(await db.query<{id:string}>("update public.leads set phone='+919800000099' where name='Mira Example' returning id")).rows[0].id
+ await call(owner,"record_consent($1,$2,$3,true,'Signed form')",[w,lead,randomUUID()])
+ const picture=await call(owner,'save_image($1,$2,$3)',[w,image,png])
+ await call(owner,'save_template($1,$2,null,$3,$4,$5,$6,$7,$8,$9,$10)',[w,id,'open_day','en','marketing','Come and see us.','{}',JSON.stringify([{type:'reply',text:'Yes'}]),JSON.stringify({type:'image',image:picture}),'Demo Academy'])
+ await call(owner,'submit_template($1,$2,0)',[w,id]);await db.query('select crm_fake.review_templates()')
+ assert.equal(await call(agent,'send_chat_template($1,$2,$3,$4,$5,$6)',[w,mira,request,id,'{}','[Picture]\n\nCome and see us.\n\nDemo Academy']),'queued')
+ const frame=async()=>(await call<{items:{id:string,frame:unknown}[]}>(agent,'demo_thread($1,$2)',[w,mira])).items.find(i=>i.id===request)!.frame
+ const see=(who:string,thread=mira)=>call<{data:string}|null>(who,'read_frame($1,$2,$3)',[w,thread,request])
+ assert.deepEqual(await frame(),{header:{type:'image',image:picture},footer:'Demo Academy',buttons:[{type:'reply',text:'Yes'}]})
+ // An agent cannot open templates, but sees the picture that was sent in their chat.
+ await assert.rejects(call(agent,'read_image($1,$2)',[w,picture]),{code:'42501'});assert.equal((await see(agent))!.data,png)
+ assert.equal(await see(owner,await chat('Arjun Example')),null);await assert.rejects(see(analyst),{code:'42501'})
+ await db.query("update crm_fake.outbound_intents set template_digest='old' where id=$1",[request]);assert.equal(await frame(),null);assert.equal(await see(agent),null)
+ await db.query("update crm_fake.outbound_intents set template_digest=null,body='[removed]' where id=$1",[request]);assert.equal(await frame(),null);assert.equal(await see(agent),null)
+ }finally{await db.close()}
+})

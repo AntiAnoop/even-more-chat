@@ -18,11 +18,11 @@ function Tab({label,on,press,side,disabled,count}:{label:string,on:boolean,press
  <View style={[{width:64,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?color.on:'transparent'},ease]}><Icon name={icon[on?0:1]} tint={on?color.onInk:color.ink}/>{badge}</View>
  <Text style={{color:color.ink,fontWeight:on?'600':'500',fontSize:12,lineHeight:16}}>{label}</Text></Pressable>
 }
-type Props={tabs:string[],active:string,go:(tab:string)=>void,busy:boolean,unread:number,inside:boolean,children:React.ReactNode}
+type Props={tabs:string[],active:string,go:(tab:string)=>void,busy:boolean,unread:number,news:number,inside:boolean,children:React.ReactNode}
 // Bottom tabs on phones, hidden inside a chat or page. A narrow rail from 900px.
-export default function Shell({tabs,active,go,busy,unread,inside,children}:Props){
+export default function Shell({tabs,active,go,busy,unread,news,inside,children}:Props){
  const side=useWide(),edge=useSafe()
- const items=tabs.map(t=><Tab key={t} label={t} on={t===active} side={side} disabled={busy} count={t==='Chats'?unread:0} press={()=>go(t)}/>)
+ const items=tabs.map(t=><Tab key={t} label={t} on={t===active} side={side} disabled={busy} count={t==='Chats'?unread:t==='More'?news:0} press={()=>go(t)}/>)
  return <KeyboardAvoidingView behavior={Platform.OS==='web'?undefined:'padding'} style={{flex:1,width:'100%',flexDirection:side?'row':'column',backgroundColor:color.white}}>
  {side&&<View style={{width:64,alignItems:'center',paddingTop:edge.top+12,paddingBottom:12,gap:8,backgroundColor:color.nav,borderRightWidth:1,borderColor:color.line}}>{items}</View>}
  <View style={{flex:1,minWidth:0,overflow:'hidden'}}>{children}</View>
