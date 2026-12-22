@@ -1,34 +1,42 @@
 import {watchAccess} from './signals'
 import StepUp from './StepUp'
+import {RecoveryCodes,ResetPassword} from './Recovery'
 import Access from './Access'
 import React,{useState,useEffect,useRef} from 'react'
-import {AppState,Platform,Text,View,ScrollView} from 'react-native'
-import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
+import {AppState,Platform,StatusBar,Text,View,ScrollView,useColorScheme} from 'react-native'
+import Icon from './Icon'
+import {Safe,useSafe} from './safe'
+import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color,paint} from './ui'
 import {createClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import App from './App'
+import Operator,{OperatorButton,Review,StatePill,states} from './Operator'
 
 import {restoreSaved,type Vault} from './restore'
+const server='http://127.0.0.1:54321'
 type Props={publicKey?:string,vault?:Vault}
-const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(['demo','requested']),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
+const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(states),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
 export default function Root({publicKey,vault}:Props){
- const [demo,show]=useState(false)
+ const [demo,show]=useState(false),scheme=useColorScheme()
+ paint(scheme)
  if(!publicKey)return <App/>
  if(demo)return <View style={{flex:1,paddingTop:40}}><Tap label="Back to sign in" press={()=>show(false)}/><App/></View>
- return <Workspace publicKey={publicKey} vault={vault} demo={()=>show(true)}/>
+ return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><Workspace publicKey={publicKey} vault={vault} demo={()=>show(true)}/></Safe>
 }
 function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>void}){
- const [client]=useState(()=>createClient('http://127.0.0.1:54321',publicKey,{
+ const edge=useSafe()
+ const [client]=useState(()=>createClient(server,publicKey,{
    auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}
  }))
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
  const restoring=useRef(false)
  const [retryRestore,retry]=useState(false)
  const [stepUp,requireStep]=useState(false)
+ const [forgot,recover]=useState(false),[codes,offerCodes]=useState(false),[unsaved,keep]=useState<string[]>([])
  const [foreground,setForeground]=useState(()=>Platform.OS==='web'?!document.hidden:AppState.currentState!=='background')
  const [offline,setOffline]=useState(()=>Platform.OS==='web'&&!navigator.onLine)
- const [idle,setIdle]=useState(false)
+ const [idle,setIdle]=useState(false),[operating,operate]=useState(false)
  const lastActivity=useRef(Date.now())
  const [identity,setIdentity]=useState('')
  const [user,setUser]=useState(''),[name,setName]=useState('')
@@ -44,7 +52,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   go('');setIdle(false);setIdentity('');requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   go('');operate(false);setIdle(false);setIdentity('');requireStep(false);offerCodes(false);keep([]);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
  async function refresh(id=selected){
    clearTeam()
@@ -201,27 +209,32 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      await refresh()
    },false,'danger')}</Card>)}
    </>
-   const account=<Card><Heading>Account</Heading><Body>{user}</Body><Row><Pill label={role}/><Pill tone="warn" label={current.activation==='demo'?'Demo':'Review requested'}/></Row>
-   {role==='owner'&&current.activation==='demo'&&action('Request activation',async()=>{
+   const account=<><Card style={{backgroundColor:color.page}}><Heading>Account</Heading><Body>{user}</Body><Row><Pill label={role}/><StatePill state={current.activation}/></Row>
+   {role==='owner'&&<Review client={client} workspace={selected} state={current.activation}/>}
+   {role==='owner'&&(current.activation==='demo'||current.activation==='declined')&&action('Request activation',async()=>{
      await client.rpc('request_activation',{workspace:selected}).throwOnError()
      await refresh()
    })}
-   {action('Switch workspace',()=>{go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>
+   {action('Switch workspace',()=>{go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>{role==='owner'&&<View style={{marginTop:14}}><RecoveryCodes client={client} codes={unsaved} show={keep}/></View>}</>
    return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
-   <Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/>
+   <Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/>
    </View>
  }
- return <ScrollView onTouchStart={touched} keyboardShouldPersistTaps="handled" style={{backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:48,width:'100%',maxWidth:520,alignSelf:'center',gap:14}}>
- <Pill tone="warn" label="Practice mode · test accounts only"/>
- <Title>{user?'Your workspaces':'Sign in'}</Title>
+ const leave=()=>{operate(false);void run(()=>refresh(''))}
+ if(user&&operating&&!stepUp&&!hidden)return <View style={{flex:1,width:'100%'}} onTouchStart={touched}><Operator client={client} back={leave} denied={leave}/></View>
+ return <ScrollView onTouchStart={touched} keyboardShouldPersistTaps="handled" style={{flex:1,backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:edge.top+40,paddingBottom:edge.bottom+24,width:'100%',maxWidth:480,alignSelf:'center',gap:14}}>
+ <View style={{alignItems:'center',gap:12,paddingBottom:8}}><View style={{width:88,height:88,borderRadius:44,alignItems:'center',justifyContent:'center',backgroundColor:color.on}}><Icon name={user?'shop':'chats'} size={42} tint={color.onInk}/></View>
+ <Title>{user?'Your workspaces':'Sign in'}</Title><View><Pill tone="warn" label="Practice mode · test accounts only"/></View></View>
  {!!message&&<Notice tone="warn">{message}</Notice>}
- {!user?<Card>{retryRestore&&action('Retry saved session',restore)}
+ {!user&&forgot?<ResetPassword server={server} publicKey={publicKey} start={email} back={()=>recover(false)} done={address=>{recover(false);setEmail(address);setPassword('');setMessage('Password changed. You are signed out everywhere. Sign in with your new password.')}}/>:!user?<Card>{retryRestore&&action('Retry saved session',restore)}
  <Field label="Email" editable={!busy} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail}/>
  <Field label="Password" editable={!busy} secureTextEntry value={password} onChangeText={setPassword}/>
  {action('Sign in',()=>login(false),!email.trim()||!password,'primary')}
  {action('Create test account',()=>login(true),!email.trim()||!password)}
+ <Tap tone="quiet" disabled={busy} label="Can’t sign in?" press={()=>{setMessage('');recover(true)}}/>
  <Tap tone="quiet" disabled={busy} label="Explore separate synthetic inbox" press={demo}/></Card>:<>
- {stepUp&&<StepUp hidden={hidden} client={client} done={()=>run(()=>refresh(''))}/>}
+ {stepUp&&<StepUp hidden={hidden} client={client} enrolled={()=>offerCodes(true)} done={()=>run(()=>refresh(''))}/>}
+ {codes&&!stepUp&&<RecoveryCodes client={client} codes={unsaved} show={keep} hidden={hidden} done={()=>offerCodes(false)}/>}
  {hidden?<Card>
  <Body>{offline?'Offline. Workspace data is hidden until you reconnect.':idle?'Workspace hidden after 15 minutes of inactivity.':'Workspace hidden.'}</Body>
  {idle&&foreground&&!offline&&action('Reload workspace list',async()=>{
@@ -231,6 +244,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  {!rows.length&&!message&&<Body>No active workspaces.</Body>}
  {rows.map(row=><Card key={row.id}><Row between><Heading>{row.name}</Heading><Pill label={row.memberships[0]?.role??'member'}/></Row>
  {action('Open workspace',()=>refresh(row.id),false,'primary')}</Card>)}
+ <OperatorButton client={client} open={()=>operate(true)}/>
  <Card><Heading>Create a demo workspace</Heading>
  <Field label="Workspace name" editable={!busy} maxLength={80} value={name} onChangeText={setName}/>
  {action('Create demo workspace',async()=>{

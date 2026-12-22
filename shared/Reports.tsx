@@ -3,17 +3,17 @@ import {View,Text,Pressable} from 'react-native'
 import {z} from 'zod'
 import {useLoad,type Session} from './data'
 import {endings} from './automation'
-import {Body,Card,Heading,Muted,Notice,Row,Tap,Title,color} from './ui'
+import {IconTap,Body,Card,Heading,Muted,Notice,Row,Tap,color} from './ui'
 
 const tally=z.record(z.string(),z.number())
-const report=z.object({added:z.number(),won:z.number(),total:z.number(),daily:z.array(z.object({day:z.string(),n:z.number()})),stages:z.array(z.object({name:z.string(),n:z.number()})),
+const report=z.object({zone:z.string(),added:z.number(),won:z.number(),total:z.number(),daily:z.array(z.object({day:z.string(),n:z.number()})),stages:z.array(z.object({name:z.string(),n:z.number()})),
  sources:z.array(z.object({name:z.string(),n:z.number(),won:z.number()})),replies:z.number(),median_minutes:z.number().nullable(),unanswered:z.number(),overdue:z.number(),
  members:z.array(z.object({name:z.string(),leads:z.number(),replies:z.number(),won:z.number()})).nullable(),campaigns:tally.nullable(),automations:tally.nullable()})
 const sends:Record<string,string>={pending:'Waiting',sending:'Sending',sent:'Accepted by simulator',rejected:'Rejected',unknown:'Not confirmed',skipped:'Skipped',cancelled:'Cancelled'}
 const span=(m:number)=>m<1?'Under 1 min':m<60?Math.round(m)+' min':m<1440?(m/60).toFixed(1)+' h':(m/1440).toFixed(1)+' days'
 const day=(d:string)=>new Date(d.slice(0,10)+'T00:00:00').toLocaleDateString([],{day:'numeric',month:'short'})
 function Stat({label,value,help}:{label:string,value:string|number,help?:string}){
- return <View style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:14,backgroundColor:color.white,borderWidth:1,borderColor:color.line}}><Muted>{label}</Muted><Text style={{fontSize:26,fontWeight:'700',color:color.ink}}>{value}</Text>{!!help&&<Muted>{help}</Muted>}</View>
+ return <View style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:14,backgroundColor:color.white}}><Muted>{label}</Muted><Text style={{fontSize:26,fontWeight:'700',color:color.ink}}>{value}</Text>{!!help&&<Muted>{help}</Muted>}</View>
 }
 // One measure, one hue. Every bar carries its own number, so nothing depends on colour or hovering.
 function Bars({rows}:{rows:{name:string,n:number,note?:string}[]}){
@@ -35,9 +35,8 @@ export default function Reports({client,workspace,role}:Session){
  const [days,choose]=useState(30)
  const list=useLoad(async()=>report.parse((await client.rpc('workspace_report',{workspace,days}).throwOnError()).data),workspace+days)
  const r=list.data
- return <><Row between><Title>Reports</Title><Tap label="Refresh" hint="Refresh Reports" tone="quiet" press={list.reload}/></Row>
- <Row>{[7,30,90].map(d=><Tap key={d} label={`${d} days`} selected={days===d} press={()=>choose(d)}/>)}</Row>
- <Muted>{role==='owner'?'All leads in this workspace.':'Only leads you can open.'} Days follow India time.</Muted>
+ return <><Row between><Row>{[7,30,90].map(d=><Tap key={d} label={`${d} days`} selected={days===d} press={()=>choose(d)}/>)}</Row><IconTap icon="refresh" label="Refresh Reports" press={list.reload}/></Row>
+ <Muted>{role==='owner'?'All leads in this workspace.':'Only leads you can open.'}{r?` Days follow ${r.zone.split('/').at(-1)?.replace(/_/g,' ')} time.`:''}</Muted>
  {list.failed?<Notice>Could not load reports. Refresh to check your access.</Notice>:!r?<Muted>Loading…</Muted>:<>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}><Stat label="New leads" value={r.added}/><Stat label="Won from these" value={r.won} help={r.added?Math.round(r.won/r.added*100)+'% of new leads':undefined}/>
  <Stat label="Typical reply time" value={r.median_minutes===null?'No data':span(r.median_minutes)} help="Median, replies by people"/><Stat label="Waiting for a reply" value={r.unanswered} help="Now"/><Stat label="Overdue follow-ups" value={r.overdue} help="Now"/></View>

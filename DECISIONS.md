@@ -14,10 +14,15 @@ Canonical summary and decision meaning in docs/BUILD_BRIEF.md. Decisions are fou
 | 008 | Confirmed direction | Deterministic automation launch, optional protected business FAQ AI later, no general-purpose AI |
 | 009 | Recommended process | GitHub private durable memory, AGENTS/CLAUDE shared instructions, local mocks + proven gates before live |
 | 010 | As built, owner review pending | Single root package instead of the apps/ and packages/ workspace. See docs/adr/010-single-package.md |
+| 011 | Owner request, 23 Dec 2026 | Screens follow the look and habits of WhatsApp. No Meta logo, artwork or icon files. See docs/adr/011-familiar-chat-design.md |
 
 For a new ADR create docs/adr/NNN-short-title.md from template.md, state supersession and update canonical spec if necessary. No unreviewed business-model/ownership/security/cost change; implementation defaults can adapt based on tests.
 
 ## Working defaults
 - Local confirmations use Mailpit. Agent codes are bound to the confirmed address. Web sessions stay in memory and native refresh tokens use SecureStore.
 - One team identifier per membership. 20 invitations per issuer per rolling ten minutes, including cancelled ones. This is abuse protection, not a commercial limit.
-- Re-check the plist, esbuild and minimatch overrides on every upgrade.
+- Re-check the css-select, css-what, domutils, plist, esbuild and minimatch overrides on every upgrade.
+- Team notes in a chat have their own table and response list, so sending, limits, bots and reports cannot pick them up. Removed notes keep an empty row to block retries.
+- Template pictures stay in a private Postgres table and can move to Supabase Storage later. Exports name them by ID.
+- Messages without a chat share the outbound queue. No conversation is invented for them.
+- Workspace data requires a password sign-in. Session level is read from Auth on every check.

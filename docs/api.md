@@ -25,7 +25,9 @@ New leads are unassigned and have no marketing consent.
 
 ## Errors
 
-Errors come back with HTTP 200 as `{"error":"..."}`: `invalid_key`, `not_allowed`, `rate_limited` (wait for the next minute) or `invalid_input`.
+A `reference` whose lead was erased or merged is refused with HTTP 400 and code `22023`. Do not retry it.
+
+Other errors come back with HTTP 200 as `{"error":"..."}`: `invalid_key`, `not_allowed`, `rate_limited` (wait for the next minute) or `invalid_input`.
 
 ## Webhooks
 
@@ -44,3 +46,25 @@ Only IDs and the stage are sent. Read the lead through the API when you need mor
 - Reply with any 2xx status within 10 seconds. Otherwise it is tried up to six times over about 15 hours.
 - An event can arrive twice or out of order. Ignore a `webhook-id` you have already handled.
 - Status 410, or 20 failures in a row, turns the webhook off.
+
+## Operators
+
+Status: tested locally with synthetic data only.
+
+An operator is a person who runs this CRM and approves workspaces in Customer approvals. No screen or API call can add one. In the app, the person first creates an account, confirms the e-mail and sets up two-step verification. Then someone with direct database access runs:
+
+```sql
+insert into crm_fake.operators(user_id)
+select id from auth.users where email='operator@example.com' and email_confirmed_at is not null;
+```
+
+Check that one row was added. To remove an operator, use `delete from crm_fake.operators where user_id=(select id from auth.users where email='operator@example.com');`. It takes effect at once.
+
+Never add someone who has not set up two-step verification. Until they do, anyone with their password could set it up.
+
+- `is_operator()`: true only with a confirmed e-mail and a session that passed two-step verification.
+- `operator_queue()`: workspace names, states, counts, places left and recent decisions. No customer data or member e-mails.
+- `decide_workspace(workspace, decision, reason, expected)`: `approve`, `decline`, `restrict` or `lift`. `expected` is the `version` from the queue. Decline and restrict need a reason of up to 300 characters, which the owner sees.
+- `workspace_review(workspace)`: owner only. The state and the reason for a refusal or pause.
+
+Errors: `RS001` sending is paused for this workspace, `RS002` all five places are taken. Approval never turns on real sending.

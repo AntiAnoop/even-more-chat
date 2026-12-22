@@ -1,4 +1,3 @@
-import {Platform,Share} from 'react-native'
 import {useState,useEffect,useCallback} from 'react'
 import type {SupabaseClient} from '@supabase/supabase-js'
 
@@ -29,6 +28,9 @@ export function useAction(denied:()=>void){
      warn(code==='P0001'?'Someone else changed this first. The latest version is shown. Check it and try again.':
        code==='23503'?'Some leads still use a stage you removed. Choose where they should go.':
        code==='23505'?'Two items have the same name. Use different names.':
+       code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
+       code==='RS001'?'Sending is paused for this workspace. The owner can see why in More.':
+       code==='RS002'?'All five places are taken.':
        code==='55006'?'A message to this person is still being sent. Try again in a minute.':
        code==='22023'||code==='23514'?'Some details are not valid. Check them and try again.':
        'Could not confirm the change. Check the latest version before trying again.')
@@ -36,11 +38,4 @@ export function useAction(denied:()=>void){
    }finally{lock(false)}
  }
  return {busy,problem,act,warn}
-}
-// Downloads in a browser and opens the share sheet on a phone.
-export async function saveFile(name:string,type:string,text:string){
- if(Platform.OS!=='web'){await Share.share({message:text.replace(/^\uFEFF/,'')});return}
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([text],{type}));link.download=name;link.click()
- setTimeout(()=>URL.revokeObjectURL(link.href),10000)
 }

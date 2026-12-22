@@ -3,7 +3,7 @@ import {View} from 'react-native'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {kinds,loadConfig,outcomes,presets,type Config} from './crm'
-import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,Title} from './ui'
+import {Body,Card,Field,Heading,Muted,Notice,Row,Tap} from './ui'
 
 type Stage={id?:string,name:string,outcome:typeof outcomes[number]}
 type Column={id?:string,label:string,kind:typeof kinds[number],options:string}
@@ -17,7 +17,7 @@ export default function Setup({client,workspace,denied}:Scope){
    if(await act(async()=>{await client.rpc(fn,{workspace,expected:current.data?.version,...args}).throwOnError()}))tell(done)
    current.reload()
  }
- return <><Title>Pipeline and fields</Title>
+ return <>
  {!!problem&&<Notice>{problem}</Notice>}{!!saved&&<Notice tone="warn">{saved}</Notice>}
  {current.failed?<Notice>Could not load settings. Refresh to check your access.</Notice>:!current.data?<Muted>Loading…</Muted>:<>
  <Pipeline key={'p'+current.data.version} config={current.data} busy={busy} save={(stages,replacement)=>void save('save_pipeline',{stages,replacement},'Pipeline saved.')}/>
