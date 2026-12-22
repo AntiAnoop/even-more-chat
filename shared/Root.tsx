@@ -190,7 +190,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  <Text>{user}</Text>
  {stepUp?null:current?<><Text>{current.memberships[0]?.role} · {current.activation==='demo'?'Demo':'Review requested'} · Live messaging disabled</Text>
  {action('Switch workspace',()=>refresh(''))}
- <Access client={client} workspace={selected} role={current.memberships[0]?.role} busy={busy} run={run} refresh={refresh}/>
+ <Access key={selected+'-'+current.memberships[0]?.role} client={client} workspace={selected} role={current.memberships[0]?.role} busy={busy} run={run} refresh={refresh}/>
  {owner&&<>
  {current.activation==='demo'&&action('Request activation',async()=>{
    await client.rpc('request_activation',{workspace:selected}).throwOnError()

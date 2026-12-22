@@ -16,7 +16,9 @@ const assert=require('node:assert/strict')
  await p.routeWebSocket('ws://127.0.0.1:54321/**',()=>{})
  await p.route('http://127.0.0.1:54321/**',async route=>{
  const path=new URL(route.request().url()).pathname
- const body=path.endsWith('/owner_step_up')?false:path.endsWith('/token')?{access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,token_type:'bearer',user}:path.endsWith('/user')?user:path.endsWith('/tenants')?[{id,name:'Academy',activation:'demo',memberships:[{role:'owner'}]}]:path.endsWith('/invite_agent')?code:path.endsWith('/member_scopes')?[{member_id:id,address:'test@example.com',member_role:'agent',team_name:'north'}]:path.endsWith('/leads')?[{id,name:'Enquiry',stage:'New',version:0}]:[]
+ const body=path.endsWith('/demo_inbox')?[{thread_id:id,lead_name:'Enquiry',preview:'Test conversation',last_inbound:'2026-12-22T05:00:00+00:00',opted_out:true}]:
+ path.endsWith('/demo_usage')?[{resource:'outbound',committed:3,held:2}]:
+ path.endsWith('/owner_step_up')?false:path.endsWith('/token')?{access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,token_type:'bearer',user}:path.endsWith('/user')?user:path.endsWith('/tenants')?[{id,name:'Academy',activation:'demo',memberships:[{role:'owner'}]}]:path.endsWith('/invite_agent')?code:path.endsWith('/member_scopes')?[{member_id:id,address:'test@example.com',member_role:'agent',team_name:'north'}]:path.endsWith('/leads')?[{id,name:'Enquiry',stage:'New',version:0}]:[]
  await route.fulfill({json:body,headers:{'access-control-allow-origin':'*'}})
  })
  await p.clock.install()
@@ -31,6 +33,13 @@ const assert=require('node:assert/strict')
  await click('Assign to test@example.com')
  assert.equal(await p.getByRole('button',{name:'Save assignment'}).isEnabled(),true)
  await click('Cancel')
+ await click('Inbox')
+ await p.getByText('Test conversation').waitFor()
+ await p.getByText('Opted out',{exact:true}).waitFor()
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=360))
+ await click('Usage')
+ await p.getByText(/3 used today.*2 on hold/).waitFor()
+ assert.equal(await p.getByText('Test conversation').count(),0)
  await click('Team')
  await p.getByLabel('Team name').fill('east')
  await click('manager')
