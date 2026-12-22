@@ -52,7 +52,7 @@ export default function Operator({client,back,denied}:{client:SupabaseClient,bac
    const items=q?.items.filter(i=>i.state===state)??[]
    return !!items.length&&<><Heading>{`${title} (${items.length})`}</Heading>{items.map(i=><Workspace key={i.id+i.version} item={i} places={q?.places??0} busy={busy} decide={decide}/>)}</>
  }
- return <View style={{flex:1,width:'100%',maxWidth:720,alignSelf:'center'}}><Screen title="Customer approvals" back={back} backLabel="Back to workspaces" actions={<IconTap icon="refresh" label="Refresh" disabled={busy} press={()=>{tell('');list.reload()}}/>}>
+ return <View style={{flex:1,width:'100%',maxWidth:720,alignSelf:'center'}}><Screen alone title="Customer approvals" back={back} backLabel="Back to workspaces" actions={<IconTap icon="refresh" label="Refresh" disabled={busy} press={()=>{tell('');list.reload()}}/>}>
  <Muted>You see names and counts only, never customers or messages.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
  {list.failed?<Notice>Could not load approvals. Refresh to check your access.</Notice>:!q?<Muted>Loading…</Muted>:<>

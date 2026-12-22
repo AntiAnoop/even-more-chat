@@ -33,7 +33,7 @@ await withDemo(async({people,open,enter,shot})=>{
  await operator.click('Pause sending: Lotus Dental');await operator.page.getByLabel('Reason for the owner').fill('Complaints received');await operator.click('Confirm: pause sending')
  await see(operator,'Sending paused (1)');await see(operator,'4 of 5 places left')
  await lotus.click('Refresh');await see(lotus,'Practice mode · sending is paused');await see(lotus,'Reason: Complaints received');await lotus.fits();await shot(lotus.page,'owner-paused-desktop')
- await lotus.click('Automations');await lotus.page.getByRole('button',{name:'Back to More'}).waitFor()
+ await lotus.click('Automations');await lotus.page.getByRole('button',{name:'New automation',exact:true}).waitFor()
 
  await operator.page.setViewportSize({width:1280,height:800});await operator.click('Refresh');await see(operator,'Waiting (1)');await operator.fits();await shot(operator.page,'operator-desktop')
  await operator.click('Allow sending again: Lotus Dental');await see(operator,'Cancelled messages stay cancelled');await operator.click('Confirm: allow sending again');await see(operator,'Lotus Dental: sending allowed again.')

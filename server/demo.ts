@@ -129,6 +129,7 @@ export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every
        const token=randomUUID();sessions.set(token,email)
        return send(200,{access_token:token,refresh_token:randomUUID(),token_type:'bearer',expires_in:43200,user:account(email)})
      }
+     if(['/auth/v1/recover','/auth/v1/verify'].includes(path))return send(422,{code:422,error_code:'demo_only',msg:'Not available in the demo'})
      const token=(req.headers.authorization??'').replace('Bearer ',''),email=sessions.get(token)
      if(path==='/auth/v1/logout'){sessions.delete(token);return send(200,{})}
      if(!email)return send(401,{code:'401',message:'Sign in again'})
