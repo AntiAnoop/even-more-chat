@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop, then branch feature/app-design (PR 23), then branch feature/p3-crm
+- **Based on:** develop, then feature/p3-crm (PR 24), then feature/p3-consent
 - **Phase:** P3, CRM. P1A to P1C are usable locally. Nothing is live.
 
 ## What works now
@@ -18,8 +18,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 
 - CRM (migration 018): owner-configured stages with industry examples, typed custom fields, phone, source, tags, server-side search, private notes, follow-ups with a Tasks tab, and an activity timeline. Row policies decide reads; all writes go through SQL functions. Removing a stage in use needs a replacement. Removed fields keep their values.
 
+- Consent (migration 019): evidence per phone number, append-only. Unknown is never treated as yes, imports never grant it, and a customer's STOP covers every lead with that number and cannot be undone by staff. `consent_state` is the one place to ask.
+- CSV import (owner, 500 rows, preview, per-row reasons, one batch per request) and scoped export recorded in History.
+
 ## Verified for this change
-- macOS: `npm run check` (23 tests, including `tests/crm.test.ts`), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
+- macOS: `npm run check` (25 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
 - The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
@@ -30,7 +33,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-Finish P3: consent records and suppression, then CSV import with preview and duplicate checks, and scoped export.
+P4: message templates with simulated approval, then campaigns that send only to leads whose `consent_state` is granted, with a confirmed snapshot, pause and cancel. Then the automation and chatbot builder. Follow docs/BUILD_BRIEF.md sections 9 to 11.
 
 ## Checks
 See TESTING.md.

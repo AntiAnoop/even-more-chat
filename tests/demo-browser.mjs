@@ -1,6 +1,7 @@
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {startDemo,people} from '../server/demo.ts'
 
 // The real app and the real SQL together, with made-up accounts and no mocks.
@@ -83,7 +84,23 @@ try{
  await owner.click('Course: MBA');await owner.page.getByLabel('Phone',{exact:true}).fill('98000 00001')
  await owner.click('Save details');await owner.page.getByText('+919800000001').waitFor()
  await owner.page.getByText('Details updated').waitFor()
+ await owner.page.getByLabel('How do you know?').fill('Signed enquiry form')
+ await owner.click('Record permission')
+ await owner.page.getByText('Marketing messages are allowed for this phone number.').waitFor()
  await owner.fits();await shot(owner.page,'lead-desktop')
+ // Import explains every skipped row, then exports what was added.
+ await owner.click('More');await owner.click('Import and export')
+ await owner.page.getByLabel('Or paste CSV text').fill('Name,Mobile,Course,City\nTara Example,98111 11111,MBA,Pune\nCopy Example,98000 00001,,\nWrong Example,123,,')
+ await owner.click('Continue with pasted text')
+ await owner.click('Assign import to '+people.agent);await owner.click('Check rows')
+ await owner.page.getByText('1 ready to import. 2 will be skipped.').waitFor()
+ await owner.page.getByText('Row 3: Phone number already belongs to a lead').waitFor()
+ await owner.page.getByText('Row 4: Phone number is not valid').waitFor()
+ await owner.fits();await shot(owner.page,'import-desktop')
+ await owner.click('Import 1 leads');await owner.page.getByText(/1 leads imported/).waitFor()
+ const [file]=await Promise.all([owner.page.waitForEvent('download'),owner.click('Export CSV')])
+ const csv=await readFile(await file.path(),'utf8')
+ assert.match(csv,/Tara Example,\+919811111111,Inquiry,CSV import,,unknown,.*MBA/);assert.match(csv,/Mira Example.*granted/)
  await owner.click('More');await owner.click('Usage')
  await owner.page.getByText(/1 used today/).waitFor()
  const analyst=await open(people.analyst,360)

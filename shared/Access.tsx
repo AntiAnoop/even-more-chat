@@ -4,17 +4,18 @@ import Inbox from './Inbox'
 import Leads from './Leads'
 import Tasks from './Tasks'
 import Setup from './Setup'
+import Transfer from './Transfer'
 import Team,{History,Usage} from './Team'
 import type {Session} from './data'
 import {Row,Tap,Title} from './ui'
 
 type Props=Session & {name:string,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
-const extra=['Team','Pipeline and fields','Usage','History']
+const extras:Record<string,string[]>={owner:['Team','Pipeline and fields','Import and export','Usage','History'],manager:['Import and export'],agent:['Import and export']}
 export default function Access({client,workspace,role,name,page,go,busy,refresh,invites,account}:Props){
  const [open,show]=useState(''),[lead,view]=useState('')
- const owner=role==='owner'
+ const extra=extras[role]??[]
  const tabs=role==='analyst'?['Leads','Tasks','More']:['Inbox','Leads','Tasks','More']
- const allowed=[...tabs,...(owner?extra:[])]
+ const allowed=[...tabs,...extra]
  const current=allowed.includes(page)?page:tabs[0]
  const session={client,workspace,role}
  return <Shell name={name} status="Practice mode · nothing is sent to WhatsApp" tabs={tabs} active={extra.includes(current)?'More':current} busy={busy} go={tab=>{show('');view('');go(tab)}}>
@@ -24,10 +25,11 @@ export default function Access({client,workspace,role,name,page,go,busy,refresh,
  current==='Tasks'?<Tasks {...session} denied={refresh} open={id=>{view(id);go('Leads')}}/>:
  current==='Pipeline and fields'?<Setup {...session} denied={refresh}/>:
  current==='Team'?<Team {...session} denied={refresh} invites={invites}/>:
+ current==='Import and export'?<Transfer {...session} denied={refresh}/>:
  current==='History'?<History {...session}/>:
  current==='Usage'?<Usage {...session}/>:<>
  <Title>More</Title>
- {owner&&extra.map(e=><Tap key={e} label={e} press={()=>go(e)}/>)}
+ {extra.map(e=><Tap key={e} label={e==='Import and export'&&role!=='owner'?'Export':e} press={()=>go(e)}/>)}
  {account}</>}
  </Shell>
 }

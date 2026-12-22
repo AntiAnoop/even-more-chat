@@ -1,5 +1,6 @@
 import React,{useState,useRef} from 'react'
 import {View,Text} from 'react-native'
+import {z} from 'zod'
 import type {Member} from './Team'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
@@ -11,7 +12,10 @@ const terse=(value:string|number|boolean|undefined)=>value===undefined?'Not set'
 export default function Lead({client,workspace,role,denied,id,config,members,back}:Scope & {id:string,config:Config,members:Member[],back:()=>void}){
  const {busy,problem,act}=useAction(denied)
  const [editing,edit]=useState(false)
- const item=useLoad(async()=>detail.parse((await client.rpc('lead_detail',{workspace,lead:id}).throwOnError()).data),workspace+id)
+ const item=useLoad(async()=>{
+   const [lead,consent]=await Promise.all([client.rpc('lead_detail',{workspace,lead:id}).throwOnError(),client.rpc('lead_consent',{workspace,lead:id}).throwOnError()])
+   return {...detail.parse(lead.data),consent:z.enum(['granted','withdrawn','stopped','unknown']).parse(consent.data)}
+ },workspace+id)
  const send:Send=async(fn,args)=>{
    const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()})
    item.reload()
@@ -28,6 +32,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  {editing?<Edit key={lead.version} lead={lead} fields={config.fields} busy={busy} close={()=>edit(false)} save={async args=>{if(await send('update_lead',{lead:id,expected:lead.version,...args}))edit(false)}}/>:
  <Card><Row between><Heading>Details</Heading>{writer&&<Tap label="Edit" hint="Edit details" tone="quiet" press={()=>edit(true)}/>}</Row>
  {[['Phone',lead.phone??undefined],['Source',lead.source??undefined],...config.fields.map(f=>[f.label,lead.details[f.id]] as const)].map(([label,value],i)=><View key={i} style={{gap:2}}><Muted>{label}</Muted><Body>{terse(value)}</Body></View>)}</Card>}
+ <Consent key={'c'+lead.consent+lead.phone} lead={lead} state={lead.consent} writer={writer} busy={busy} send={send}/>
  {role==='owner'&&<Assignment key={'a'+lead.version} lead={lead} agents={members.filter(m=>m.member_role==='agent')} address={lead.assigned?members.find(m=>m.member_id===lead.assigned)?.address??'Needs review':'Unassigned'} busy={busy} send={send}/>}
  <Timeline lead={lead} writer={writer} busy={busy} send={send}/>
  </>}</>
@@ -83,6 +88,16 @@ function Assignment({lead,agents,address,busy,send}:{lead:Detail,agents:Member[]
  <Row><Tap tone="primary" label="Save assignment" disabled={busy||target===(lead.assigned??'')} press={()=>void send('assign_lead',{lead_id:lead.id,expected:lead.version,assignee:target||null})}/>
  <Tap label="Cancel" disabled={busy} press={()=>{pick(lead.assigned??'');toggle(false)}}/></Row></>}
  </Card>
+}
+const consents={granted:['Allowed','Marketing messages are allowed for this phone number.'],withdrawn:['Withdrawn','Do not send marketing messages.'],stopped:['Opted out','The customer sent STOP. Your team cannot change this.'],unknown:['Not recorded','No permission is recorded, so campaigns will skip this lead.']} as const
+function Consent({lead,state,writer,busy,send}:{lead:Detail,state:keyof typeof consents,writer:boolean,busy:boolean,send:Send}){
+ const [proof,edit]=useState('')
+ const request=useRef(requestId())
+ const record=(given:boolean)=>void send('record_consent',{lead:lead.id,request:request.current,given,proof:proof.trim()}).then(done=>{if(done){edit('');request.current=requestId()}})
+ return <Card><Row between><Heading>Marketing consent</Heading><Pill tone={state==='granted'?'good':state==='unknown'?'warn':'bad'} label={consents[state][0]}/></Row><Muted>{consents[state][1]}</Muted>
+ {writer&&state!=='stopped'&&<>{!lead.phone&&<Muted>Add a phone number before recording permission.</Muted>}
+ <Field label="How do you know?" placeholder="Signed form on 5 January" maxLength={300} editable={!busy} value={proof} onChangeText={edit}/>
+ <Row>{state!=='granted'&&<Tap label="Record permission" disabled={busy||!lead.phone||proof.trim().length<3} press={()=>record(true)}/>}{state!=='withdrawn'&&<Tap tone="danger" label="Record withdrawal" disabled={busy||proof.trim().length<3} press={()=>record(false)}/>}</Row></>}</Card>
 }
 function Timeline({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boolean,send:Send}){
  const [note,edit]=useState('')
