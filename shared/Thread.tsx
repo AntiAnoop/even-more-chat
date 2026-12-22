@@ -4,9 +4,10 @@ import {Body,Field,Muted,Notice,Pill,Row,Tap,Title,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction} from './data'
+import {NoteBubble,NoteComposer,inOrder,notes,notesBefore} from './Notes'
 
 const thread=z.object({
- more:z.boolean().default(false),can_settle:z.boolean().default(false),
+ notes,more:z.boolean().default(false),can_settle:z.boolean().default(false),
  reply:z.enum(['open','opted_out','disabled','window_closed']),
  items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
@@ -43,7 +44,7 @@ function join(old:Data|null,next:Data):Data{
  const fresh=new Set(next.items.map(key))
  if(!old||!old.items.some(m=>fresh.has(key(m))))return next
  const before=old.items.filter(m=>!fresh.has(key(m)))
- return {...next,items:[...before,...next.items],more:before.length?old.more:next.more}
+ return {...next,items:[...before,...next.items],notes:before.length?[...notesBefore(old.notes,next.items[0].at),...next.notes]:next.notes,more:before.length?old.more:next.more}
 }
 type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void,status?:React.ReactNode}
 export default function Thread({client,workspace,id,title,back,status}:Props){
@@ -79,12 +80,14 @@ export default function Thread({client,workspace,id,title,back,status}:Props){
    const first=data?.items[0]
    if(!first)return
    const page=thread.parse((await client.rpc('demo_thread',{workspace,thread:id,before:first.at,before_id:first.id}).throwOnError()).data)
-   if(alive.current)setData(now=>now&&now.items[0]?.id===first.id?{...now,items:[...page.items,...now.items],more:page.more}:now)
+   if(alive.current)setData(now=>now&&now.items[0]?.id===first.id?{...now,items:[...page.items,...now.items],notes:[...page.notes,...now.notes],more:page.more}:now)
  })
  const settle=async(reply:string,sent:boolean)=>{
    await act(async()=>{await client.rpc('settle_reply',{workspace,thread:id,reply,was_sent:sent}).throwOnError()})
    if(alive.current){ask('');polls.current=0;reload(n=>n+1)}
  }
+ const place={client,workspace,thread:id,changed:refresh}
+ const removed=(gone:string)=>{setData(now=>now&&{...now,notes:now.notes.filter(n=>n.id!==gone)});refresh()}
  function refresh(){polls.current=0;warn('');reload(n=>n+1)}
  async function send(){
    if(sending)return
@@ -121,7 +124,8 @@ export default function Thread({client,workspace,id,title,back,status}:Props){
  {!data?!notice&&<Muted>Loading…</Muted>:<>
  {!data.items.length&&<Body>No messages yet.</Body>}
  {data.more&&<Tap label={busy?'Loading…':'Load older messages'} disabled={busy} press={older}/>}
- {data.items.map(m=>{
+ {inOrder(data.items,data.notes).map(m=>{
+   if('note' in m)return <NoteBubble key={m.note.id} note={m.note} removed={removed} {...place}/>
    const mine=m.direction==='out'
    return <View key={m.direction+m.id} style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:'86%',padding:12,borderRadius:16,borderBottomRightRadius:mine?4:16,borderBottomLeftRadius:mine?16:4,gap:4,backgroundColor:mine?color.mine:color.white,borderWidth:1,borderColor:color.line}}>
    <Body>{cleared(m.body)}</Body>
@@ -137,6 +141,7 @@ export default function Thread({client,workspace,id,title,back,status}:Props){
  <Tap tone="primary" label={sending?'Sending request…':unconfirmed?'Check again':'Send reply'} press={()=>void send()} disabled={sending||(!unconfirmed&&!draft.trim())}/>
  </>}
  </>}
+ <NoteComposer hidden={!data} {...place}/>
  {!data&&unconfirmed&&<Tap tone="primary" label="Check again" press={()=>void send()} disabled={sending}/>}
  </View>
 }
