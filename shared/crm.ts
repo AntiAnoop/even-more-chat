@@ -35,6 +35,7 @@ export function phone(raw:string){
  return /^[6-9]\d{9}$/.test(digits)?'+91'+digits:/^0[6-9]\d{9}$/.test(digits)?'+91'+digits.slice(1):/^91[6-9]\d{9}$/.test(digits)?'+'+digits:digits
 }
 export const validPhone=(value:string)=>!value||/^\+[1-9]\d{7,14}$/.test(value)
+export const leadCount=(n:number)=>n===1?'1 lead':n+' leads'
 export function dueIn(days:number){const d=new Date();d.setDate(d.getDate()+days);d.setHours(days?10:Math.min(d.getHours()+2,23),0,0,0);return d}
 export const late=(due:string)=>new Date(due).getTime()<Date.now()
 export const dueText=(due:string)=>(late(due)?'Overdue · ':'Due ')+new Date(due).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})

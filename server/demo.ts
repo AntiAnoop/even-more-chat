@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {PGlite,type Transaction} from '@electric-sql/pglite'
 import {z} from 'zod'
-import {dispatchReplies} from './fake-provider.ts'
+import {simulatorRound} from './campaigns.ts'
 
 // Signed-in demo without Docker. It runs the real migrations in memory and
 // imitates only the Supabase calls this app makes. It is NOT an auth server:
@@ -127,7 +127,7 @@ export async function startDemo({port=54321,origin='http://127.0.0.1:5173'}={}){
    }
  })
  await new Promise<void>((resolve,reject)=>{server.once('error',reject).listen(port,'127.0.0.1',()=>resolve())})
- const timer=setInterval(()=>{void dispatchReplies(demo.db).catch(()=>console.error('Simulator failed'))},2500)
+ const timer=setInterval(()=>{void simulatorRound(demo.db).catch(()=>console.error('Simulator failed'))},2500)
  return {...demo,close:async()=>{clearInterval(timer);server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await demo.db.close()}}
 }
 

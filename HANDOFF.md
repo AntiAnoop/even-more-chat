@@ -3,8 +3,8 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop, then feature/p3-crm (PR 24), then feature/p3-consent
-- **Phase:** P3, CRM. P1A to P1C are usable locally. Nothing is live.
+- **Based on:** develop, through PR 24, then feature/p3-consent, then feature/p4-campaigns
+- **Phase:** P4, marketing and bots. P1 and P3 are usable locally. Nothing is live.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -21,8 +21,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Consent (migration 019): evidence per phone number, append-only. Unknown is never treated as yes, imports never grant it, and a customer's STOP covers every lead with that number and cannot be undone by staff. `consent_state` is the one place to ask.
 - CSV import (owner, 500 rows, preview, per-row reasons, one batch per request) and scoped export recorded in History.
 
+- Templates and campaigns (migration 020): owners and managers only. Submitted templates never change. Confirming stores the exact previewed audience and text. Consent, STOP, phone, access and template are checked again before each send. Campaigns use the outbound limit but leave a fifth for replies. Uncertain sends are held, never repeated.
+- `simulatorRound` in `server/campaigns.ts` runs replies first, then campaigns. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
+
 ## Verified for this change
-- macOS: `npm run check` (25 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
+- macOS: `npm run check` (26 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
 - The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
@@ -33,7 +36,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-P4: message templates with simulated approval, then campaigns that send only to leads whose `consent_state` is granted, with a confirmed snapshot, pause and cancel. Then the automation and chatbot builder. Follow docs/BUILD_BRIEF.md sections 9 to 11.
+Finish P4: automation and chatbot builder. Versioned steps, a simulator with a visible trace before publishing, bounded steps and delays, human takeover, and the automation quota. Follow docs/BUILD_BRIEF.md section 11.
 
 ## Checks
 See TESTING.md.
