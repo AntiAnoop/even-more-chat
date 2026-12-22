@@ -3,7 +3,7 @@ import {z} from 'zod'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {saveFile} from './files'
-import {Card,Field,Heading,Muted,Notice,Row,Tap} from './ui'
+import {Card,Choice,Field,Heading,Muted,Notice,Row,Tap} from './ui'
 
 const settings=z.object({name:z.string(),time_zone:z.string(),keep_days:z.number(),closed_at:z.string().nullable(),delete_at:z.string().nullable()})
 const files=z.array(z.object({lead:z.object({id:z.uuid()}).loose()}).loose())
@@ -33,8 +33,7 @@ export default function WorkspaceData({client,workspace,denied}:Scope){
  if(!s)return <><Muted>Loading…</Muted></>
  return <>{!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
  {s.closed_at&&<Card><Heading>This workspace is closed</Heading><Notice>{`Everything in it is deleted permanently after ${day(s.delete_at??s.closed_at)}.`}</Notice><Muted>Nothing is sent and your team has no access. Incoming messages are still recorded until then, so a STOP is never lost.</Muted><Tap tone="primary" label="Reopen workspace" disabled={busy} press={()=>void send('reopen_workspace')}/></Card>}
- <Card><Heading>Time zone</Heading><Muted>Used for reports and office hours in automations. Daily limits still reset at midnight UTC.</Muted>
- <Row>{(zones.some(x=>x[0]===s.time_zone)?zones:[...zones,[s.time_zone,s.time_zone] as [string,string]]).map(([id,label])=><Tap key={id} label={label} hint={'Time zone '+label} selected={s.time_zone===id} disabled={busy} press={()=>void send('save_workspace_settings',{zone:id,days:s.keep_days})}/>)}</Row></Card>
+ <Card><Choice label="Time zone" value={s.time_zone} options={zones.some(x=>x[0]===s.time_zone)?zones:[...zones,[s.time_zone,s.time_zone] as [string,string]]} disabled={busy} pick={id=>void send('save_workspace_settings',{zone:id,days:s.keep_days})}/><Muted>Used for reports and office hours in automations. Daily limits still reset at midnight UTC.</Muted></Card>
  <Keep key={s.keep_days} days={s.keep_days} busy={busy} save={days=>void send('save_workspace_settings',{zone:s.time_zone,days})}/>
  <Card><Heading>Export everything</Heading><Muted>One file with every lead, its notes, follow-ups, consent and messages. Conversations not linked to a lead are not included. Keep the file safe.</Muted><Tap label={busy?'Preparing…':'Export workspace data'} disabled={busy} press={save}/></Card>
  {!s.closed_at&&<Card><Heading>Close this workspace</Heading><Muted>Export your data first.</Muted>{!asking?<Row><Tap tone="danger" label="Close workspace" disabled={busy} press={()=>ask(true)}/></Row>:<>

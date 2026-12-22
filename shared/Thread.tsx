@@ -10,7 +10,7 @@ import {Avatar,Body,IconTap,Muted,Notice,Pill,Row,Tap,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction} from './data'
-import ChatTools from './ChatTools'
+import ChatTools,{type Panel} from './ChatTools'
 import {FileView,fileInfo} from './ChatFiles'
 import {Buttons} from './Templates'
 import {Picture} from './TemplateHeader'
@@ -135,7 +135,7 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
    else if(p.follow)scroller.current?.scrollToEnd({animated:false})
    p.height=height
  }
- const where={client,workspace,thread:id,changed:refresh},[noting,jot]=useState(false)
+ const where={client,workspace,thread:id,changed:refresh},[noting,jot]=useState(false),[tool,pickTool]=useState<Panel>('')
  const removed=(gone:string)=>{setData(now=>now&&{...now,notes:now.notes.filter(n=>n.id!==gone)});refresh()}
  const started=useRef(false)
  useEffect(()=>{if(data)started.current=true},[data])
@@ -143,15 +143,15 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  const chip=(text:string,info=false)=><View style={[{alignSelf:'center',maxWidth:'92%',paddingHorizontal:12,paddingVertical:6,borderRadius:8,marginVertical:6,backgroundColor:info?color.amberSoft:color.them},lift]}><Text style={{fontSize:12.5,lineHeight:17,color:info?color.amber:color.muted,textAlign:'center'}}>{text}</Text></View>
  const hero=<Pressable accessibilityRole={view?'button':undefined} accessibilityLabel={view?'View lead':undefined} disabled={!view} onPress={view} style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}><Avatar name={title} size={40}/>
  <View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{title}</Text>{data?.reply==='opted_out'?<Pill tone="bad" label="Opted out"/>:!!view&&<Text style={{fontSize:13,color:color.muted}}>Tap to view lead</Text>}</View></Pressable>
- const jotter=<IconTap icon="note" label="Add a team note" size={side?40:44} disabled={noting} press={()=>jot(true)}/>
+ const plus=(!!view||data?.reply==='open'||data?.reply==='window_closed')&&<IconTap icon={tool==='menu'?'close':'add'} label={tool==='menu'?'Close menu':'Attach and more'} size={side?40:44} disabled={noting||sending||unconfirmed||!['','menu'].includes(tool)} press={()=>pickTool(tool?'':'menu')}/>
  const again=<Tap tone="primary" label="Check again" press={()=>void send()} disabled={sending}/>
  const go=unconfirmed?again:<IconTap icon={sending?'clock':'send'} label="Send reply" size={side?40:48} tint={side&&!ready?color.ink:color.onGreen} back={side&&!ready?'transparent':color.accent} disabled={sending||!ready} press={()=>void send()}/>
  const footer=<View style={{paddingHorizontal:side?16:8,paddingTop:4,paddingBottom:(side?12:8)+edge.bottom,gap:8}}>
  {[notice,problem,trouble].filter(Boolean).map(text=><Notice key={text}>{text}</Notice>)}
  <NoteComposer open={noting} show={jot} hidden={!data} {...where}/>
- <ChatTools {...where} role={role} name={named??''} linked={!!view} reply={data?.reply} locked={sending||unconfirmed} draft={draft} write={edit} lead={view}/>
- {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{view&&jotter}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
- <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:view?side?6:4:18,backgroundColor:color.them},lift]}>{view&&jotter}
+ <ChatTools {...where} role={role} name={named??''} linked={!!view} reply={data?.reply} panel={tool} open={pickTool} note={()=>jot(true)} draft={draft} write={edit} lead={view}/>
+ {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{plus}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
+ <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:side?6:4,backgroundColor:color.them},lift]}>{plus}
  <TextInput accessibilityLabel="Reply" placeholder="Message" placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
    onContentSizeChange={e=>grow(Math.min(132,Math.max(24,e.nativeEvent.contentSize.height)))} onKeyPress={e=>{const key=e.nativeEvent as unknown as {key:string,shiftKey?:boolean,isComposing?:boolean};if(Platform.OS==='web'&&side&&key.key==='Enter'&&!key.shiftKey&&!key.isComposing){e.preventDefault();if(ready)void send()}}}
    style={{flex:1,minWidth:0,height:draft?tall:24,marginVertical:8,padding:0,fontSize:side?15:16,lineHeight:22,color:color.ink,outlineWidth:0,textAlignVertical:'center'}}/>{side&&go}</View>

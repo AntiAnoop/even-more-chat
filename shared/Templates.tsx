@@ -5,7 +5,8 @@ import {requestId} from './crm'
 import {View} from 'react-native'
 import {badBraces,goodLink,languages,placeholders,starters,templates,words,type Button,type Template} from './marketing'
 import {FooterField,Framed,HeaderChoice,badHeader,line} from './TemplateHeader'
-import {IconTap,Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
+import {useBar} from './Shell'
+import {Body,Card,Choice,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
 
 type Draft=Pick<Template,'name'|'language'|'category'|'body'|'samples'|'buttons'|'header'|'footer'>
 const blank:Draft={name:'',language:'en',category:'marketing',body:'',samples:{},buttons:[],header:{type:'none'},footer:''}
@@ -19,10 +20,11 @@ export default function Templates({client,workspace,denied}:Scope){
    list.reload();return done
  }
  const open=(draft:Draft)=>edit({id:requestId(),version:null,draft})
+ useBar(editing?{}:{refresh:list.reload,refreshLabel:'Refresh Templates'})
  if(editing)return <Editor scope={{client,workspace,denied}} key={editing.id} start={editing.draft} busy={busy} problem={problem} close={()=>edit(null)} save={async d=>{
    if(await send('save_template',{template:editing.id,expected:editing.version,template_name:d.name,lang:d.language,kind:d.category,message:d.body,examples:d.samples,choices:d.buttons,top:d.header,bottom:d.footer}))edit(null)
  }}/>
- return <><Row between><Tap label="New template" tone="primary" press={()=>open(blank)}/><IconTap icon="refresh" label="Refresh Templates" press={list.reload}/></Row>
+ return <><Row><Tap label="New template" tone="primary" press={()=>open(blank)}/></Row>
  <Muted>Review is simulated here. Real templates need approval from Meta.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {list.failed?<Notice>Could not load templates. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
@@ -44,12 +46,13 @@ function Editor({scope,start,busy,problem,close,save}:{scope:Pick<Scope,'client'
  const badButtons=d.buttons.some(b=>!b.text.trim()||/[{}]/.test(b.text)||(b.type==='link'&&!goodLink(b.url.trim())))||new Set(labels).size<labels.length
  const change=(i:number,next:Button)=>set({...d,buttons:d.buttons.map((b,n)=>n===i?next:b)})
  const example=names.reduce((text,n)=>text.split(`{{${n}}}`).join(d.samples[n]?.trim()||`[${words(n)}]`),d.body)
- return <><Row><Tap label="Back to Templates" disabled={busy} press={close}/></Row><Title>{shown.current?'Edit template':'New template'}</Title>
+ useBar({title:shown.current?'Edit template':'New template',back:close,backLabel:'Back to Templates',locked:busy})
+ return <>
  {!!problem&&<Notice>{problem}</Notice>}
  <Card><Field label="Template name" placeholder="fee_reminder" autoCapitalize="none" maxLength={60} editable={!busy} value={d.name} onChangeText={v=>set({...d,name:v.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_/,'')})}/>
  <Body strong>Type</Body><Row>{(['marketing','utility'] as const).map(c=><Tap key={c} label={c==='marketing'?'Marketing':'Utility'} selected={d.category===c} disabled={busy} press={()=>set({...d,category:c})}/>)}</Row>
  <Muted>Offers and promotions are always marketing. Utility is only for things the customer already asked for or booked.</Muted>
- <Body strong>Language</Body><Row>{languages.map(([id,label])=><Tap key={id} label={label} selected={d.language===id} disabled={busy} press={()=>set({...d,language:id})}/>)}</Row>
+ <Choice label="Language" value={d.language} options={languages} disabled={busy} pick={id=>set({...d,language:id})}/>
  <HeaderChoice {...scope} header={d.header} busy={busy} change={header=>set(now=>({...now,header}))}/>
  <Field label="Message" placeholder="Hello {{name}}, ..." multiline maxLength={1024} editable={!busy} value={d.body} onChangeText={body=>set({...d,body})} style={{minHeight:120,textAlignVertical:'top'}}/>
  <Muted>{'Put changing words in double braces, for example {{name}} or {{course}}.'}</Muted>

@@ -67,6 +67,20 @@ export function Field({label,style,...rest}:TextInputProps & {label:string}){
  <TextInput accessibilityLabel={label} placeholderTextColor={color.muted} {...rest} onFocus={()=>focus(true)} onBlur={()=>focus(false)}
    style={[{minHeight:48,borderWidth:on?2:1,borderColor:on?color.green:color.field,borderRadius:12,paddingHorizontal:on?13:14,paddingVertical:on?11:12,fontSize:16,backgroundColor:'transparent',color:color.ink,outlineWidth:0},ease,style]}/></View>
 }
+// On or off. The whole row can be pressed.
+export function Switch({label,help,on,set,disabled=false}:{label:string,help?:string,on:boolean,set:(on:boolean)=>void,disabled?:boolean}){
+ return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{checked:on,disabled}} aria-checked={on} disabled={disabled} onPress={()=>set(!on)} style={{flexDirection:'row',alignItems:'center',gap:16,minHeight:44,opacity:disabled?.6:1}}>
+ <View style={{flex:1,minWidth:0,gap:4}}><Text style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{label}</Text>{!!help&&<Muted>{help}</Muted>}</View>
+ <View style={[{width:44,height:26,borderRadius:13,padding:3,backgroundColor:on?color.accent:color.field,alignItems:on?'flex-end':'flex-start'},ease]}><View style={{width:20,height:20,borderRadius:10,backgroundColor:'#ffffff'}}/></View></Pressable>
+}
+// One choice from a longer list. Closed, it looks like a field with the choice in it.
+export function Choice({label,hint=label,value,options,pick,disabled=false}:{label:string,hint?:string,value:string,options:readonly (readonly [string,string])[],pick:(value:string)=>void,disabled?:boolean}){
+ const [open,show]=useState(false),name=options.find(o=>o[0]===value)?.[1]??value
+ return <View style={{gap:6}}><Text style={{fontSize:14,fontWeight:'500',color:open?color.green:color.muted}}>{label}</Text>
+ <View style={{borderWidth:1,borderColor:open?color.green:color.field,borderRadius:12,overflow:'hidden'}}>
+ <Pressable accessibilityRole="button" accessibilityLabel={`${hint}: ${name}`} accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={()=>show(!open)} android_ripple={ripple()} style={state=>[{flexDirection:'row',alignItems:'center',minHeight:46,paddingHorizontal:14,gap:8,backgroundColor:over(state)?color.hover:'transparent',opacity:disabled?.6:1},ease]}><Text style={{flex:1,fontSize:16,color:color.ink}}>{name}</Text><Icon name={open?'up':'down'} tint={color.muted}/></Pressable>
+ {open&&options.map(([id,text])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={hint+' '+text} accessibilityState={{selected:id===value,disabled}} disabled={disabled} onPress={()=>{show(false);if(id!==value)pick(id)}} android_ripple={ripple()} style={state=>[{flexDirection:'row',alignItems:'center',minHeight:44,paddingHorizontal:14,borderTopWidth:1,borderColor:color.line,backgroundColor:state.pressed||over(state)?color.hover:'transparent'},ease]}><Text style={{flex:1,fontSize:15,color:id===value?color.green:color.ink,fontWeight:id===value?'500':'400'}}>{text}</Text>{id===value&&<Icon name="check" size={20} tint={color.green}/>}</Pressable>)}</View></View>
+}
 export function Search({label,...rest}:TextInputProps & {label:string}){
  const [on,focus]=useState(false)
  return <View style={{flexDirection:'row',alignItems:'center',gap:12,height:40,borderRadius:20,paddingHorizontal:on?11:12,borderWidth:on?2:1,borderColor:on?color.accent:color.soft,backgroundColor:on?color.white:color.soft}}><Icon name="search" size={20} tint={on?color.green:color.muted}/>

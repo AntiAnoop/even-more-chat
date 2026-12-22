@@ -33,7 +33,7 @@ export default function Leads({open,show,message,...scope}:Scope & {open:string,
  <Chips>{['',...config.stages.map(s=>s.name)].map(s=><Tap key={s} style={chipSize} label={s||'All'} hint={s?'Show '+s:'Show all stages'} selected={stage===s} press={()=>{filter(s);skip(0)}}/>)}</Chips>
  {!items.length&&<Empty icon="leadsLine" title={search||stage?'No matching leads':'No leads yet'} help={search||stage?'Try another search or stage.':role==='analyst'||staffed&&!owner?'Leads you can access appear here.':'Add a made-up lead to try the workspace.'}/>}
  {items.map(l=><Item key={l.id} avatar title={l.name} label={'Open lead '+l.name} selected={l.id===open} press={()=>show(l.id)} end={<Pill label={l.stage}/>}
-   detail={<>{(owner||l.phone)&&<Muted lines={1}>{[l.phone,owner&&address(l.assigned)].filter(Boolean).join(' · ')}</Muted>}{l.next_due&&<Text style={{fontSize:13,color:late(l.next_due)?color.red:color.amber}}>{dueText(l.next_due)}</Text>}</>}/>)}
+   detail={<>{(owner||l.phone)&&<Muted lines={1}>{[l.phone,owner&&address(l.assigned).split('@')[0]].filter(Boolean).join(' · ')}</Muted>}{l.next_due&&<Text style={{fontSize:13,color:late(l.next_due)?color.red:color.amber}}>{dueText(l.next_due)}</Text>}</>}/>)}
  <View style={{padding:16}}><Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-size)}/>:<View/>}{list.data.length>size&&<Tap label="Next" press={()=>skip(offset+size)}/>}</Row></View></>,
  fab)
  const detail=open?<Lead key={open} {...scope} id={open} config={config} members={members} back={()=>show('')} message={message}/>:adding?<Screen title="New lead" back={()=>add(false)} backLabel="Back to Leads"><NewLead choose={owner} agents={members.filter(m=>m.member_role==='agent')} busy={busy} create={async args=>{

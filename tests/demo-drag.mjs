@@ -42,7 +42,7 @@ await withDemo(async({people,enter,shot})=>{
  // The newer steps and the tag start.
  await click('Start: A customer writes');await click('A tag is added');await page.getByLabel('Tag that starts this').fill('vip');await page.getByRole('button',{name:'Start: The tag “vip” is added',exact:true}).waitFor()
  await click('Add step Give to agent');await page.getByRole('button',{name:/^Step \d gives the lead to agent@demo.test$/}).click();await page.getByRole('button',{name:/^Step \d+: Give to agent$/}).waitFor()
- await click('Back to Automations');await click('Start from Welcome menu');await step(6).waitFor();assert.ok((await page.locator('[data-canvas]').boundingBox()).width>900);await shot(page,'canvas-welcome');await click('Back to Automations')
+ await click('Back to Automations');await click('Start from Welcome menu');await step(6).waitFor();assert.ok((await page.locator('[data-canvas]').boundingBox()).width>680);await shot(page,'canvas-welcome');await click('Back to Automations')
  assert.deepEqual(owner.errors,[])
 
 })

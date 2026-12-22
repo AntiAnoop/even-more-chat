@@ -4,6 +4,7 @@ import {z} from 'zod'
 import Icon from './Icon'
 import {Bar,meter} from './Usage'
 import {useLoad,type Session} from './data'
+import {useBar} from './Shell'
 import {Body,Card,Heading,Item,Muted,Notice,Row,Tap,color} from './ui'
 
 const count=z.number().int().nonnegative()
@@ -16,11 +17,12 @@ const guide:Record<typeof steps[number],[string,string,string]>={
 const list={padding:0,paddingVertical:8,gap:0},inset={paddingHorizontal:16,paddingVertical:8}
 export default function Home({client,workspace,go}:Session & {go:(page:string)=>void}){
  const page=useLoad(async()=>overview.parse((await client.rpc('home_overview',{workspace}).throwOnError()).data),workspace),h=page.data
+ useBar({refresh:page.reload,refreshLabel:'Refresh Home'})
  if(page.failed)return <Notice>Could not load Home. Refresh to check your access.</Notice>
  if(!h)return <Muted>Loading…</Muted>
  const today:[string,number|null,string][]=[['Chats waiting for a reply',h.waiting,'Chats'],['Overdue follow-ups',h.overdue,'Tasks'],['Follow-ups due today',h.due,'Tasks'],['New leads today',h.fresh,'Leads']]
  const setup=h.setup,done=setup?steps.filter(s=>setup[s]).length:0
- return <><Card style={list}><View style={inset}><Row between><Heading>Today</Heading><Tap tone="quiet" label="Refresh" hint="Refresh Home" press={page.reload}/></Row></View>
+ return <><Card style={list}><View style={inset}><Heading>Today</Heading></View>
  {today.map(([label,n,to])=>n!==null&&<Item key={label} title={label} label={`${label}: ${n}`} press={()=>go(to)} end={<Text style={{fontSize:22,lineHeight:28,fontWeight:'600',color:!n?color.muted:label.startsWith('Overdue')?color.red:color.ink}}>{n}</Text>}/>)}</Card>
  {h.sending&&<Card><Row between><Heading>Messages today</Heading><Body strong>{h.sending.left+' left'}</Body></Row>
  {h.sending.limit!==null&&<Bar used={h.sending.used} held={h.sending.held} limit={h.sending.limit}/>}

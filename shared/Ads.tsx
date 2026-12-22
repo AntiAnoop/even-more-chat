@@ -5,7 +5,8 @@ import type {Scope} from './Leads'
 import {staff,type Member} from './Team'
 import {loadConfig,requestId,type Config} from './crm'
 import {useAction,useLoad} from './data'
-import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,when} from './ui'
+import {useBar} from './Shell'
+import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,when} from './ui'
 
 const overview=z.object({
  forms:z.array(z.object({id:z.uuid(),name:z.string(),assignee:z.uuid().nullable(),enabled:z.boolean(),version:z.number(),leads:z.number(),answers:z.record(z.string(),z.string()).default({})})),
@@ -35,8 +36,9 @@ export default function Ads({client,workspace,denied}:Scope){
    if(await act(async()=>{await client.rpc('practice_ad_chat',{workspace,request:request.current}).throwOnError()}))request.current=requestId()
    page.reload()
  }
+ useBar({refresh:page.reload,refreshLabel:'Refresh Meta ads'})
  const data=page.data,name=(id:string|null)=>id?data?.agents.find(a=>a.member_id===id)?.address??'an agent who left':'nobody yet'
- return <><Row between><Tap tone="primary" label="Add a form" disabled={busy||!data} press={()=>edit('new')}/><IconTap icon="refresh" label="Refresh Meta ads" press={page.reload}/></Row>
+ return <><Row><Tap tone="primary" label="Add a form" disabled={busy||!data} press={()=>edit('new')}/></Row>
  <Muted>People who fill in your Facebook or Instagram ad form become leads here, and so do people who start a WhatsApp chat from an ad. Practice mode: this is not connected to Meta yet.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {page.failed?<Notice>Could not load your ad forms. Refresh to check your access.</Notice>:!data?<Muted>Loading…</Muted>:<>
