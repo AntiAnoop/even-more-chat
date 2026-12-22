@@ -18,3 +18,4 @@ Append issues with reproduction, affected requirement, evidence, severity, owner
 ## Current checkpoint supersedes baseline
 P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
 GitHub returned 403 for private branch protection. Manual PR review required. Mobile sessions are memory-only, local email is auto-confirmed, and the synthetic inbox is separate.
+PR #2 supersedes local auto-confirm and memory-only native limitations. Device verification, realtime invalidation, invitation throttling and expanded roles remain open.
