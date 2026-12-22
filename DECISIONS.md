@@ -18,3 +18,4 @@ For a new ADR create docs/adr/NNN-short-title.md from template.md, state superse
 
 ## Current checkpoint supersedes baseline
 P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
+P1B uses opt-in loopback Supabase public keys and no persistent login. Expo 58 bundled versions and pinned overrides resolve the baseline audit. Re-evaluate plist, esbuild and minimatch overrides on upgrades. Do not use local auto-confirm on hosted systems.

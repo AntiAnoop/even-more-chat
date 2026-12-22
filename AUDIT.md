@@ -13,3 +13,7 @@ Both briefs matched byte for byte (SHA-256 3FB5A93D76E4DF186435DD44BB7200E6E3E49
 ## Scope
 
 P1A local bootstrap and part of P1B/P1C implemented. Team invitations, full CRM, campaigns, bot flows, integrations, operator console, billing observations and release operations remain on the original roadmap. P0 remains open. P2–P8 are unimplemented. No external account changes or charges.
+
+## P1B update, 22 December 2026
+
+Supersedes the baseline dependency counts. Expo 58 with the SDK React and React Native versions, plus esbuild, minimatch and plist overrides, produced zero reported pnpm audit advisories on a clean install. Recheck overrides with each upgrade. Native exports passed, but Apple build tooling still requires verification. Review docs/dependency-audit.json. The separate Supabase client covers only local test accounts, demo workspace management and activation requests. It does not authorize the synthetic inbox. See HANDOFF.md.
