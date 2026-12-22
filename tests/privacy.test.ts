@@ -1,0 +1,59 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {demoDatabase,people} from '../server/demo.ts'
+import {simulatorRound} from '../server/automation.ts'
+
+test('an owner can export or erase one lead, and STOP survives',async()=>{
+ const {db,call,workspace:w}=await demoDatabase(),{owner,manager,agent}=people
+ const find=(name:string)=>call<string>(owner,'(select id from leads where name=$1)',[name])
+ const version=async(id:string)=>(await db.query<{version:number}>('select version from public.leads where id=$1',[id])).rows[0].version
+ const add=(id:string,name:string,number:string|null)=>call(owner,'capture_lead($1,$2,$3,$4,null,null)',[w,id,name,number])
+ const consent=(id:string)=>call<string>(owner,'lead_consent($1,$2)',[w,id])
+ // Reads every table that belongs to a workspace, so data added by later migrations is checked too.
+ const holding=async(text:string)=>{
+   const {rows}=await db.query<{t:string}>("select format('%I.%I',n.nspname,c.relname) t from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind='r' and n.nspname in ('public','crm_fake')")
+   const found:string[]=[]
+   for(const {t} of rows)if((await db.query<{n:number}>(`select count(*)::int n from ${t} x where to_jsonb(x)::text like '%'||$1||'%'`,[text])).rows[0].n)found.push(t)
+   return found.sort()
+ }
+ try{
+ const mira=await find('Mira Example'),number='+919811112222',thread=await call<string>(owner,"(select thread_id from demo_inbox($1) where lead_name='Mira Example')",[w])
+ await db.query('update public.leads set phone=$2 where id=$1',[mira,number])
+ await call(agent,'add_note($1,$2,$3,$4)',[w,mira,randomUUID(),'zebra-note'])
+ await call(agent,'add_task($1,$2,$3,$4,$5)',[w,mira,randomUUID(),'zebra-task',new Date().toISOString()])
+ await call(agent,'record_consent($1,$2,$3,true,$4)',[w,mira,randomUUID(),'zebra-proof'])
+ await call(agent,'demo_reply($1,$2,$3,$4)',[w,thread,randomUUID(),'zebra-reply'])
+ for(const who of [manager,agent]){
+   await assert.rejects(call(who,'export_lead($1,$2)',[w,mira]),{code:'42501'})
+   await assert.rejects(call(who,'erase_lead($1,$2,$3)',[w,mira,await version(mira)]),{code:'42501'})
+ }
+ // Nothing is removed while a reply is waiting to go out, or when the lead has changed.
+ await assert.rejects(call(owner,'erase_lead($1,$2,$3)',[w,mira,await version(mira)]),{code:'55006'})
+ await simulatorRound(db)
+ await assert.rejects(call(owner,'erase_lead($1,$2,$3)',[w,mira,99]),{code:'P0001'})
+ const file=JSON.stringify(await call(owner,'export_lead($1,$2)',[w,mira]))
+ for(const part of [number,'Mira Example','zebra-note','zebra-task','zebra-proof','zebra-reply','BBA admissions'])assert.ok(file.includes(part),part)
+ assert.ok(!file.includes('Arjun'))
+ assert.ok((await holding('zebra-')).length>=4)
+ const others=(await db.query<{n:number}>("select count(*)::int n from crm_fake.inbound where body<>'[erased]'")).rows[0].n
+ const mine=(await db.query<{n:number}>('select count(*)::int n from crm_fake.messages where thread_id=$1',[thread])).rows[0].n
+ await call(owner,'erase_lead($1,$2,$3)',[w,mira,await version(mira)])
+ for(const part of ['zebra-',number,'Mira Example'])assert.deepEqual(await holding(part),[],part)
+ // Only IDs remain: the tombstone and the owner's history.
+ assert.deepEqual(await holding(mira),['crm_fake.erased_leads','public.access_history'])
+ assert.equal((await db.query<{n:number}>("select count(*)::int n from crm_fake.inbound where body<>'[erased]'")).rows[0].n,others-mine)
+ // Repeating is safe, and the same ID cannot come back.
+ await call(owner,'erase_lead($1,$2,0)',[w,mira]);await assert.rejects(add(mira,'Mira Example',number),{code:'22023'})
+ const again=randomUUID();await add(again,'New Mira',number);assert.equal(await consent(again),'unknown')
+ // Kabir sent STOP. A new record with the same number is still stopped, in this workspace only.
+ const kabir=await find('Kabir Example'),blocked='+919833334444'
+ await db.query('update public.leads set phone=$2 where id=$1',[kabir,blocked]);assert.equal(await consent(kabir),'stopped')
+ await call(owner,'erase_lead($1,$2,$3)',[w,kabir,await version(kabir)])
+ const back=randomUUID();await add(back,'Kabir Again',blocked);assert.equal(await consent(back),'stopped')
+ await assert.rejects(call(owner,'record_consent($1,$2,$3,true,$4)',[w,back,randomUUID(),'Signed form']),{code:'22023'})
+ // Consent evidence for everyone else is still immutable.
+ await call(owner,'record_consent($1,$2,$3,true,$4)',[w,again,randomUUID(),'Signed form'])
+ await assert.rejects(db.query('delete from public.consent_events'),{code:'42501'})
+ }finally{await db.close()}
+})

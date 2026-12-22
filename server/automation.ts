@@ -1,5 +1,6 @@
 import {dispatchReplies,type Db} from './fake-provider.ts'
 import {dispatchCampaigns} from './campaigns.ts'
+import {deliverWebhooks} from './webhooks.ts'
 
 // Each event and each run advances in its own transaction.
 export async function runAutomations(db:Db,limit=50){
@@ -17,9 +18,10 @@ export async function runAutomations(db:Db,limit=50){
  for(const r of rows)await db.query('select crm_fake.advance_run($1,$2,null)',[r.tenant_id,r.id])
  return {events,advanced:rows.length}
 }
-// People first, then automations, then campaigns.
+// Automations, then replies, campaigns and webhooks. Webhooks use the simulated sender, so nothing leaves this machine.
 export async function simulatorRound(db:Db){
  const automations=await runAutomations(db)
  const replies=await dispatchReplies(db)
- return {...replies,automations,campaigns:await dispatchCampaigns(db)}
+ const campaigns=await dispatchCampaigns(db)
+ return {...replies,automations,campaigns,webhooks:await deliverWebhooks(db)}
 }

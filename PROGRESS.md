@@ -12,6 +12,7 @@ Edit this table in place after each task. Per-change detail is in Git history an
 | P2 live connection | Not started | Blocked by P0 and owner approval |
 | P3 CRM and team | Tested local | Pipelines, custom fields, search, notes, follow-ups, activity (PR 24), consent records, CSV import and export. Missing: merge review for duplicate leads, conversation notes and resolve, file picker on phones (paste works), physical-device check |
 | P4 Campaigns and bots | Tested local | Templates with simulated review; campaigns with preview, snapshot, schedule, pause, cancel and quota; automation and chatbot builder with test runs, versions and human takeover. Missing: media and buttons in templates, template steps in automations, drag-and-drop canvas, workspace time zone |
-| P5 to P8 | Not started | See ROADMAP.md |
+| P5 Reports and integrations | In progress | Role-scoped reports, lead API keys and signed webhooks (simulated sending only), and per-lead export and erasure (all tested local). Missing: live webhook test, delivery log clean-up, closing a whole workspace, automatic retention, Meta Lead Ads (blocked on P0) |
+| P6 to P8 | Not started | See ROADMAP.md |
 
 Statuses: not started / in progress / implemented-unverified / tested-local / verified-staging / approved-live / blocked. A mock UI is not a production feature.
