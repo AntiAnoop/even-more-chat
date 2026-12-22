@@ -33,3 +33,4 @@ jobs:
           npx -y supabase@3.7.0 start -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
           export LOCAL_ANON_KEY="$(npx -y supabase@3.7.0 status -o json | jq -r '.ANON_KEY // .PUBLISHABLE_KEY')"
           node tests/local-auth.mjs
+      - run: bash tests/capacity-ci.sh
