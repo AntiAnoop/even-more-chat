@@ -8,13 +8,15 @@ import {simulatorRound,tidy} from './automation.ts'
 // Signed-in demo without Docker. It runs the real migrations in memory and
 // imitates only the Supabase calls this app makes. It is NOT an auth server:
 // any password works, so it binds to loopback and holds made-up data only.
-export const people={owner:'owner@demo.test',manager:'manager@demo.test',agent:'agent@demo.test',analyst:'analyst@demo.test'}
+export const people={owner:'owner@demo.test',manager:'manager@demo.test',agent:'agent@demo.test',analyst:'analyst@demo.test',operator:'operator@demo.test'}
+// Owners of the made-up workspaces that wait for the operator.
+export const applicants={sunrise:'sunrise@demo.test',lotus:'lotus@demo.test'}
 const ident=/^[a-z_]+$/
 const root=new URL('../supabase/migrations/',import.meta.url)
 
 export async function demoDatabase(){
  const db=new PGlite()
- const ids=Object.fromEntries(Object.values(people).map(email=>[email,randomUUID()])) as Record<string,string>
+ const ids=Object.fromEntries([...Object.values(people),...Object.values(applicants)].map(email=>[email,randomUUID()])) as Record<string,string>
  await db.exec(`create role authenticated;create role anon;create schema auth;
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
  create function auth.jwt() returns jsonb language sql stable as $$select '{"aal":"aal2"}'::jsonb$$;
@@ -49,6 +51,18 @@ export async function demoDatabase(){
    await db.query('update crm_fake.threads set lead_id=$1 where contact=$2',[lead,contact])
  }
  return {db,ids,as,call,workspace:w}
+}
+
+// Kept out of demoDatabase, so other tests see one workspace.
+export async function operatorDemo({db,ids,call}:Awaited<ReturnType<typeof demoDatabase>>){
+ await db.query('insert into crm_fake.operators(user_id) values($1)',[ids[people.operator]])
+ const waiting:string[]=[]
+ for(const [who,name,leads] of [[applicants.sunrise,'Sunrise Tuition',['Tara Example','Dev Example']],[applicants.lotus,'Lotus Dental',[]]] as const){
+   const w=await call(who,'create_workspace($1)',[name])
+   for(const lead of leads)await call(who,'capture_lead($1,$2,$3,null,null,null)',[w,randomUUID(),lead])
+   await call(who,'request_activation($1)',[w]);waiting.push(w)
+ }
+ return waiting
 }
 
 async function read(req:IncomingMessage){
@@ -98,6 +112,7 @@ async function rpc(tx:Transaction,name:string,body:Record<string,unknown>){
 
 export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every=2500}={}){
  const demo=await demoDatabase()
+ await operatorDemo(demo)
  const sessions=new Map<string,string>()
  const account=(email:string)=>({id:demo.ids[email],email,email_confirmed_at:new Date().toISOString(),aud:'authenticated',app_metadata:{},user_metadata:{}})
  const server=http(async(req,res)=>{

@@ -29,6 +29,8 @@ export function useAction(denied:()=>void){
        code==='23503'?'Some leads still use a stage you removed. Choose where they should go.':
        code==='23505'?'Two items have the same name. Use different names.':
        code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
+       code==='RS001'?'Sending is paused for this workspace. The owner can see why in More.':
+       code==='RS002'?'All five places are taken.':
        code==='55006'?'A message to this person is still being sent. Try again in a minute.':
        code==='22023'||code==='23514'?'Some details are not valid. Check them and try again.':
        'Could not confirm the change. Check the latest version before trying again.')
