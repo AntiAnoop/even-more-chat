@@ -1,0 +1,37 @@
+# Credentials (track template only)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+credentials.json
+service-account*.json
+# Build, installs and local dev state
+node_modules/
+.expo/
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+Thumbs.db
+supabase/.temp/
+supabase/.branches/
+playwright-report/
+test-results/
+# Dumps/backups/exports and local-only
+*.dump
+*.backup
+backups/
+exports/
+local-data/
+.claude/settings.local.json
+CLAUDE.local.md
+*.sqlite*
+/whatsapp-crm.zip

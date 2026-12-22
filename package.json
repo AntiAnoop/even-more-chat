@@ -1,0 +1,29 @@
+{
+  "name": "whatsapp-crm",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "vite web --host 127.0.0.1",
+    "api": "node server/api.ts",
+    "check": "tsc && node --test tests/*.test.ts && vite build web",
+    "mobile": "expo start"
+  },
+  "main": "mobile/index.tsx",
+  "dependencies": {
+    "expo": "54.0.33",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-web": "0.21.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
+    "@types/node": "24.10.1",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
+    "typescript": "5.9.3",
+    "vite": "8.4.5"
+  }
+}

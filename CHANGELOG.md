@@ -1,0 +1,10 @@
+# Changelog
+
+## v1.4 — 22 Dec 2026 (documentation only)
+- Unified Codex/Claude Code A–Z implementation handoff with canonical latest free-forever/direct-provider payment model.
+- Added root agent instructions, roadmap, phase/handoff and test evidence files, Git hygiene and ADR template.
+- Preserved prior v1.3 sample prototype and spec for historical UX and source context.
+- No production or local application implementation, native binary, provider approval, paid action or deployment performed.
+
+## Current checkpoint supersedes baseline
+P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
