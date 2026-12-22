@@ -53,3 +53,7 @@ shared/restore.ts, shared/Root.tsx and tests/restore.test.ts preserve the native
 PR9 merged c1e64ab. P1C feature/p1c-ingest underway. Migration 008, server/fake-hook.ts and tests/ingest.test.ts pass focused replay and rollback checks. Next wire bounded loopback HTTP endpoint with isolated local storage and run npm run check before PR.
 P1C loopback files in feature/p1c-ingest. npm run fake:ingest replays one signed event ten times on 127.0.0.1:4782 and persists under ignored local-data/fake-messages. Next add HTTP failure tests, README and PR.
 P1C feature/p1c-ingest ready for CI. All 12 tests and web build passed. tests/hook-http.test.ts verifies chunked size limits, invalid signatures, host and origin checks, malformed JSON, failure and retry. Next verify PR then add lease tokens, expired claim recovery and durable idempotent processing for queued text and opt-outs. Keep fake-only.
+
+## P1C local worker, based on a9c8d62
+
+PR10 passed and merged. Branch feature/p1c-worker. Migration 009, server/drain.ts, server/local-hook.ts and tests/worker.test.ts implement synthetic claim and finish with 30-second leases and priority opt-outs. npm run fake:worker processed two persisted events on the first run and zero on the second. Both reported two messages, zero pending. npm run check passed 13 tests and web build. Check PR before merging. Next: bounded retries, lease renewal, failed-job visibility and fair tenant scheduling. No live workloads.
