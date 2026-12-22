@@ -21,4 +21,8 @@ For a new ADR create docs/adr/NNN-short-title.md from template.md, state superse
 ## Working defaults
 - Local confirmations use Mailpit. Agent codes are bound to the confirmed address. Web sessions stay in memory and native refresh tokens use SecureStore.
 - One team identifier per membership. 20 invitations per issuer per rolling ten minutes, including cancelled ones. This is abuse protection, not a commercial limit.
-- Re-check the plist, esbuild and minimatch overrides on every upgrade.
+- Re-check the css-select, css-what, domutils, plist, esbuild and minimatch overrides on every upgrade.
+- Team notes in a chat have their own table and response list, so sending, limits, bots and reports cannot pick them up. Removed notes keep an empty row to block retries.
+- Template pictures stay in a private Postgres table and can move to Supabase Storage later. Exports name them by ID.
+- Messages without a chat share the outbound queue. No conversation is invented for them.
+- Workspace data requires a password sign-in. Session level is read from Auth on every check.
