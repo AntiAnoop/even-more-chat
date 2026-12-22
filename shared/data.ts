@@ -32,6 +32,7 @@ export function useAction(denied:()=>void){
        code==='RS001'?'Sending is paused for this workspace. The owner can see why in More.':
        code==='RS002'?'All five places are taken.':
        code==='55006'?'A message to this person is still being sent. Try again in a minute.':
+       code==='54000'?'The limit is reached. Nothing was added.':
        code==='22023'||code==='23514'?'Some details are not valid. Check them and try again.':
        'Could not confirm the change. Check the latest version before trying again.')
      return false

@@ -25,8 +25,19 @@ export async function tidy(db:Db){
  const {deleted}=(await db.query<{deleted:string|null}>('select crm_fake.delete_closed() deleted')).rows[0]
  return {cleaned,deleted}
 }
-// Automations, then replies, campaigns and webhooks. Webhooks use the simulated sender, so nothing leaves this machine.
+// Turns stored incoming messages into chats. A failed one is retried later.
+async function receive(db:Db,limit=50){
+ for(let i=0;i<limit;i++){
+   const job=(await db.query<{workspace:string,job:string,token:string}>('select * from crm_fake.claim_next()')).rows[0]
+   if(!job)return
+   const args=[job.workspace,job.job,job.token]
+   await db.query('select crm_fake.finish($1,$2,$3)',args).catch(()=>db.query('select crm_fake.fail_job($1,$2,$3)',args))
+ }
+}
+// Incoming messages and delivery reports first, then automations, replies, campaigns and webhooks. Webhooks use the simulated sender, so nothing leaves this machine.
 export async function simulatorRound(db:Db){
+ await receive(db)
+ await db.query('select crm_fake.simulate_progress(100)')
  const automations=await runAutomations(db)
  const replies=await dispatchReplies(db)
  const campaigns=await dispatchCampaigns(db)

@@ -35,3 +35,7 @@ Reset a forgotten password with an e-mailed code. Recover a lost authenticator w
 Closer WhatsApp look: its exact colours, lighter text, thin outlines, floating message box, coloured profile pictures, icon-only side bar and smooth movement.
 Meta ad leads in practice mode: forms with an agent for new leads, results by campaign, and the ad shown on each lead.
 Fixed: switching to another tab or app, or opening a phone's file picker, no longer throws away an import, reply or form. Import also reads semicolon files and more phone formats, and says what to do next.
+Delivered and read ticks, and a clear "Not delivered" (simulated). Campaigns show how many were delivered and read.
+Meta ads (practice): people who start a chat from an ad become leads, and extra form answers can fill your own fields.
+Usage: settle campaign and automation messages that were never confirmed.
+Template pictures lose hidden details such as location. Android follows the phone's dark mode.

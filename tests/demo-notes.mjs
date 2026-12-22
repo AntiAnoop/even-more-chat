@@ -26,7 +26,7 @@ await withDemo(async({demo,people,enter,shot})=>{
  await agent.click('Try saving note again');await page.getByText('Call after six',{exact:true}).waitFor()
  await agent.click('Refresh messages');assert.equal(await count("crm_fake.thread_notes where body='Call after six'"),1)
  // Notes and messages share one time order.
- await agent.click('Send reply');await page.getByLabel(/^Accepted by simulator/).first().waitFor()
+ await agent.click('Send reply');await page.getByLabel(/^(Accepted by simulator|Delivered|Read)/).first().waitFor()
  const text=await page.locator('body').innerText(),at=['BBA admissions','Father pays','Call after six','Reply draft'].map(t=>text.indexOf(t));assert.deepEqual(at,[...at].sort((a,b)=>a-b));assert.ok(at[0]>=0)
  await agent.fits();await shot(page,'notes-phone')
  // Removing asks first.

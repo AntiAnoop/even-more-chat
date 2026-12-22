@@ -24,7 +24,7 @@ await withDemo(async({demo,people,enter})=>{
  const reply=page.getByLabel('Reply',{exact:true});await reply.fill('Half written');await away();await reply.waitFor();assert.equal(await reply.inputValue(),'Half written')
  let calls=0;page.on('request',r=>{if(r.url().includes('/rpc/'))calls++})
  await flip(page,'hidden');await page.waitForTimeout(500);calls=0;await page.waitForTimeout(16000);assert.equal(calls,0);await flip(page,'visible')
- await owner.click('Send reply');await page.getByLabel(/^Accepted by simulator/).first().waitFor()
+ await owner.click('Send reply');await page.getByLabel(/^(Accepted by simulator|Delivered|Read)/).first().waitFor()
  // Access lost while away: nothing comes back.
  const agent=await enter(people.agent,360);await agent.click('Open conversation with Sana Example');await flip(agent.page,'hidden')
  await demo.call(people.owner,'remove_agent($1,$2,false)',[demo.workspace,demo.ids[people.agent]]);await flip(agent.page,'visible')

@@ -1,1 +1,1 @@
-{"expo":{"name":"Admissions Demo","slug":"admissions-demo","platforms":["ios","android"]}}
+{"expo":{"name":"Admissions Demo","slug":"admissions-demo","platforms":["ios","android"],"userInterfaceStyle":"automatic","plugins":["expo-system-ui"]}}

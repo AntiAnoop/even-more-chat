@@ -20,6 +20,8 @@ The CRM checks workflow runs these on every pull request, apart from the simulat
 
 Browser tests start through `tests/app.mjs`. They pick free ports, so they can run side by side and beside `npm run demo`. Add a new `tests/demo-<feature>.mjs` for each feature.
 
+`tests/meta.test.ts` uses made-up answers. It proves the format code, not a connection to Meta.
+
 ## Required evidence before release
 
 | Test | Required evidence before related release |
