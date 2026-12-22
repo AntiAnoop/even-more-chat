@@ -1,10 +1,10 @@
 import React,{useState} from 'react'
-import {View} from 'react-native'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {dueIn,leadCount,loadConfig,requestId,type Config} from './crm'
 import {Buttons} from './Templates'
-import {campaigns,preview as previewShape,templates,whyNot,words,type Button,type Campaign,type Preview,type Rule,type Template} from './marketing'
+import Variables from './Variables'
+import {campaigns,preview as previewShape,templates,whyNot,type Button,type Campaign,type Preview,type Rule,type Template} from './marketing'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title} from './ui'
 
 const status={draft:['Draft','warn'],scheduled:['Scheduled','warn'],running:['Sending','good'],paused:['Paused','warn'],completed:['Finished','good'],cancelled:['Cancelled','bad']} as const
@@ -61,11 +61,7 @@ function Setup({item,templates,config,busy,save}:{item?:Campaign,templates:Templ
  return <Card><Field label="Campaign name" maxLength={80} editable={!busy} value={name} onChangeText={edit}/>
  <Body strong>Template</Body><Row>{templates.map(t=><Tap key={t.id} label={t.name} hint={'Use template '+t.name} selected={template===t.id} disabled={busy} press={()=>pick(t.id)}/>)}</Row>
  {chosen&&<Card><Body>{chosen.body}</Body><Buttons list={chosen.buttons}/></Card>}
- {chosen?.variables.map(v=>{const r=rule(v),put=(next:Rule)=>set({...rules,[v]:next});return <View key={v} style={{gap:6}}><Body strong>{'Fill '+words(v)+' with'}</Body>
- <Row><Tap label="Lead name" hint={words(v)+' from lead name'} selected={r.from==='name'} disabled={busy} press={()=>put({from:'name'})}/>
- {config.fields.map(f=><Tap key={f.id} label={f.label} hint={words(v)+' from '+f.label} selected={r.from==='field'&&r.field===f.id} disabled={busy} press={()=>put({from:'field',field:f.id})}/>)}
- <Tap label="Same text for all" hint={words(v)+' same for all'} selected={r.from==='text'} disabled={busy} press={()=>put({from:'text',text:''})}/></Row>
- {r.from==='text'&&<Field label={'Text for '+words(v)} maxLength={200} editable={!busy} value={r.text} onChangeText={text=>put({from:'text',text})}/>}</View>})}
+ <Variables names={chosen?.variables??[]} rule={rule} put={(name,next)=>set({...rules,[name]:next})} fields={config.fields} busy={busy}/>
  <Body strong>Who</Body><Row>{[{id:'',name:'Any stage'},...config.stages].map(s=><Tap key={s.id} label={s.name} hint={'Audience '+s.name} selected={stage===s.id} disabled={busy} press={()=>filter(s.id)}/>)}</Row>
  <Field label="Only leads with this tag (optional)" autoCapitalize="none" maxLength={30} editable={!busy} value={tag} onChangeText={label}/>
  <Tap tone="primary" label="Save and check audience" disabled={busy||!name.trim()||!ready} press={()=>void save({title:name.trim(),template,stage:stage||null,lead_tag:tag.trim()||null,variables:Object.fromEntries((chosen?.variables??[]).map(v=>[v,rule(v)]))})}/></Card>

@@ -1,39 +1,9 @@
-import {chromium} from 'playwright-core'
-import {createServer} from 'vite'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {startDemo,people} from '../server/demo.ts'
+import {withDemo} from './app.mjs'
 
-// The real app and the real SQL together, with made-up accounts and no mocks.
-process.env.VITE_SUPABASE_PUBLISHABLE_KEY='local-demo-only'
-const demo=await startDemo({every:300})
-const web=await createServer({root:'web',server:{host:'127.0.0.1',port:5173,strictPort:true}})
-let browser
-// The simulator works in rounds, so refresh until the result appears.
-const until=async(session,refresh,found)=>{
- for(let i=0;i<60;i++){
-   await session.click(refresh)
-   try{await found().waitFor({timeout:400});return}catch{/* Not there yet */}
- }
- throw Error('Not shown after refreshing: '+found())
-}
-const shot=async(page,name)=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})}
-try{
- await web.listen()
- browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})})
- const open=async(email,width)=>{
-   const page=await browser.newPage({viewport:{width,height:800}})
-   page.setDefaultTimeout(12000)
-   const errors=[];page.on('pageerror',e=>errors.push(e.message))
-   const click=name=>page.getByRole('button',{name,exact:true}).click()
-   await page.goto('http://127.0.0.1:5173/')
-   await page.getByLabel('Email',{exact:true}).fill(email)
-   await page.getByLabel('Password').fill('anything')
-   await click('Sign in');await click('Open workspace')
-   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-   return {page,click,fits,errors}
- }
- const agent=await open(people.agent,360)
+await withDemo(async({demo,people,enter,until,shot})=>{
+ const agent=await enter(people.agent,360)
  await agent.page.getByText('Search conversations').waitFor()
  await agent.fits();await shot(agent.page,'inbox-phone')
  await agent.click('Open conversation with Mira Example')
@@ -41,10 +11,10 @@ try{
  await agent.click('Send reply')
  await agent.page.getByText(/Accepted by simulator/).waitFor()
  await agent.fits();await shot(agent.page,'thread-phone')
- await agent.click('Back to Inbox')
+ await agent.click('Back to Chats')
  await agent.click('Open conversation with Kabir Example')
  await agent.page.getByText(/This contact opted out/).waitFor()
- await agent.click('Back to Inbox')
+ await agent.click('Back to Chats')
  await agent.click('Open conversation with Riya Example')
  await agent.page.getByText(/24-hour reply window has closed/).waitFor()
  await agent.click('Leads')
@@ -70,7 +40,7 @@ try{
  await agent.click('More')
  await agent.page.getByRole('button',{name:'Sign out',exact:true}).waitFor()
  assert.equal(await agent.page.getByRole('button',{name:'Team',exact:true}).count(),0)
- const owner=await open(people.owner,1280)
+ const owner=await enter(people.owner,1280)
  await owner.click('Open conversation with Mira Example')
  await owner.page.getByText('Yes, admissions are open.').first().waitFor()
  await owner.fits();await shot(owner.page,'inbox-desktop')
@@ -139,12 +109,12 @@ try{
  await demo.db.query(`select crm_fake.ingest(h.phone,gen_random_uuid(),h.contact,'text','Hello, I need help',now()) from crm_fake.threads h
    join leads l on l.tenant_id=h.tenant_id and l.id=h.lead_id where l.name='Arjun Example'`)
  await demo.db.query('select crm_fake.finish(workspace,job,token) from crm_fake.claim_next()')
- await owner.click('Inbox');await owner.click('Open conversation with Arjun Example')
+ await owner.click('Chats');await owner.click('Open conversation with Arjun Example')
  await until(owner,'Refresh messages',()=>owner.page.getByText(/^Bot · /));await owner.page.getByText(/1. Fees/).waitFor()
  await until(owner,'Refresh messages',()=>owner.page.getByText(/Accepted by simulator/))
  await shot(owner.page,'bot-desktop')
  // Phone width for the builder.
- const manager=await open(people.manager,360)
+ const manager=await enter(people.manager,360)
  await manager.click('More');await manager.click('Automations');await manager.click('Start from After hours')
  await manager.fits();await shot(manager.page,'automation-phone')
  await owner.click('More');await owner.click('Reports')
@@ -162,14 +132,14 @@ try{
  await until(owner,'Refresh Webhooks',()=>owner.page.getByText(/Lead added · Accepted/))
  await owner.fits();await shot(owner.page,'webhooks-desktop')
  // Done moves a conversation out of the open list, and a new message brings it back.
- await owner.click('Inbox');await owner.click('Open conversation with Riya Example');await owner.click('Mark as done')
+ await owner.click('Chats');await owner.click('Open conversation with Riya Example');await owner.click('Mark as done')
  const riya=owner.page.getByRole('button',{name:'Open conversation with Riya Example'})
  await riya.waitFor({state:'detached'});await owner.click('Show done conversations');await riya.waitFor()
  await owner.fits();await shot(owner.page,'done-desktop')
  await demo.db.query(`select crm_fake.ingest(h.phone,gen_random_uuid(),h.contact,'text','One more question',now()) from crm_fake.threads h
    join leads l on l.tenant_id=h.tenant_id and l.id=h.lead_id where l.name='Riya Example'`)
  await demo.db.query('select crm_fake.finish(workspace,job,token) from crm_fake.claim_next()')
- await owner.click('Show open conversations');await until(owner,'Refresh Inbox',()=>riya)
+ await owner.click('Show open conversations');await until(owner,'Refresh Chats',()=>riya)
  // Two leads with one number become one.
  await demo.db.query("insert into leads(tenant_id,id,name,phone) select tenant_id,gen_random_uuid(),n,'+919700000001' from (select tenant_id from leads limit 1) t,unnest(array['Twin One','Twin Two']) n")
  await owner.click('More');await owner.click('Duplicate leads');await owner.click('Keep Twin One')
@@ -195,17 +165,17 @@ try{
  assert.equal(await sent(),2)
  await owner.click('More');await owner.click('Usage')
  await owner.page.getByText(/4 used today/).waitFor()
- const analyst=await open(people.analyst,360)
+ const analyst=await enter(people.analyst,360)
  await analyst.click('Open lead Mira Example')
  await analyst.page.getByText(/can view stages but not change/).waitFor()
- assert.equal(await analyst.page.getByRole('button',{name:'Inbox',exact:true}).count(),0)
+ assert.equal(await analyst.page.getByRole('button',{name:'Chats',exact:true}).count(),0)
  await analyst.click('More');await analyst.click('Reports')
  await analyst.page.getByText('All leads by stage, now').waitFor()
  assert.equal(await analyst.page.getByText('Campaign messages').count(),0)
  await analyst.fits();await shot(analyst.page,'reports-phone')
  // After the bot steps, because a person's reply keeps bots quiet for a day.
  // A reply that was never confirmed is settled by the owner, and older messages load on request.
- await owner.click('Inbox');await owner.click('Open conversation with Arjun Example')
+ await owner.click('Chats');await owner.click('Open conversation with Arjun Example')
  await owner.page.getByLabel('Reply',{exact:true}).fill('/timeout');await owner.click('Send reply')
  await owner.page.getByText(/Not confirmed/).waitFor()
  await owner.click('Settle this reply');await owner.fits();await shot(owner.page,'settle-desktop')
@@ -216,7 +186,7 @@ try{
  await owner.click('Refresh messages');await owner.click('Load older messages')
  await owner.page.getByText('Earlier 60',{exact:true}).waitFor()
  assert.equal(await owner.page.getByText(/^Earlier \d+$/).count(),60);assert.equal(await owner.page.getByRole('button',{name:'Load older messages'}).count(),0)
- await owner.click('Back to Inbox')
+ await owner.click('Back to Chats')
  // Closing comes last because it removes everyone's access.
  await owner.click('More');await owner.click('Data and closing');await owner.click('Time zone Dubai')
  // The buttons unlock once the change is stored.
@@ -231,4 +201,4 @@ try{
  await owner.click('Reopen workspace');await owner.page.getByRole('button',{name:'Close workspace',exact:true}).waitFor()
  assert.deepEqual([agent.errors,owner.errors,analyst.errors,manager.errors],[[],[],[],[]])
  console.log('PASS signed-in demo as agent, owner and analyst')
-}finally{await browser?.close();await web.close();await demo.close()}
+})

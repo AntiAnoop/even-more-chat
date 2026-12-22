@@ -25,7 +25,7 @@ jobs:
       - run: pnpm audit --audit-level high
       - run: pnpm check
       - run: node tests/browser.cjs
-      - run: node tests/demo-browser.mjs
+      - run: node --test --test-concurrency=2 tests/demo-*.mjs
       - run: pnpm exec expo export --platform android --platform ios
         env:
           EXPO_NO_TELEMETRY: '1'

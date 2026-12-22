@@ -24,7 +24,7 @@ export default function Inbox({client,workspace,open,show}:Session & {open:strin
  const words=search.trim().toLowerCase()
  const shown=threads.filter(t=>t.done===finished&&(!words||(t.lead_name??'').toLowerCase().includes(words)||(t.preview??'').toLowerCase().includes(words)))
  const column=<View style={{gap:12,flex:split?2:undefined}}>
- <Row between><Title>Inbox</Title><Tap label="Refresh" hint="Refresh Inbox" tone="quiet" press={list.reload}/></Row>
+ <Row between><Title>Chats</Title><Tap label="Refresh" hint="Refresh Chats" tone="quiet" press={list.reload}/></Row>
  {list.failed?<Notice>Could not load conversations. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!threads.length?<Empty title="No conversations yet" help="Messages from leads you can access appear here."/>:<>
  <Field label="Search conversations" value={search} onChangeText={find} placeholder="Name or latest message" autoCapitalize="none"/>
  <Row><Tap label="Open" hint="Show open conversations" selected={!finished} press={()=>pick(false)}/><Tap label="Done" hint="Show done conversations" selected={finished} press={()=>pick(true)}/></Row>
