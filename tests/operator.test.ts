@@ -176,3 +176,11 @@ test('an operator cannot reach anything inside a workspace',async()=>{
  for(const {t} of tables.rows){const seen=await as(ids[operator],tx=>tx.query('select 1 from '+t)).then(r=>r.rows.length,(e:{code:string})=>e.code);assert.ok(seen===0||seen==='42501',t+' '+seen)}
  }finally{await db.close()}
 })
+test('many requests never hide a workspace that may need a pause',async()=>{
+ const {db,call,queue,now,workspace:w}=await setup()
+ try{
+ await call(owner,'request_activation($1)',[w]);await now(w,'approve')
+ await db.exec("insert into public.tenants(id,name,activation,requested_at) select gen_random_uuid(),'Request '||n,'requested',now()-interval '1 day' from generate_series(1,120) n")
+ const q=await queue() as {items:{id:string,state:string}[]};assert.ok(q.items.some(i=>i.id===w));assert.equal(q.items.filter(i=>i.state==='requested').length,100)
+ }finally{await db.close()}
+})

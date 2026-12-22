@@ -1,7 +1,7 @@
-import React,{useState} from 'react'
+import React,{useState,useRef} from 'react'
 import {Text} from 'react-native'
 import {Body,Card,Field,Heading,Notice,Tap,color} from './ui'
-import {UseRecoveryCode} from './Recovery'
+import {UseRecoveryCode,type Attempt} from './Recovery'
 import type {SupabaseClient} from '@supabase/supabase-js'
 
 export default function StepUp({client,done,enrolled,hidden}:{hidden:boolean,enrolled:()=>void,client:SupabaseClient,done:()=>Promise<void>}){
@@ -11,6 +11,7 @@ export default function StepUp({client,done,enrolled,hidden}:{hidden:boolean,enr
  const [error,warn]=useState('')
  const [busy,lock]=useState(false)
  const [fresh,setFresh]=useState(false),[lost,recover]=useState(false)
+ const attempt=useRef<Attempt>({typed:'',sent:'',request:''})
  React.useEffect(()=>{
    if(hidden){setSecret('');setCode('');return}
    if(!secret)return
@@ -45,7 +46,7 @@ export default function StepUp({client,done,enrolled,hidden}:{hidden:boolean,enr
  <Heading>Owner verification</Heading>
  <Body>Use an authenticator app before opening workspace data. Use a disposable test account.</Body>
  {!!error&&<Notice>{error}</Notice>}
- {lost?<UseRecoveryCode client={client} back={()=>recover(false)} done={()=>{recover(false);setFactor('');setCode('');void start()}}/>:!factor?<Tap tone="primary" disabled={busy} label="Continue verification" press={()=>void start()}/>:<>
+ {lost?<UseRecoveryCode client={client} attempt={attempt} back={()=>{recover(false);setFactor('')}} done={()=>{recover(false);setFactor('');setCode('');void start()}}/>:!factor?<Tap tone="primary" disabled={busy} label="Continue verification" press={()=>void start()}/>:<>
  {!!secret&&<><Body>Add this setup key manually in your authenticator. It will hide in two minutes. Keep it private.</Body>
  <Text selectable style={{fontWeight:'bold',color:color.ink}}>{secret}</Text></>}
  <Field label="Authenticator code" placeholder="Six-digit code" keyboardType="number-pad" secureTextEntry maxLength={6} editable={!busy} value={code} onChangeText={setCode}/>

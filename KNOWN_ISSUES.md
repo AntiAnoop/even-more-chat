@@ -18,9 +18,9 @@
 | K-014 | Medium | Open | The original demo inbox is a separate unauthenticated SQLite store. Never load personal data |
 | K-015 | Medium | Open | Template pictures keep hidden photo details such as location, and damaged files are not detected. Clean these before live sending |
 | K-016 | Medium | Open | An unconfirmed template sent without a chat cannot be settled by a person and holds one unit, like campaigns |
-| K-017 | Low | Open | Two leads with the same phone number can each receive an automation template. Merge duplicates first |
+| K-017 | Low | Closed | One automation sends the same template to a phone number at most once in 24 hours, even with duplicate or merged leads |
 | K-018 | Low | Open | Apps without the newest version cannot open Automations once a template step exists. The builder lists the 100 newest templates |
-| K-019 | Low | Open | Turning an automation off does not cancel ordinary bot messages that are already queued |
+| K-019 | Low | Closed | Turning an automation off now cancels its queued messages |
 | K-020 | Medium | Open | Supabase's own reset endpoint can answer differently for real accounts when asked too often. The app hides it, direct calls do not. Review Auth rate limits before live |
 | K-021 | Low | Open | Team notes have no limit per conversation |
 

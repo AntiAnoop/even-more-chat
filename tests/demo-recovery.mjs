@@ -5,6 +5,8 @@ import {launch,startWeb,withDemo} from './app.mjs'
 
 const allow={'access-control-allow-origin':'*'}
 const wide=async page=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+// Switching to another app and back.
+const flip=async(page,state)=>page.evaluate(s=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>s==='hidden'});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>s});document.dispatchEvent(new Event('visibilitychange'))},state)
 // The demo has no real sign-in, so Supabase Auth is imitated here. tests/recovery-auth.mjs uses the real one in CI.
 async function withAuth(work){
  const web=await startWeb('synthetic-only');let browser
@@ -99,7 +101,7 @@ test('lost authenticator: code, new authenticator, new codes offered once',()=>w
    if(path.endsWith('/token'))return [200,session('plain',state.user)]
    if(path.endsWith('/owner_step_up'))return [200,!state.verified]
    if(path.endsWith('/use_recovery_code')){
-     if(!body.code.startsWith('GOOD'))return [200,{result:'wrong',left:4}]
+     if(!body.code.toUpperCase().startsWith('GOOD'))return [200,{result:'wrong',left:4}]
      if(!state.lost){state.lost=true;state.first=body.request;return [503,{message:'lost'}]}
      assert.equal(body.request,state.first);state.user.factors=[];return [200,{result:'ok'}]
    }
@@ -120,7 +122,9 @@ test('lost authenticator: code, new authenticator, new codes offered once',()=>w
    await field('Recovery code').fill('AAAA-BBBB-CCCC-DDDD');await click('Use recovery code')
    await page.getByText(/Tries left this hour: 4/).waitFor()
    await field('Recovery code').fill('GOOD-BBBB-CCCC-DDDD');await click('Use recovery code')
-   await page.getByText(/Could not confirm/).waitFor();await click('Use recovery code')
+   await page.getByText(/Could not confirm/).waitFor()
+   await flip(page,'hidden');await page.getByText('Workspace hidden.').waitFor();await flip(page,'visible')
+   await field('Recovery code').fill('');await field('Recovery code').fill('good bbbb cccc dddd');await click('Use recovery code')
    await page.getByText('NEWSECRET').waitFor()
    assert.equal(await button('Open workspace').count(),0)
    assert.equal(await button('Lost your authenticator?').count(),0)
@@ -140,7 +144,8 @@ test('account area with the real SQL, and a clear answer in the demo',()=>withDe
    if(width===360){await page.getByText('You have no recovery codes.').waitFor();await click('Create recovery codes')}
    else{await page.getByText('10 of 10 codes left').waitFor();await click('Make new recovery codes');await click('Replace codes')}
    const codes=(await page.getByText(/^([A-Z2-9]{4}-){3}/).innerText()).split('\n')
-   assert.equal(new Set(codes).size,10);await fits();await shot(page,'recovery-codes-'+width)
+   assert.equal(new Set(codes).size,10)
+   await flip(page,'hidden');await page.getByText('Workspace hidden.').waitFor();await flip(page,'visible');await page.getByText(codes[0]).waitFor();await fits();await shot(page,'recovery-codes-'+width)
    await click('Copy recovery codes');await page.getByText('Copied.').waitFor()
    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),codes.join('\n'))
    const saving=page.waitForEvent('download');await click('Save recovery codes as a file')

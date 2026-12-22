@@ -133,7 +133,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await owner.click('More');await owner.click('Webhooks')
  await owner.page.getByLabel('Address').fill('https://hooks.example.com/crm');await owner.click('Add webhook')
  await owner.page.getByText(/^whsec_/).waitFor();await owner.click('I have copied it')
- await demo.db.query("insert into leads(tenant_id,id,name) select tenant_id,gen_random_uuid(),'Hook Example' from leads limit 1")
+ await demo.db.query("insert into leads(tenant_id,id,name) values($1,gen_random_uuid(),'Hook Example')",[demo.workspace])
  await until(owner,'Refresh Webhooks',()=>owner.page.getByText(/Lead added · Accepted/))
  await owner.fits();await shot(owner.page,'webhooks-desktop')
  // Done moves a conversation out of the open list, and a new message brings it back.

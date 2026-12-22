@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react'
+import React,{useEffect,useState} from 'react'
 import {Platform,Text} from 'react-native'
 import {createClient,isAuthRetryableFetchError,type SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
@@ -82,27 +82,31 @@ export function ResetPassword({server,publicKey,start,back,done}:{server:string,
 }
 
 const answer=z.object({result:z.enum(['ok','wrong','locked']),left:z.number().optional()})
-export function UseRecoveryCode({client,done,back}:{client:SupabaseClient,done:()=>void,back:()=>void}){
- const [code,setCode]=useState('')
+// Kept by the caller, so hiding the app does not forget a code whose answer was lost.
+export type Attempt={typed:string,sent:string,request:string}
+export function UseRecoveryCode({client,attempt,done,back}:{client:SupabaseClient,attempt:React.RefObject<Attempt>,done:()=>void,back:()=>void}){
+ const [code,setCode]=useState(attempt.current.typed)
  // One code keeps one request, so trying again after a lost answer does not count as a wrong code.
- const request=useRef(requestId())
  const {busy,problem,act,warn}=useAction(()=>warn('Sign in again with your password, then use the code.'))
  const use=()=>act(async()=>{
-   const {result,left}=answer.parse((await client.rpc('use_recovery_code',{code,request:request.current}).throwOnError()).data)
-   if(result==='ok'){done();return}
+   const plain=code.replace(/[^A-Za-z0-9]/g,'').toUpperCase(),now=attempt.current
+   if(now.sent!==plain)Object.assign(now,{sent:plain,request:requestId()})
+   const {result,left}=answer.parse((await client.rpc('use_recovery_code',{code,request:now.request}).throwOnError()).data)
+   if(result==='ok'){attempt.current={typed:'',sent:'',request:''};done();return}
    warn(result==='locked'?'Too many wrong codes. Wait an hour, then try again.':`That code did not work. It may be used already. Tries left this hour: ${left}`)
  })
  return <><Body>Enter one of your recovery codes. It removes your old authenticator and signs out your other devices. Then you set up a new authenticator.</Body>
  {!!problem&&<Notice>{problem}</Notice>}
- <Field label="Recovery code" placeholder="XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" autoCorrect={false} autoComplete="off" maxLength={40} editable={!busy} value={code} onChangeText={text=>{request.current=requestId();setCode(text)}}/>
+ <Field label="Recovery code" placeholder="XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" autoCorrect={false} autoComplete="off" maxLength={40} editable={!busy} value={code} onChangeText={text=>{attempt.current.typed=text;setCode(text)}}/>
  <Tap tone="primary" label="Use recovery code" disabled={busy||code.replace(/[^A-Za-z0-9]/g,'').length!==16} press={()=>void use()}/>
  <Tap tone="quiet" label="Back to authenticator" disabled={busy} press={back}/>
  <Muted>{byHand}</Muted></>
 }
 
 // In the account area, and right after an authenticator was set up (with `done`).
-export function RecoveryCodes({client,hidden=false,done}:{client:SupabaseClient,hidden?:boolean,done?:()=>void}){
- const [codes,show]=useState<string[]>([]),[sure,ask]=useState(false),[note,tell]=useState('')
+// The caller keeps unsaved codes, so switching to a password manager does not lose them.
+export function RecoveryCodes({client,codes,show,hidden=false,done}:{client:SupabaseClient,codes:string[],show:(codes:string[])=>void,hidden?:boolean,done?:()=>void}){
+ const [sure,ask]=useState(false),[note,tell]=useState('')
  const left=useLoad(async()=>z.number().int().parse((await client.rpc('recovery_codes_left').throwOnError()).data),'')
  const {busy,problem,act,warn}=useAction(()=>warn('Sign in again with your authenticator first.'))
  const make=()=>act(async()=>{

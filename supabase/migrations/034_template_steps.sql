@@ -45,7 +45,7 @@ language sql immutable set search_path='' as $$
   when 'no_consent' then 'no marketing permission is recorded' when 'access_changed' then 'the author lost access to this lead'
   when 'template_unavailable' then 'the template is no longer approved' when 'template_changed' then 'the template changed after publishing. Publish again to use it'
   when 'human_replied' then 'a person replied' when 'number_off' then 'no WhatsApp number is turned on' when 'chat_busy' then 'another automation is active in this chat'
-  when 'missing_data' then 'the lead has no value for part of the message' when 'too_long' then 'the message is too long with this lead''s details'
+  when 'missing_data' then 'the lead has no value for part of the message' when 'same_phone' then 'this automation already sent it to this phone number today' when 'too_long' then 'the message is too long with this lead''s details'
   else 'daily limit reached' end
 $$;
 -- Every rule for sending a template to one lead. Checked when the step runs and again when the message leaves.
@@ -86,6 +86,10 @@ begin
  msg:=crm_fake.template_message(t,s->'mapping',lead);
  if msg is null then return 'missing_data'; elsif length(msg)>1024 then return 'too_long'; end if;
  perform pg_advisory_xact_lock(7021,hashtext('outbound'));
+ -- Two leads can share a number, and merging leads joins their runs. One person gets this template once a day.
+ if exists(select from crm_fake.outbound_intents o join crm_fake.runs r on r.tenant_id=o.tenant_id and r.id=o.run_id
+   where o.tenant_id=w and o.phone=lead.phone and o.template_id=t.id and o.state<>'cancelled' and r.id<>x.id and r.workflow_id=x.workflow_id
+   and o.created_at>clock_timestamp()-interval '24 hours') then return 'same_phone'; end if;
  -- As campaigns, leave a fifth of the daily limit so people can still reply.
  if crm_fake.campaign_units(w)<1 or crm_fake.reserve(w,'outbound',e,1)<>'reserved' then return 'limit'; end if;
  insert into crm_fake.outbound_intents(tenant_id,id,thread_id,body,run_id,template_id,lead_id,phone) values(w,e,chat,msg,x.id,t.id,lead.id,lead.phone);
@@ -217,6 +221,8 @@ begin
        return 'stopped';
      end if;
      insert into crm_fake.run_log(tenant_id,run_id,step,detail) values(w,r,x.step,'Template waiting to send');
+     -- The chat may have started after this run. The next message belongs there.
+     select z.thread_id into x.thread_id from crm_fake.runs z where z.tenant_id=w and z.id=r;
    when 'wait' then
      if x.state<>'waiting' then
        insert into crm_fake.run_log(tenant_id,run_id,step,detail) values(w,r,x.step,'Waiting');
@@ -266,6 +272,26 @@ begin
    end if;
    x.step:=following;
    update crm_fake.runs set step=x.step,misses=x.misses,state='ready' where tenant_id=w and id=r; x.state:='ready';
+ end loop;
+end $$;
+-- As 021, and turning off takes back what is still waiting to be sent, so turning on again cannot release it.
+create or replace function public.switch_workflow(workspace uuid,workflow uuid,expected integer,active boolean) returns void
+language plpgsql security definer set search_path='' as $$
+declare x public.workflows; item record;
+begin
+ perform public.require_marketer(workspace);
+ -- Same order as advance_run and close_workspace: number, automation, message.
+ if not active then perform 1 from crm_fake.numbers n where n.tenant_id=workspace order by n.phone for update; end if;
+ x:=crm_fake.own_workflow(workspace,workflow);
+ if x.version<>expected or active is null or x.published=0 or x.enabled=active then raise exception 'refresh_required'; end if;
+ update public.workflows set enabled=active,version=version+1 where tenant_id=workspace and id=workflow;
+ if active then return; end if;
+ -- A message locked by the sender is already leaving.
+ for item in select o.id,o.run_id,o.template_id from crm_fake.outbound_intents o join crm_fake.runs r on r.tenant_id=o.tenant_id and r.id=o.run_id
+   where o.tenant_id=workspace and r.workflow_id=workflow and o.state='queued' order by o.id for update of o skip locked loop
+   if crm_fake.resolve_capacity(workspace,'outbound',item.id,'released')<>'released' then raise exception 'reservation_mismatch'; end if;
+   update crm_fake.outbound_intents set state='cancelled' where tenant_id=workspace and id=item.id;
+   insert into crm_fake.run_log(tenant_id,run_id,detail) values(workspace,item.run_id,case when item.template_id is null then 'Message not sent: the automation was turned off' else crm_fake.template_refusal('turned_off') end);
  end loop;
 end $$;
 -- As 021, and a template is checked against its own rules, because it does not need an open reply window.

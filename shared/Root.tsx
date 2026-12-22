@@ -33,7 +33,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  const restoring=useRef(false)
  const [retryRestore,retry]=useState(false)
  const [stepUp,requireStep]=useState(false)
- const [forgot,recover]=useState(false),[codes,offerCodes]=useState(false)
+ const [forgot,recover]=useState(false),[codes,offerCodes]=useState(false),[unsaved,keep]=useState<string[]>([])
  const [foreground,setForeground]=useState(()=>Platform.OS==='web'?!document.hidden:AppState.currentState!=='background')
  const [offline,setOffline]=useState(()=>Platform.OS==='web'&&!navigator.onLine)
  const [idle,setIdle]=useState(false),[operating,operate]=useState(false)
@@ -52,7 +52,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   go('');operate(false);setIdle(false);setIdentity('');requireStep(false);offerCodes(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   go('');operate(false);setIdle(false);setIdentity('');requireStep(false);offerCodes(false);keep([]);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
  async function refresh(id=selected){
    clearTeam()
@@ -215,7 +215,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      await client.rpc('request_activation',{workspace:selected}).throwOnError()
      await refresh()
    })}
-   {action('Switch workspace',()=>{go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>{role==='owner'&&<View style={{marginTop:14}}><RecoveryCodes client={client}/></View>}</>
+   {action('Switch workspace',()=>{go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>{role==='owner'&&<View style={{marginTop:14}}><RecoveryCodes client={client} codes={unsaved} show={keep}/></View>}</>
    return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
    <Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/>
    </View>
@@ -234,7 +234,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  <Tap tone="quiet" disabled={busy} label="Can’t sign in?" press={()=>{setMessage('');recover(true)}}/>
  <Tap tone="quiet" disabled={busy} label="Explore separate synthetic inbox" press={demo}/></Card>:<>
  {stepUp&&<StepUp hidden={hidden} client={client} enrolled={()=>offerCodes(true)} done={()=>run(()=>refresh(''))}/>}
- {codes&&!stepUp&&<RecoveryCodes client={client} hidden={hidden} done={()=>offerCodes(false)}/>}
+ {codes&&!stepUp&&<RecoveryCodes client={client} codes={unsaved} show={keep} hidden={hidden} done={()=>offerCodes(false)}/>}
  {hidden?<Card>
  <Body>{offline?'Offline. Workspace data is hidden until you reconnect.':idle?'Workspace hidden after 15 minutes of inactivity.':'Workspace hidden.'}</Body>
  {idle&&foreground&&!offline&&action('Reload workspace list',async()=>{

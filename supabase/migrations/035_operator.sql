@@ -72,7 +72,9 @@ begin
      (select count(*) from crm_fake.outbound_intents o where o.tenant_id=t.id and o.state='unknown')
        +(select count(*) from crm_fake.recipients r where r.tenant_id=t.id and r.state='unknown') as held,
      (select count(*) from crm_fake.jobs j where j.tenant_id=t.id and j.finished_at is null and (j.failed_at is not null or j.queued_at<clock_timestamp()-interval '5 minutes')) as stuck
-    from public.tenants t where t.activation in ('requested','approved','restricted') order by t.activation<>'requested',t.requested_at,t.id limit 100) x),
+    from public.tenants t where t.activation in ('approved','restricted')
+      -- Many requests must never hide a workspace that may need a pause.
+      or t.id in (select q.id from public.tenants q where q.activation='requested' order by q.requested_at,q.id limit 100)) x),
   'recent',(select coalesce(jsonb_agg(to_jsonb(y) order by y.at desc),'[]') from (
     select t.id||'-'||g.seq as id,t.name,g.decision,g.reason,g.at,g.actor=auth.uid() as mine
     from crm_fake.operator_log g join public.tenants t on t.id=g.tenant_id order by g.at desc limit 20) y));
