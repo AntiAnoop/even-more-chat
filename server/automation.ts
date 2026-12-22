@@ -5,6 +5,7 @@ import {deliverWebhooks} from './webhooks.ts'
 // Each event and each run advances in its own transaction.
 export async function runAutomations(db:Db,limit=50){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw RangeError('Invalid batch size')
+ await db.query('select crm_fake.due_events()')
  const events:Record<string,number>={}
  for(let i=0;i<limit;i++){
    const {v}=(await db.query<{v:string|null}>('select crm_fake.next_event() v')).rows[0]

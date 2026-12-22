@@ -46,3 +46,4 @@ Automations can give leads to agents, check a lead's own field and start when a 
 Chats: search covers all your conversations, including message text and phone numbers, and Load more shows older ones.
 Templates in a chat show their picture, footer and buttons. A person can have several deals with an amount and date, with totals in Reports. Notifications for leads given to you, follow-ups that are due, finished campaigns and answers about limits.
 The app header, menus and lists are tidier on every page. The daily screens can be used in Hindi.
+Stages have colours, a new workspace can start from your type of business, chats have tags, lead search and campaigns can use your own fields, and automations can start when a follow-up is due.

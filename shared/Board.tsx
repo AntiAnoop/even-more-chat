@@ -2,12 +2,12 @@ import React,{useEffect,useRef,useState} from 'react'
 import {Platform,ScrollView,Text,View} from 'react-native'
 import {z} from 'zod'
 import {useAction,useLoad} from './data'
-import {dueText,late,summary} from './crm'
+import {dueText,late,shades,summary} from './crm'
 import type {Scope} from './Leads'
-import {Avatar,Body,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
+import {Avatar,Body,Dot,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
 
 type Card=z.infer<typeof summary>[number]
-const board=z.array(z.object({stage:z.string(),outcome:z.string(),total:z.number(),leads:summary}))
+const board=z.array(z.object({stage:z.string(),outcome:z.string(),color:z.enum(shades).nullish().catch(null),total:z.number(),leads:summary}))
 const web=Platform.OS==='web'
 type Held={lead:Card,dx:number,dy:number,width:number}
 // Every stage side by side. With a mouse a lead is dragged to another stage; everyone can use Move.
@@ -81,7 +81,7 @@ export default function Board({client,workspace,role,denied,search,turn,open,add
  return <View ref={root} style={{flex:1,minHeight:0}}>
  {!!problem&&<View style={{padding:16}}><Notice>{problem}</Notice></View>}
  <ScrollView testID="stages" horizontal style={{flex:1}} contentContainerStyle={{gap:12,paddingHorizontal:16,paddingBottom:16}}>{columns.map(c=><View key={c.stage} testID={'stage:'+c.stage} style={{width:280,borderRadius:16,backgroundColor:color.page,borderWidth:2,borderColor:over===c.stage?color.accent:'transparent'}}>
- <View style={{flexDirection:'row',alignItems:'center',gap:8,padding:12,paddingBottom:8}}><Heading raw>{c.stage}</Heading><Muted>{String(c.total)}</Muted>{c.outcome!=='open'&&<View style={{marginLeft:'auto'}}><Pill tone={c.outcome==='won'?'good':'bad'} label={c.outcome==='won'?'Won':'Lost'}/></View>}</View>
+ <View style={{flexDirection:'row',alignItems:'center',gap:8,padding:12,paddingBottom:8}}><Dot shade={c.color} size={10}/><Heading raw>{c.stage}</Heading><Muted>{String(c.total)}</Muted>{c.outcome!=='open'&&<View style={{marginLeft:'auto'}}><Pill tone={c.outcome==='won'?'good':'bad'} label={c.outcome==='won'?'Won':'Lost'}/></View>}</View>
  <ScrollView style={{flex:1}} contentContainerStyle={{gap:8,paddingHorizontal:8,paddingBottom:8}}>
  {c.leads.map(l=><View key={l.id} testID={'lead:'+l.id} style={[shell,held?.lead.id===l.id&&{opacity:.35},web&&writer&&({cursor:'grab',userSelect:'none'} as object)]}>{face(l)}
  {choosing===l.id?<><Body strong>Move to</Body><Row>{columns.filter(x=>x.stage!==c.stage).map(x=><Tap raw key={x.stage} label={x.stage} hint={`Move ${l.name} to ${x.stage}`} disabled={busy} press={()=>void move(l,x.stage)}/>)}<Tap tone="quiet" label="Cancel" press={()=>choose('')}/></Row></>:

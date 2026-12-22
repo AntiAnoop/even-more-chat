@@ -8,6 +8,7 @@ import Icon from './Icon'
 import {Safe,useSafe} from './safe'
 import {announce,recall,remember} from './prefs'
 import {speak,tongues} from './say'
+import {presets,starter} from './crm'
 import {Body,Card,Choice,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color,paint} from './ui'
 import {createClient} from '@supabase/supabase-js'
 import {z} from 'zod'
@@ -29,11 +30,14 @@ export default function Root({publicKey,vault}:Props){
  if(demo)return <View style={{flex:1,paddingTop:40}}><Tap label="Back to sign in" press={()=>show(false)}/><App/></View>
  return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><Workspace publicKey={publicKey} vault={vault} demo={()=>show(true)} talk={talk}/></Safe>
 }
+// The time zone of this device, as far as it says. India otherwise.
+const zoneHere=()=>{try{const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;return zone&&zone!=='UTC'?zone:'Asia/Kolkata'}catch{return 'Asia/Kolkata'}}
 function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()=>void,talk:React.ReactNode}){
  const edge=useSafe()
  const [client]=useState(()=>createClient(server,publicKey,{
    auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}
  }))
+ const [trade,deal]=useState('')
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
  const restoring=useRef(false)
  const [retryRestore,retry]=useState(false)
@@ -269,8 +273,10 @@ function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()
  <OperatorButton client={client} open={()=>operate(true)}/>
  <Card><Heading>Create a demo workspace</Heading>
  <Field label="Workspace name" editable={!busy} maxLength={80} value={name} onChangeText={setName}/>
+ <Choice label="Type of business" value={trade} options={[['','Choose later'],...Object.keys(presets).map(p=>[p,p] as [string,string])]} disabled={busy} pick={deal}/>
+ {!!trade&&<Muted>{presets[trade].map(s=>s[0]).join(' → ')}</Muted>}{!!trade&&<Muted>You can change everything later.</Muted>}
  {action('Create demo workspace',async()=>{
-   const result=await client.rpc('create_workspace',{workspace_name:name.trim()}).throwOnError()
+   const result=trade?await client.rpc('start_workspace',{workspace_name:name.trim(),stages:starter(trade),zone:zoneHere()}).throwOnError():await client.rpc('create_workspace',{workspace_name:name.trim()}).throwOnError()
    await refresh(z.uuid().parse(result.data))
  },!name.trim())}</Card>
  <Card><Heading>Join a team</Heading>

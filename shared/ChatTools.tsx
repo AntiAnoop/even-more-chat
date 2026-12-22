@@ -10,7 +10,7 @@ import {loadConfig,requestId} from './crm'
 import {useAction,useLoad} from './data'
 import type {IconName} from './icons'
 import {templates,type Rule} from './marketing'
-import {Body,Empty,Heading,IconTap,Item,Muted,Notice,Row,Search,Tap,color} from './ui'
+import {Body,Empty,Field,Heading,IconTap,Item,Muted,Notice,Row,Search,Tap,color} from './ui'
 
 const approved=z.array(templates.element.pick({id:true,name:true,category:true,body:true,buttons:true,variables:true}))
 type Template=z.infer<typeof approved>[number]
@@ -28,7 +28,7 @@ const reasons:Record<string,string>={
  conflict:'This message could not be matched. Check the chat before sending again.'}
 const accepted=['queued','sending','unknown','sent']
 type Place={client:SupabaseClient,workspace:string,thread:string}
-export type Panel=''|'menu'|'replies'|'template'|'assign'|'file'
+export type Panel=''|'menu'|'replies'|'template'|'assign'|'file'|'tags'
 type Props=Place & {role:string,name:string,linked:boolean,reply:'open'|'opted_out'|'disabled'|'window_closed'|undefined,panel:Panel,open:(panel:Panel)=>void,note:()=>void,draft:string,write:(text:string)=>void,changed:()=>void,lead?:()=>void}
 // Stays mounted while the chat reloads, so a template without a confirmed answer is not lost.
 export default function ChatTools({role,name,linked,reply,panel,open,note,draft,write,changed,lead,...place}:Props){
@@ -36,14 +36,14 @@ export default function ChatTools({role,name,linked,reply,panel,open,note,draft,
  const close=()=>open('')
  if(!panel||!reply&&panel!=='template'&&panel!=='file')return null
  if(panel==='menu'){
-   const all:[boolean,IconName,string,()=>void][]=[[reply==='open','clip','Attach a file',()=>open('file')],[reply==='open','chatsLine','Saved replies',()=>open('replies')],[reply==='open'||reply==='window_closed','templates','Send a template',()=>open('template')],[linked,'note','Add a team note',()=>{close();note()}],[linked&&(role==='owner'||role==='manager'),'person','Assign this chat',()=>open('assign')]]
+   const all:[boolean,IconName,string,()=>void][]=[[reply==='open','clip','Attach a file',()=>open('file')],[reply==='open','chatsLine','Saved replies',()=>open('replies')],[reply==='open'||reply==='window_closed','templates','Send a template',()=>open('template')],[linked,'note','Add a team note',()=>{close();note()}],[linked,'tag','Tags',()=>open('tags')],[linked&&(role==='owner'||role==='manager'),'person','Assign this chat',()=>open('assign')]]
    return <View style={{alignSelf:'flex-start',minWidth:240,paddingVertical:8,borderRadius:16,backgroundColor:color.card,shadowColor:'#0b141a',shadowOpacity:.16,shadowRadius:12,shadowOffset:{width:0,height:2},elevation:6}}>{all.filter(x=>x[0]).map(([,icon,label,press])=><Item key={label} icon={icon} title={label} press={press}/>)}</View>
  }
- const title=panel==='replies'?'Saved replies':panel==='file'?'Attach a file':panel==='template'?'Send a template':'Assign this chat'
+ const title=panel==='replies'?'Saved replies':panel==='file'?'Attach a file':panel==='template'?'Send a template':panel==='tags'?'Tags':'Assign this chat'
  return <View style={{borderRadius:16,borderWidth:1,borderColor:color.line,backgroundColor:color.card,overflow:'hidden',display:reply?'flex':'none'}}>
  {panel!=='template'&&<Bar title={title} close={close}/>}
  {panel==='template'?<Sending {...place} tall={tall*.55} close={close} changed={changed} lead={lead}/>:panel==='file'?<ScrollView style={{maxHeight:tall*.55}} keyboardShouldPersistTaps="handled"><Attach {...place} close={close} changed={changed}/></ScrollView>:<ScrollView style={{maxHeight:tall*.45}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
- {panel==='replies'?<Choose {...place} choose={text=>{write(draft.trim()?draft.trimEnd()+'\n'+fillName(text,name):fillName(text,name));close()}} room={4096-draft.length} name={name}/>:<Assign {...place} close={close} changed={changed}/>}</ScrollView>}</View>
+ {panel==='replies'?<Choose {...place} choose={text=>{write(draft.trim()?draft.trimEnd()+'\n'+fillName(text,name):fillName(text,name));close()}} room={4096-draft.length} name={name}/>:panel==='tags'?<Tags {...place} changed={changed}/>:<Assign {...place} close={close} changed={changed}/>}</ScrollView>}</View>
 }
 const Bar=({title,close,disabled=false}:{title:string,close:()=>void,disabled?:boolean})=><View style={{flexDirection:'row',alignItems:'center',paddingLeft:16,paddingRight:4,minHeight:48}}><View style={{flex:1}}><Heading>{title}</Heading></View><IconTap icon="close" label={'Close '+title.toLowerCase()} disabled={disabled} press={close}/></View>
 function Choose({client,workspace,choose,room,name}:Place & {choose:(text:string)=>void,room:number,name:string}){
@@ -56,6 +56,20 @@ function Choose({client,workspace,choose,room,name}:Place & {choose:(text:string
  return <><Inset><Search label="Search saved replies" value={typed} onChangeText={type}/></Inset>
  {!shown.length&&<Inset><Muted>No matches</Muted></Inset>}
  {shown.map(r=>{const fits=fillName(r.body,name).length<room;return <Item raw key={r.id} title={r.name} label={'Use '+r.name} detail={fits?fillName(r.body,name):'Too long to add to this message'} lines={2} press={()=>{if(fits)choose(r.body)}}/>})}</>
+}
+const labels=z.object({tags:z.array(z.string()),known:z.array(z.string())}).nullable()
+function Tags({client,workspace,thread,changed}:Place & {changed:()=>void}){
+ const {busy,problem,act}=useAction(changed),[typed,type]=useState('')
+ const now=useLoad(async()=>labels.parse((await client.rpc('chat_tags',{workspace,thread}).throwOnError()).data),workspace+thread),t=now.data
+ const set=async(tag:string,put:boolean)=>{if(await act(async()=>{await client.rpc('tag_chat',{workspace,thread,tag,put}).throwOnError()}))type('');now.reload()}
+ const word=typed.trim().toLowerCase(),others=t?.known.filter(k=>!t.tags.includes(k)&&(!word||k.includes(word)))??[]
+ return <Inset>{!!problem&&<Notice>{problem}</Notice>}
+ {now.failed?<Notice>Could not load tags. You may no longer have access.</Notice>:!t?<Muted>{now.loading?'Loading…':'This chat is not linked to a lead yet.'}</Muted>:<>
+ {t.tags.length?<><Row>{t.tags.map(k=><Tap raw key={k} label={k} hint={'Remove tag '+k} selected disabled={busy} press={()=>void set(k,false)}/>)}</Row><Muted>Tap a tag to remove it.</Muted></>:<Muted>No tags yet.</Muted>}
+ <Field label="New tag" autoCapitalize="none" maxLength={30} editable={!busy} value={typed} onChangeText={type}/>
+ <Row><Tap tone="primary" label="Add tag" disabled={busy||!word||word.includes(',')||t.tags.includes(word)||t.tags.length>=20} press={()=>void set(word,true)}/></Row>
+ {!!others.length&&<><Muted>Used before</Muted><Row>{others.map(k=><Tap raw key={k} label={k} hint={'Add tag '+k} selected={false} disabled={busy||t.tags.length>=20} press={()=>void set(k,true)}/>)}</Row></>}
+ <Muted>Tags belong to the lead, so they also show on its page.</Muted></>}</Inset>
 }
 function Assign({client,workspace,thread,close,changed}:Place & {close:()=>void,changed:()=>void}){
  const {busy,problem,act}=useAction(changed)

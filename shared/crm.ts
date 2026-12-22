@@ -3,9 +3,11 @@ import {z} from 'zod'
 import type {SupabaseClient} from '@supabase/supabase-js'
 
 export const kinds=['text','number','date','select','checkbox','link'] as const
+export const shades=['grey','teal','blue','purple','amber','red','green'] as const
+export type Shade=typeof shades[number]
 export const outcomes=['open','won','lost'] as const
 export const config=z.object({version:z.number(),
- stages:z.array(z.object({id:z.uuid(),name:z.string(),outcome:z.enum(outcomes)})),
+ stages:z.array(z.object({id:z.uuid(),name:z.string(),outcome:z.enum(outcomes),color:z.enum(shades).nullish().catch(null)})),
  fields:z.array(z.object({id:z.uuid(),label:z.string(),kind:z.enum(kinds),options:z.array(z.string())}))})
 export type Config=z.infer<typeof config>
 export type CustomField=Config['fields'][number]
@@ -28,7 +30,10 @@ export const presets:Record<string,[string,typeof outcomes[number]][]>={
  'Real estate':[['Inquiry','open'],['Visit','open'],['Negotiation','open'],['Booked','won'],['Lost','lost']],
  Retail:[['Inquiry','open'],['Order','open'],['Shipped','open'],['Delivered','won'],['Lost','lost']],
  Services:[['Inquiry','open'],['Quote','open'],['Booked','open'],['Complete','won'],['Lost','lost']],
+ Healthcare:[['Enquiry','open'],['Appointment requested','open'],['Appointment booked','open'],['Visited','won'],['Cancelled','lost']],
  General:[['New','open'],['Qualified','open'],['Won','won'],['Lost','lost']]}
+const run:Shade[]=['blue','teal','purple','amber','grey']
+export const starter=(name:string)=>{let n=0;return presets[name].map(([stage,outcome])=>({name:stage,outcome,color:outcome==='won'?'green' as const:outcome==='lost'?'red' as const:run[n++%run.length]}))}
 // Indian numbers may be typed without a country code.
 export function phone(raw:string){
  // Also as spreadsheets and ad exports write them: 9876543210.0, p:+91..., 0091...

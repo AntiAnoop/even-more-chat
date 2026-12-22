@@ -30,7 +30,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  return <Screen title="Lead info" back={back} backLabel="Back to Leads" actions={<IconTap icon="refresh" label="Refresh lead" press={item.reload}/>}>
  {!!problem&&<Notice>{problem}</Notice>}
  {item.failed?<Notice>Could not load this lead. You may no longer have access.</Notice>:!lead?<Muted>Loading…</Muted>:<>
- <Card style={{alignItems:'center',paddingVertical:24}}><Avatar name={lead.name} size={96}/><Title raw>{lead.name}</Title><View style={{flexDirection:'row',flexWrap:'wrap',gap:8,justifyContent:'center'}}><Pill raw label={lead.stage}/>{lead.tags.map(t=><Pill key={t} tone="warn" label={t}/>)}</View>
+ <Card style={{alignItems:'center',paddingVertical:24}}><Avatar name={lead.name} size={96}/><Title raw>{lead.name}</Title><View style={{flexDirection:'row',flexWrap:'wrap',gap:8,justifyContent:'center'}}><Pill raw label={lead.stage} shade={config.stages.find(s=>s.name===lead.stage)?.color}/>{lead.tags.map(t=><Pill raw key={t} tone="warn" label={t}/>)}</View>
  {message&&<Tap tone="primary" label="Message" press={()=>message(id)}/>}</Card>
  <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap raw key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
  <CameFrom client={client} workspace={workspace} lead={id}/>
