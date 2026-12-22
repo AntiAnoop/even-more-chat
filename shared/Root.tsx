@@ -24,6 +24,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  }))
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
  const [stepUp,requireStep]=useState(false)
+ const [foreground,setForeground]=useState(()=>Platform.OS==='web'?!document.hidden:AppState.currentState!=='background')
  const [identity,setIdentity]=useState('')
  const [user,setUser]=useState(''),[name,setName]=useState('')
  const [rows,setRows]=useState<z.infer<typeof schema>>([])
@@ -96,8 +97,8 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  },[client,vault])
  useEffect(()=>{
    if(!user)return
-   function resume(){void run(()=>refresh(selected))}
-   function hide(){clearTeam();setRows([]);setPassword('')}
+   function resume(){setForeground(true);void run(()=>refresh(selected))}
+   function hide(){setForeground(false);clearTeam();setRows([]);setPassword('')}
    if(Platform.OS==='web'){
      const onVisibility=()=>document.hidden?hide():resume()
      document.addEventListener('visibilitychange',onVisibility)
@@ -110,12 +111,12 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    return ()=>sub.remove()
  },[user,selected])
  useEffect(()=>{
-   if(!identity||stepUp)return
+   if(!identity||stepUp||!foreground)return
    return watchAccess(client,identity,()=>{
      clearTeam();setRows([]);select('')
      setMessage('Access changed or could not be verified. Refresh to reload your workspaces.')
    })
- },[client,identity,stepUp])
+ },[client,identity,stepUp,foreground])
  async function login(register:boolean){
    const credentials={email:email.trim(),password}
    setPassword('')

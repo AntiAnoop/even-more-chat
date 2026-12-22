@@ -30,3 +30,4 @@ P1B access slice adds owner, agent, manager and analyst scopes, stage concurrenc
 Owner reassignment UI and migration 005 tested on embedded PostgreSQL. See HANDOFF.md and PR checks.
 P1B owner TOTP step-up implemented for local Supabase. See HANDOFF.md for limits and CI evidence.
 P1B revision-based grant invalidation implemented. See HANDOFF.md for the isolated Realtime test.
+P1B foreground subscription lifecycle and isolated browser tests for revocation and returning owner verification. Check PR evidence.
