@@ -7,10 +7,11 @@ import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './u
 import {createClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import App from './App'
+import Operator,{OperatorButton,Review,StatePill,states} from './Operator'
 
 import {restoreSaved,type Vault} from './restore'
 type Props={publicKey?:string,vault?:Vault}
-const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(['demo','requested']),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
+const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(states),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
 export default function Root({publicKey,vault}:Props){
  const [demo,show]=useState(false)
@@ -36,6 +37,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  const [members,setMembers]=useState<z.infer<typeof roster>>([])
  const [selected,select]=useState(''),[recipient,address]=useState(''),[invite,display]=useState(''),[code,enter]=useState('')
  const [page,go]=useState('')
+ const [operating,operate]=useState(false)
  const [busy,setBusy]=useState(true),[message,setMessage]=useState('')
  const generation=useRef(0), locked=useRef(false), writes=useRef(Promise.resolve())
  const current=rows.find(r=>r.id===selected)
@@ -44,7 +46,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   go('');setIdle(false);setIdentity('');requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   go('');operate(false);setIdle(false);setIdentity('');requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
  async function refresh(id=selected){
    clearTeam()
@@ -201,16 +203,19 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      await refresh()
    },false,'danger')}</Card>)}
    </>
-   const account=<Card><Heading>Account</Heading><Body>{user}</Body><Row><Pill label={role}/><Pill tone="warn" label={current.activation==='demo'?'Demo':'Review requested'}/></Row>
-   {role==='owner'&&current.activation==='demo'&&action('Request activation',async()=>{
+   const account=<Card><Heading>Account</Heading><Body>{user}</Body><Row><Pill label={role}/><StatePill state={current.activation}/></Row>
+   {role==='owner'&&<Review client={client} workspace={selected} state={current.activation}/>}
+   {role==='owner'&&(current.activation==='demo'||current.activation==='declined')&&action('Request activation',async()=>{
      await client.rpc('request_activation',{workspace:selected}).throwOnError()
      await refresh()
    })}
    {action('Switch workspace',()=>{go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>
    return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
-   <Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/>
+   <Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/>
    </View>
  }
+ if(user&&operating&&!stepUp&&!hidden)return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
+ <Operator client={client} back={()=>{operate(false);void run(()=>refresh(''))}} denied={()=>{operate(false);void run(()=>refresh(''))}}/></View>
  return <ScrollView onTouchStart={touched} keyboardShouldPersistTaps="handled" style={{backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:48,width:'100%',maxWidth:520,alignSelf:'center',gap:14}}>
  <Pill tone="warn" label="Practice mode · test accounts only"/>
  <Title>{user?'Your workspaces':'Sign in'}</Title>
@@ -228,6 +233,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    touched();setIdle(false);await refresh('')
  },false,'primary')}
  </Card>:!stepUp&&!(busy&&!rows.length)&&<>
+ <OperatorButton client={client} open={()=>operate(true)}/>
  {!rows.length&&!message&&<Body>No active workspaces.</Body>}
  {rows.map(row=><Card key={row.id}><Row between><Heading>{row.name}</Heading><Pill label={row.memberships[0]?.role??'member'}/></Row>
  {action('Open workspace',()=>refresh(row.id),false,'primary')}</Card>)}

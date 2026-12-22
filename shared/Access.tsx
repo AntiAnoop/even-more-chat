@@ -17,16 +17,16 @@ import Team,{History,Usage} from './Team'
 import type {Session} from './data'
 import {Row,Tap,Title} from './ui'
 
-type Props=Session & {name:string,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
+type Props=Session & {name:string,paused:boolean,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
 const extras:Record<string,string[]>={owner:['Reports','Campaigns','Templates','Automations','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Reports','Campaigns','Templates','Automations','Import and export'],agent:['Reports','Import and export'],analyst:['Reports']}
-export default function Access({client,workspace,role,name,page,go,busy,refresh,invites,account}:Props){
+export default function Access({client,workspace,role,name,paused,page,go,busy,refresh,invites,account}:Props){
  const [open,show]=useState(''),[lead,view]=useState('')
  const extra=extras[role]??[]
  const tabs=role==='analyst'?['Leads','Tasks','More']:['Chats','Leads','Tasks','More']
  const allowed=[...tabs,...extra]
  const current=allowed.includes(page)?page:tabs[0]
  const session={client,workspace,role}
- return <Shell name={name} status="Practice mode · nothing is sent to WhatsApp" tabs={tabs} active={extra.includes(current)?'More':current} busy={busy} go={tab=>{show('');view('');go(tab)}}>
+ return <Shell name={name} status={paused?'Practice mode · sending is paused':'Practice mode · nothing is sent to WhatsApp'} tabs={tabs} active={extra.includes(current)?'More':current} busy={busy} go={tab=>{show('');view('');go(tab)}}>
  {extra.includes(current)&&<Row><Tap label="Back to More" press={()=>go('More')}/></Row>}
  {current==='Chats'?<Inbox {...session} open={open} show={show}/>:
  current==='Leads'?<Leads {...session} denied={refresh} open={lead} show={view}/>:
