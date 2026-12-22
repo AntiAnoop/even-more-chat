@@ -3,8 +3,8 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop, through PR 24, then feature/p3-consent (PR 25), feature/p4-campaigns, feature/p4-automation
-- **Phase:** P4, marketing and bots. P1 and P3 are usable locally. Nothing is live.
+- **Based on:** develop, through PR 24, then feature/p3-consent (PR 25), feature/p4-campaigns (PR 26), feature/p4-automation, feature/p5-reports
+- **Phase:** P5, reports and integrations. P1, P3 and P4 are usable locally. Nothing is live.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -23,10 +23,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 
 - Templates and campaigns (migration 020): owners and managers only. Submitted templates never change. Confirming stores the exact previewed audience and text. Consent, STOP, phone, access and template are checked again before each send. Campaigns use the outbound limit but leave a fifth for replies. Uncertain sends are held, never repeated.
 - Automations (migration 021): steps only jump forward, at most 30. Published versions are immutable and runs keep the version they started on. `crm_fake.next_step` decides every path for both real runs and the tester. A person's reply stops the bot and cancels its queued message. Two unclear answers hand over and add a task. Changes made by automations never trigger others.
+- Reports and API keys (migration 022): `workspace_report` counts only leads the caller can see, in India time. API keys are owner-only, stored as a fingerprint, shown once, scoped, revocable and limited to 60 calls a minute. See docs/api.md. SQL-made IDs must use `public.stable_id`; a raw md5 fails the app's UUID validation.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, then campaigns. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
-- macOS: `npm run check` (27 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
+- macOS: `npm run check` (29 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
 - The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
@@ -37,7 +38,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-P5: reports with role scope, then scoped API keys and signed webhooks. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
+P5: signed outgoing webhooks, then privacy export and deletion. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
 
 ## Checks
 See TESTING.md.

@@ -9,6 +9,14 @@ process.env.VITE_SUPABASE_PUBLISHABLE_KEY='local-demo-only'
 const demo=await startDemo()
 const web=await createServer({root:'web',server:{host:'127.0.0.1',port:5173,strictPort:true}})
 let browser
+// The simulator works in rounds, so refresh until the result appears.
+const until=async(session,refresh,found)=>{
+ for(let i=0;i<20;i++){
+   await session.click(refresh)
+   try{await found().waitFor({timeout:1500});return}catch{/* Not there yet */}
+ }
+ throw Error('Not shown after refreshing: '+found())
+}
 const shot=async(page,name)=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})}
 try{
  await web.listen()
@@ -104,9 +112,7 @@ try{
  // Template, simulated approval, campaign preview and send.
  await owner.click('More');await owner.click('Templates');await owner.click('Start from Admissions open')
  await owner.click('Save draft');await owner.click('Submit admissions_open')
- await owner.page.getByText('Waiting for review').waitFor()
- await owner.page.waitForTimeout(3000);await owner.click('Refresh Templates')
- await owner.page.getByText('Approved (simulated)').waitFor()
+ await until(owner,'Refresh Templates',()=>owner.page.getByText('Approved (simulated)'))
  await owner.click('More');await owner.click('Campaigns');await owner.click('New campaign')
  await owner.page.getByLabel('Campaign name').fill('January intake')
  await owner.click('Use template admissions_open');await owner.click('course from Course')
@@ -116,9 +122,7 @@ try{
  await owner.page.getByText('Not included · No marketing permission recorded: 1').waitFor()
  await owner.fits();await shot(owner.page,'campaign-desktop')
  await owner.click('Confirm for 1 lead')
- await owner.page.getByText('Scheduled',{exact:true}).waitFor()
- await owner.page.waitForTimeout(3000);await owner.click('Refresh Campaigns')
- await owner.page.getByText('Accepted by simulator: 1').waitFor()
+ await until(owner,'Refresh Campaigns',()=>owner.page.getByText('Accepted by simulator: 1'))
  await shot(owner.page,'campaigns-desktop')
  // Build from a recipe, test it, publish it, then a customer writes and the bot answers.
  await owner.click('More');await owner.click('Automations');await owner.click('Start from Welcome menu')
@@ -130,20 +134,32 @@ try{
  await demo.db.query(`select crm_fake.ingest(h.phone,gen_random_uuid(),h.contact,'text','Hello, I need help',now()) from crm_fake.threads h
    join leads l on l.tenant_id=h.tenant_id and l.id=h.lead_id where l.name='Arjun Example'`)
  await demo.db.query('select crm_fake.finish(workspace,job,token) from crm_fake.claim_next()')
- await owner.page.waitForTimeout(3000)
  await owner.click('Inbox');await owner.click('Open conversation with Arjun Example')
- await owner.page.getByText(/^Bot · /).waitFor();await owner.page.getByText(/1. Fees/).waitFor()
+ await until(owner,'Refresh messages',()=>owner.page.getByText(/^Bot · /));await owner.page.getByText(/1. Fees/).waitFor()
+ await until(owner,'Refresh messages',()=>owner.page.getByText(/Accepted by simulator/))
  await shot(owner.page,'bot-desktop')
  // Phone width for the builder.
  const manager=await open(people.manager,360)
  await manager.click('More');await manager.click('Automations');await manager.click('Start from After hours')
  await manager.fits();await shot(manager.page,'automation-phone')
+ await owner.click('More');await owner.click('Reports')
+ await owner.page.getByText('New leads each day').waitFor()
+ await owner.fits();await shot(owner.page,'reports-desktop')
+ await owner.click('More');await owner.click('API keys')
+ await owner.page.getByLabel('Key name').fill('Website form');await owner.click('Create key')
+ await owner.page.getByText(/^crm_[0-9a-f]{64}$/).waitFor();await owner.click('I have copied it')
+ await owner.page.getByText(/Never used/).waitFor()
+ assert.equal(await owner.page.getByText(/^crm_/).count(),0)
  await owner.click('More');await owner.click('Usage')
  await owner.page.getByText(/3 used today/).waitFor()
  const analyst=await open(people.analyst,360)
  await analyst.click('Open lead Mira Example')
  await analyst.page.getByText(/can view stages but not change/).waitFor()
  assert.equal(await analyst.page.getByRole('button',{name:'Inbox',exact:true}).count(),0)
+ await analyst.click('More');await analyst.click('Reports')
+ await analyst.page.getByText('All leads by stage, now').waitFor()
+ assert.equal(await analyst.page.getByText('Campaign messages').count(),0)
+ await analyst.fits();await shot(analyst.page,'reports-phone')
  assert.deepEqual([agent.errors,owner.errors,analyst.errors,manager.errors],[[],[],[],[]])
  console.log('PASS signed-in demo as agent, owner and analyst')
 }finally{await browser?.close();await web.close();await demo.close()}
