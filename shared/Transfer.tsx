@@ -1,9 +1,9 @@
 import React,{useState,useRef} from 'react'
-import {Platform,Share,View} from 'react-native'
+import {Platform,View} from 'react-native'
 import {z} from 'zod'
 import type {Scope} from './Leads'
 import {staff,type Member} from './Team'
-import {useLoad,useAction} from './data'
+import {saveFile,useLoad,useAction} from './data'
 import {leadCount,loadConfig,phone,requestId,type Config} from './crm'
 import {parseCsv,toCsv} from './csv'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,Title} from './ui'
@@ -100,11 +100,7 @@ function Export({client,workspace,role,denied,config}:Scope & {config:Config}){
    }
    const csv=toCsv([['Name','Phone','Stage','Source','Tags','Marketing consent','Created',...config.fields.map(f=>f.label)],
      ...rows.map(r=>[r.name,r.phone??'',r.stage,r.source??'',r.tags.join('; '),r.consent,r.created_at,...config.fields.map(f=>String(r.details[f.id]??''))])])
-   if(Platform.OS==='web'){
-     const link=document.createElement('a')
-     link.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));link.download='leads.csv';link.click()
-     setTimeout(()=>URL.revokeObjectURL(link.href),10000)
-   }else await Share.share({message:csv})
+   await saveFile('leads.csv','text/csv','\uFEFF'+csv)
    tell(`Exported ${leadCount(rows.length)}.`)
  })
  return <Card><Heading>Export leads</Heading><Muted>{role==='owner'?'Exports every lead in this workspace.':'Exports only the leads you can open. The owner can see that you exported.'}</Muted>

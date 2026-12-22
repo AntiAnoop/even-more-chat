@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop, through PR 24, then feature/p3-consent (PR 25), feature/p4-campaigns (PR 26), feature/p4-automation, feature/p5-reports, feature/p5-webhooks
+- **Based on:** develop, through PR 24, then feature/p3-consent (PR 25), feature/p4-campaigns (PR 26), feature/p4-automation, feature/p5-reports, feature/p5-webhooks, feature/p5-privacy
 - **Phase:** P5, reports and integrations. P1, P3 and P4 are usable locally. Nothing is live.
 
 ## What works now
@@ -25,10 +25,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Automations (migration 021): steps only jump forward, at most 30. Published versions are immutable and runs keep the version they started on. `crm_fake.next_step` decides every path for both real runs and the tester. A person's reply stops the bot and cancels its queued message. Two unclear answers hand over and add a task. Changes made by automations never trigger others.
 - Reports and API keys (migration 022): `workspace_report` counts only leads the caller can see, in India time. API keys are owner-only, stored as a fingerprint, shown once, scoped, revocable and limited to 60 calls a minute. See docs/api.md. SQL-made IDs must use `public.stable_id`; a raw md5 fails the app's UUID validation.
 - Webhooks (migration 023): owner-only, IDs and stage only, six attempts, same ID on every retry. `simulatorRound` uses a simulated sender. `sendHttps` is written with private-network checks but is not connected, and its live request is untested. Secrets are stored readable in the private schema: move them to a vault before hosting.
+- Privacy (migration 024): owner-only `export_lead` and `erase_lead`. Erasing removes every row about the lead and blanks message text. A tombstone with IDs stays for reapplying after a restore, and a STOP is kept as a number fingerprint that `consent_state` checks. `tests/privacy.test.ts` searches every table, so any new table holding lead data must be added to `erase_lead`. No legal review has been done.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
-- macOS: `npm run check` (32 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
+- macOS: `npm run check` (33 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
 - The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
@@ -39,7 +40,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-P5: privacy export and deletion. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
+P5: closing a workspace with export first, retention of old messages and delivery logs. Then the open gaps in PROGRESS.md. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
 
 ## Checks
 See TESTING.md.

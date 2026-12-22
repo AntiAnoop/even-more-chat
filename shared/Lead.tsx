@@ -3,7 +3,7 @@ import {View,Text} from 'react-native'
 import {z} from 'zod'
 import type {Member} from './Team'
 import type {Scope} from './Leads'
-import {useLoad,useAction} from './data'
+import {saveFile,useLoad,useAction} from './data'
 import {detail,dueIn,dueText,late,phone,requestId,validPhone,type Config,type CustomField,type Detail} from './crm'
 import {Avatar,Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
 
@@ -35,6 +35,8 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  <Consent key={'c'+lead.consent+lead.phone} lead={lead} state={lead.consent} writer={writer} busy={busy} send={send}/>
  {role==='owner'&&<Assignment key={'a'+lead.version} lead={lead} agents={members.filter(m=>m.member_role==='agent')} address={lead.assigned?members.find(m=>m.member_id===lead.assigned)?.address??'Needs review':'Unassigned'} busy={busy} send={send}/>}
  <Timeline lead={lead} writer={writer} busy={busy} send={send}/>
+ {role==='owner'&&<Privacy key={'p'+lead.version} lead={lead} busy={busy} save={()=>act(async()=>{const {data}=await client.rpc('export_lead',{workspace,lead:id}).throwOnError();await saveFile('lead-data.json','application/json',JSON.stringify(data,null,2))})}
+  erase={async()=>{if(await act(async()=>{await client.rpc('erase_lead',{workspace,lead:id,expected:lead.version}).throwOnError()}))back();else item.reload()}}/>}
  </>}</>
 }
 function Tasks({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boolean,send:Send}){
@@ -98,6 +100,14 @@ function Consent({lead,state,writer,busy,send}:{lead:Detail,state:keyof typeof c
  {writer&&state!=='stopped'&&<>{!lead.phone&&<Muted>Add a phone number before recording permission.</Muted>}
  <Field label="How do you know?" placeholder="Signed form on 5 January" maxLength={300} editable={!busy} value={proof} onChangeText={edit}/>
  <Row>{state!=='granted'&&<Tap label="Record permission" disabled={busy||!lead.phone||proof.trim().length<3} press={()=>record(true)}/>}{state!=='withdrawn'&&<Tap tone="danger" label="Record withdrawal" disabled={busy||proof.trim().length<3} press={()=>record(false)}/>}</Row></>}</Card>
+}
+function Privacy({lead,busy,save,erase}:{lead:Detail,busy:boolean,save:()=>Promise<boolean>,erase:()=>Promise<void>}){
+ const [asking,ask]=useState(false),[typed,type]=useState('')
+ return <Card><Heading>Personal data</Heading><Muted>For when this person asks for a copy of their data, or asks you to erase it.</Muted>
+ <Row><Tap label="Export their data" disabled={busy} press={()=>void save()}/>{!asking&&<Tap tone="danger" label="Erase this lead" disabled={busy} press={()=>ask(true)}/>}</Row>
+ {asking&&<><Notice>This cannot be undone. It removes the lead, notes, follow-ups, consent records, message text and campaign entries, so past campaign totals go down. A STOP from this number is remembered. Copies in backups or files you exported are not removed.</Notice>
+ <Field label={`Type ${lead.name} to confirm`} autoCapitalize="none" autoCorrect={false} editable={!busy} value={typed} onChangeText={type}/>
+ <Row><Tap tone="danger" label="Erase permanently" disabled={busy||typed.trim()!==lead.name.trim()} press={()=>void erase()}/><Tap label="Keep this lead" disabled={busy} press={()=>{ask(false);type('')}}/></Row></>}</Card>
 }
 function Timeline({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boolean,send:Send}){
  const [note,edit]=useState('')
