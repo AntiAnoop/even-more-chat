@@ -2,7 +2,8 @@ import {watchAccess} from './signals'
 import StepUp from './StepUp'
 import Access from './Access'
 import React,{useState,useEffect,useRef} from 'react'
-import {AppState,Platform,Text,TextInput,View,Button,ScrollView} from 'react-native'
+import {AppState,Platform,Text,View,ScrollView} from 'react-native'
+import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
 import {createClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import App from './App'
@@ -11,11 +12,10 @@ import {restoreSaved,type Vault} from './restore'
 type Props={publicKey?:string,vault?:Vault}
 const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(['demo','requested']),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
-const field={borderWidth:1,borderColor:'#abc5c0',padding:14,borderRadius:10,color:'#153631',backgroundColor:'white'}
 export default function Root({publicKey,vault}:Props){
  const [demo,show]=useState(false)
  if(!publicKey)return <App/>
- if(demo)return <View style={{flex:1,paddingTop:40}}><Button title="Back to sign in" onPress={()=>show(false)}/><App/></View>
+ if(demo)return <View style={{flex:1,paddingTop:40}}><Tap label="Back to sign in" press={()=>show(false)}/><App/></View>
  return <Workspace publicKey={publicKey} vault={vault} demo={()=>show(true)}/>
 }
 function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>void}){
@@ -35,16 +35,16 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  const [rows,setRows]=useState<z.infer<typeof schema>>([])
  const [members,setMembers]=useState<z.infer<typeof roster>>([])
  const [selected,select]=useState(''),[recipient,address]=useState(''),[invite,display]=useState(''),[code,enter]=useState('')
+ const [page,go]=useState('')
  const [busy,setBusy]=useState(true),[message,setMessage]=useState('')
  const generation=useRef(0), locked=useRef(false), writes=useRef(Promise.resolve())
  const current=rows.find(r=>r.id===selected)
- const owner=current?.memberships[0]?.role==='owner'
  function clearTeam(){
    generation.current++
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   setIdle(false);setIdentity('');requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   go('');setIdle(false);setIdentity('');requireStep(false);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
  async function refresh(id=selected){
    clearTeam()
@@ -168,77 +168,84 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    if(!data.session){setMessage('Open the confirmation link in local Mailpit at 127.0.0.1:54324, then sign in.');return}
    await verified()
  }
- function action(title:string,task:()=>Promise<void>,disabled=false){
-   return <Button title={title} disabled={busy||disabled} onPress={()=>run(task)}/>
+ function action(title:string,task:()=>Promise<void>,disabled=false,tone:'primary'|'soft'|'danger'='soft'){
+   return <Tap label={title} tone={tone} disabled={busy||disabled} press={()=>void run(task)}/>
  }
- return <ScrollView onTouchStart={()=>{lastActivity.current=Date.now()}} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,paddingTop:70,width:'100%',maxWidth:540,alignSelf:'center',gap:16}}>
- <Text style={{fontWeight:'700',color:'#086653'}}>LOCAL SUPABASE · TEST ACCOUNTS ONLY</Text>
- <Text style={{fontSize:28,fontWeight:'700',color:'#153631'}}>{current?.name??(user?'Your workspaces':'Sign in')}</Text>
- {!!message&&<Text accessibilityRole="alert">{message}</Text>}
- {!user?<>{retryRestore&&action('Retry saved session',restore)}<TextInput editable={!busy} accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address" style={field} placeholder="Test email" value={email} onChangeText={setEmail}/>
- <TextInput editable={!busy} accessibilityLabel="Password" secureTextEntry style={field} placeholder="Password" value={password} onChangeText={setPassword}/>
- {action('Sign in',()=>login(false),!email.trim()||!password)}
- {action('Create test account',()=>login(true),!email.trim()||!password)}
- <Button disabled={busy} title="Explore separate synthetic inbox" onPress={demo}/></>:<>
- {stepUp&&<StepUp hidden={offline||!foreground||idle} client={client} done={()=>run(()=>refresh(''))}/>}
- {offline||!foreground||idle?<View style={field}>
- <Text>{offline?'Offline. Workspace data is hidden until you reconnect.':idle?'Workspace hidden after 15 minutes of inactivity.':'Workspace hidden.'}</Text>
- {idle&&foreground&&!offline&&action('Reload workspace list',async()=>{
-   lastActivity.current=Date.now();setIdle(false);await refresh('')
- })}
- </View>:<>
- <Text>{user}</Text>
- {stepUp?null:current?<><Text>{current.memberships[0]?.role} · {current.activation==='demo'?'Demo':'Review requested'} · Live messaging disabled</Text>
- {action('Switch workspace',()=>refresh(''))}
- <Access key={selected+'-'+current.memberships[0]?.role} client={client} workspace={selected} role={current.memberships[0]?.role} busy={busy} run={run} refresh={refresh}/>
- {owner&&<>
- {current.activation==='demo'&&action('Request activation',async()=>{
-   await client.rpc('request_activation',{workspace:selected}).throwOnError()
-   await refresh()
- })}
- <Text style={{fontSize:20,fontWeight:'600'}}>Agent invitations</Text>
- {!members.length&&<Text>No pending invitations.</Text>}
- {members.map(m=><View key={m.member_id} style={field}><Text>{m.address} · {m.pending?'Pending':'Agent'}</Text>
- {action(m.pending?'Cancel invitation':'Revoke agent access',async()=>{
-   await client.rpc('remove_agent',{workspace:selected,target:m.member_id,pending:m.pending}).throwOnError()
-   await refresh()
- })}</View>)}
- <Text>Up to 20 invitations per 10 minutes across your workspaces.</Text>
- <TextInput editable={!busy} accessibilityLabel="Agent email" autoCapitalize="none" keyboardType="email-address" style={field} placeholder="Agent email" value={recipient} onChangeText={address}/>
- {action('Create agent invitation',async()=>{
-   display('')
-   const ticket=generation.current
-   const result=await client.rpc('invite_agent',{workspace:selected,recipient:recipient.trim()}).throwOnError()
-   await refresh()
-   if(generation.current===ticket+1)display(z.uuid().parse(result.data))
- },!recipient.trim())}
- {!!invite&&<View style={field}><Text>Copy before leaving. Only the invited account can use this code within 24 hours. No email was sent.</Text>
- <Text selectable style={{fontWeight:'600'}}>{invite}</Text></View>}
- </>}</>:<>
- {!busy&&!rows.length&&!message&&<Text>No active workspaces.</Text>}
- {rows.map(row=><View key={row.id} style={field}><Text>{row.name} · {row.memberships[0]?.role}</Text>
- {action('Open workspace',()=>refresh(row.id))}</View>)}
- <TextInput editable={!busy} accessibilityLabel="Workspace name" maxLength={80} style={field} placeholder="Workspace name" value={name} onChangeText={setName}/>
- {action('Create demo workspace',async()=>{
-   const result=await client.rpc('create_workspace',{workspace_name:name.trim()}).throwOnError()
-   await refresh(z.uuid().parse(result.data))
- },!name.trim())}
- <TextInput editable={!busy} autoCapitalize="none" accessibilityLabel="Invitation code" style={field} placeholder="Invitation code" value={code} onChangeText={enter}/>
- {action('Join as agent',async()=>{
-   const result=await client.rpc('join_workspace',{code:z.uuid().parse(code.trim())}).throwOnError()
-   await refresh(z.uuid().parse(result.data))
- },!code.trim())}
- </>}
- {action('Refresh',()=>refresh())}
- </>}
- {action('Sign out',async()=>{
+ const hidden=offline||!foreground||idle
+ const signOut=action('Sign out',async()=>{
    reset()
    const {error}=await client.auth.signOut({scope:'local'})
    await writes.current
    await vault?.clear()
    if(error)throw error
- })}
+ })
+ const touched=()=>{lastActivity.current=Date.now()}
+ if(user&&current&&!stepUp&&!hidden){
+   const role=current.memberships[0]?.role??'analyst'
+   const invites=<>
+   <Card><Heading>Invite an agent</Heading><Muted>Up to 20 invitations per 10 minutes. No email is sent. Share the code yourself.</Muted>
+   <Field label="Agent email" editable={!busy} autoCapitalize="none" keyboardType="email-address" value={recipient} onChangeText={address}/>
+   {action('Create agent invitation',async()=>{
+     display('')
+     const ticket=generation.current
+     const result=await client.rpc('invite_agent',{workspace:selected,recipient:recipient.trim()}).throwOnError()
+     await refresh()
+     if(generation.current===ticket+1)display(z.uuid().parse(result.data))
+   },!recipient.trim(),'primary')}
+   {!!invite&&<Notice tone="warn">Copy this code before leaving. Only the invited account can use it, within 24 hours.</Notice>}
+   {!!invite&&<Text selectable style={{fontWeight:'600',color:color.ink}}>{invite}</Text>}
+   </Card>
+   {members.map(m=><Card key={m.member_id}><Body strong>{m.address}</Body><Pill tone="warn" label="Invitation pending"/>
+   {action('Cancel invitation',async()=>{
+     await client.rpc('remove_agent',{workspace:selected,target:m.member_id,pending:true}).throwOnError()
+     await refresh()
+   },false,'danger')}</Card>)}
+   </>
+   const account=<Card><Heading>Account</Heading><Body>{user}</Body><Row><Pill label={role}/><Pill tone="warn" label={current.activation==='demo'?'Demo':'Review requested'}/></Row>
+   {role==='owner'&&current.activation==='demo'&&action('Request activation',async()=>{
+     await client.rpc('request_activation',{workspace:selected}).throwOnError()
+     await refresh()
+   })}
+   {action('Switch workspace',()=>{go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>
+   return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
+   <Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/>
+   </View>
+ }
+ return <ScrollView onTouchStart={touched} keyboardShouldPersistTaps="handled" style={{backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:48,width:'100%',maxWidth:520,alignSelf:'center',gap:14}}>
+ <Pill tone="warn" label="Practice mode · test accounts only"/>
+ <Title>{user?'Your workspaces':'Sign in'}</Title>
+ {!!message&&<Notice tone="warn">{message}</Notice>}
+ {!user?<Card>{retryRestore&&action('Retry saved session',restore)}
+ <Field label="Email" editable={!busy} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail}/>
+ <Field label="Password" editable={!busy} secureTextEntry value={password} onChangeText={setPassword}/>
+ {action('Sign in',()=>login(false),!email.trim()||!password,'primary')}
+ {action('Create test account',()=>login(true),!email.trim()||!password)}
+ <Tap tone="quiet" disabled={busy} label="Explore separate synthetic inbox" press={demo}/></Card>:<>
+ {stepUp&&<StepUp hidden={hidden} client={client} done={()=>run(()=>refresh(''))}/>}
+ {hidden?<Card>
+ <Body>{offline?'Offline. Workspace data is hidden until you reconnect.':idle?'Workspace hidden after 15 minutes of inactivity.':'Workspace hidden.'}</Body>
+ {idle&&foreground&&!offline&&action('Reload workspace list',async()=>{
+   touched();setIdle(false);await refresh('')
+ },false,'primary')}
+ </Card>:!stepUp&&!(busy&&!rows.length)&&<>
+ {!rows.length&&!message&&<Body>No active workspaces.</Body>}
+ {rows.map(row=><Card key={row.id}><Row between><Heading>{row.name}</Heading><Pill label={row.memberships[0]?.role??'member'}/></Row>
+ {action('Open workspace',()=>refresh(row.id),false,'primary')}</Card>)}
+ <Card><Heading>Create a demo workspace</Heading>
+ <Field label="Workspace name" editable={!busy} maxLength={80} value={name} onChangeText={setName}/>
+ {action('Create demo workspace',async()=>{
+   const result=await client.rpc('create_workspace',{workspace_name:name.trim()}).throwOnError()
+   await refresh(z.uuid().parse(result.data))
+ },!name.trim())}</Card>
+ <Card><Heading>Join a team</Heading>
+ <Field label="Invitation code" editable={!busy} autoCapitalize="none" value={code} onChangeText={enter}/>
+ {action('Join as agent',async()=>{
+   const result=await client.rpc('join_workspace',{code:z.uuid().parse(code.trim())}).throwOnError()
+   await refresh(z.uuid().parse(result.data))
+ },!code.trim())}</Card>
  </>}
- {busy&&<Text>Working…</Text>}
+ <Card><Muted>{user}</Muted>{!hidden&&action('Refresh',()=>refresh())}{signOut}</Card>
+ </>}
+ {busy&&<Muted>Working…</Muted>}
  </ScrollView>
 }
