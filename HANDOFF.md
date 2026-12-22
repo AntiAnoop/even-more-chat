@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop, with the WhatsApp-style design, team notes, template pictures, template steps, customer approvals and account recovery (migrations 031 to 036).
+- **Based on:** develop after PR 40, plus migrations 038 to 040. The full story is in docs/BUILD_LOG.md.
 - **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -13,7 +13,8 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Signed-in Inbox: owners, team managers and assigned agents open a conversation and reply. States shown: queued, sending, accepted by simulator, not confirmed, not sent. Owner Usage screen.
 - Migration 017 adds `demo_thread` and `demo_reply`. Access is checked when queueing and again at dispatch. `npm run fake:dispatch` simulates sending for the local Supabase stack.
 
-- Design (ADR 011): follows the look and habits of WhatsApp, in light and dark. Kit in `shared/ui.tsx` (colours, `Item`, `IconTap`, `Badge`, `Search`), layout in `shared/Shell.tsx` (`Screen`, `Split`, `Fab`, `Chips`), own icons in `shared/icons.ts`. Tabs hide inside a page on phones; wide screens show list and page side by side. One tick means accepted only. No Meta logo, artwork or icon files.
+- Design (ADR 011): follows the look and habits of WhatsApp, in light and dark. Kit in `shared/ui.tsx` (colours, `Item`, `IconTap`, `Badge`, `Search`), layout in `shared/Shell.tsx` (`Screen`, `Split`, `Fab`, `Chips`), own icons in `shared/icons.ts`. Tabs hide inside a page on phones; wide screens show list and page side by side. Ticks: one accepted, two delivered, two blue read (`shared/receipts.ts`), all simulated. No Meta logo, artwork or icon files.
+- Colours and sizes match WhatsApp Web's published values. Change them only in `shared/ui.tsx`. Movement is in `shared/motion.tsx`, chat background drawings in `shared/doodles.ts`. A `Tap` with `selected` set is a filter chip, without it a button.
 - Chat list (migration 031): unread count per person, latest message from either side, filters.
 - `npm run demo` runs the signed-in app with made-up accounts and the real migrations in memory. It needs no Docker and is not an auth server.
 
@@ -37,6 +38,12 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Send template step (migration 034): writes when the reply window is closed or no chat exists. `outbound_intents.thread_id` can now be null. A published automation pins a fingerprint of the template, so a new template column with a default stops it until it is published again. `crm_fake.template_block` holds every send rule.
 - Customer approvals (migration 035): operators are added by direct SQL only, see docs/api.md. Five places. Pausing cancels waiting messages, pauses campaigns and turns automations off. In the demo: `operator@demo.test`.
 - Account recovery (migration 036): password reset by e-mailed code, and one-time recovery codes for a lost authenticator. `session_level()` reads the live Auth session on every check, so signed-out devices lose access at once. A new sign-in method must be added there.
+- Meta ad leads (migration 037): practice mode, owner page in `shared/Ads.tsx`. `crm_fake.receive_ad_lead` is the one way in: once per submission ID, same phone joins the existing lead, a rule on each form picks the agent, refusals stay listed, and it never grants consent. Merging and erasing are handled by a trigger on `leads`. No Meta call exists. A live connection needs P0, then a signed webhook that stores each event first and calls the same function.
+- Delivery (migration 038): `crm_fake.record_progress` is the one way in for reports. Only the furthest one counts, and a report settles an unconfirmed message as sent. `simulate_progress` moves practice messages. Text `/fail` or a number ending 8888 fails, `/unread` or 7777 is never read.
+- Ad chats and answers (migration 039): `receive_ad_chat` adds the lead, stores the message and links the chat. A form maps its questions to custom fields; existing values win, and answers that do not fit are left out and reported. `ad_leads.form_id` is null for a chat.
+- Unconfirmed (migration 040): owner-only list on the Usage page. Team notes stop at 500 per chat.
+- Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
+- Leaving the app: the open workspace stays in memory behind a cover (`Activity` in `shared/Root.tsx`), its timers stop, and access is checked again before it shows. So never write "is this still mounted" flags that an effect cleanup sets. Offline, 15 idle minutes, sign-out or lost access still remove everything, drafts included. `tests/demo-away.mjs` covers this.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
@@ -44,8 +51,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Real Supabase Auth, including account recovery, runs only in CI. Require it to be green before merging.
 
 ## Known limits
-- Accepted means the simulator took the reply. Delivered and read states do not exist yet.
-- Uncertain campaign messages stay held. Only replies can be settled by hand.
+- Every tick is simulated. Nothing has been delivered to a real person.
 - The workspace export leaves out conversations that are not linked to a lead.
 - Daily limits still reset at midnight UTC, whatever the workspace time zone.
 - Deleting a closed workspace leaves sign-in accounts, because a person can belong to other workspaces.
@@ -53,7 +59,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-Every local gap from PROGRESS.md is built except delivery states, which need a real provider, and the optional drag-and-drop canvas. Next: a physical Android test, then P0. iPhone-specific work waits, at the owner's request.
+Every local gap from PROGRESS.md is built except the optional drag-and-drop canvas. Next: a physical Android test, then P0. iPhone-specific work waits, at the owner's request.
 Live work needs P0. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
 
 ## Checks

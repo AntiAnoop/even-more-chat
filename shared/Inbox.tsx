@@ -4,13 +4,13 @@ import {z} from 'zod'
 import Icon from './Icon'
 import Thread from './Thread'
 import {Chips,Screen,Split,chipSize} from './Shell'
-import {marks} from './receipts'
+import {markOf} from './receipts'
 import {useAction,useLoad,type Session} from './data'
-import {Badge,Empty,IconTap,Item,Muted,Notice,Pill,Search,Tap,cleared,color,when} from './ui'
+import {Badge,Empty,IconTap,Item,Muted,Notice,Search,Tap,cleared,color,when} from './ui'
 
 const at=z.iso.datetime({offset:true})
 const inbox=z.array(z.object({thread_id:z.uuid(),lead_name:z.string().nullable(),last_inbound:at,preview:z.string().nullable(),opted_out:z.boolean(),done:z.boolean().default(false),
- lead_id:z.uuid().nullable().default(null),unread:z.number().default(0),last_at:at.optional(),mine:z.boolean().default(false),bot:z.boolean().default(false),state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable().default(null)}))
+ lead_id:z.uuid().nullable().default(null),unread:z.number().default(0),last_at:at.optional(),mine:z.boolean().default(false),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable().default(null)}))
 const every=15000
 type Props=Session & {name:string,open:string,show:(id:string)=>void,lead:string,view:(lead:string)=>void,tell:(unread:number)=>void}
 export default function Inbox({client,workspace,name,open,show,lead,view,tell}:Props){
@@ -39,11 +39,11 @@ export default function Inbox({client,workspace,name,open,show,lead,view,tell}:P
  <Chips>{chip('All','Show open conversations','open')}{chip(unread?'Unread '+unread:'Unread','Show unread conversations','unread')}{chip('Done','Show done conversations','done')}</Chips>
  {!shown.length&&(words?<Empty icon="search" title="No matches" help="Search covers the latest 50 conversations."/>:<Empty icon="tasksLine" title={filter==='done'?'Nothing marked as done':'All caught up'}/>)}
  {shown.map(t=>{
-   const mark=t.mine&&t.state?marks[t.state]:null,fresh=t.unread>0&&t.thread_id!==open
-   return <Item key={t.thread_id} avatar title={t.lead_name??'Unlinked conversation'} label={'Open conversation with '+(t.lead_name??'unlinked contact')} selected={t.thread_id===open} press={()=>show(t.thread_id)}
-     detail={<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{t.opted_out&&<Pill tone="bad" label="Opted out"/>}{mark&&<Icon name={mark.icon} size={17} tint={mark.bad?color.red:color.muted}/>}{t.bot&&<Icon name="bot" size={16} tint={color.muted}/>}
+   const mark=t.mine&&t.state?markOf(t.state,t.progress):null,fresh=t.unread>0&&t.thread_id!==open
+   return <Item key={t.thread_id} avatar title={t.lead_name??'Unlinked conversation'} label={'Open conversation with '+(t.lead_name??'unlinked contact')} selected={t.thread_id===open} fresh={fresh} press={()=>show(t.thread_id)}
+     detail={<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{t.opted_out&&<Text style={{fontSize:14,lineHeight:20,color:color.red}}>Opted out</Text>}{mark&&<Icon name={mark.icon} size={17} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/>}{t.bot&&<Icon name="bot" size={16} tint={color.muted}/>}
        <View style={{flex:1,minWidth:0}}><Muted lines={1}>{cleared(t.preview??'No message preview')}</Muted></View></View>}
-     end={<View style={{alignItems:'flex-end',gap:4,alignSelf:'flex-start',paddingTop:3}}><Text style={{fontSize:12,color:fresh?color.green:color.muted,fontWeight:fresh?'600':'400'}}>{when(t.last_at??t.last_inbound)}</Text>{fresh&&<Badge count={t.unread}/>}</View>}/>
+     end={<View style={{alignItems:'flex-end',gap:4,alignSelf:'flex-start',paddingTop:4}}><Text style={{fontSize:12,lineHeight:16,color:fresh?color.green:color.muted,fontWeight:fresh?'500':'400'}}>{when(t.last_at??t.last_inbound)}</Text>{fresh&&<Badge count={t.unread}/>}</View>}/>
  })}
  <View style={{padding:20,alignItems:'center'}}><Muted>Latest 50 conversations you can open</Muted></View></>}
  </Screen>

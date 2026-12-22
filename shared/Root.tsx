@@ -2,7 +2,7 @@ import {watchAccess} from './signals'
 import StepUp from './StepUp'
 import {RecoveryCodes,ResetPassword} from './Recovery'
 import Access from './Access'
-import React,{useState,useEffect,useRef} from 'react'
+import React,{Activity,useState,useEffect,useRef} from 'react'
 import {AppState,Platform,StatusBar,Text,View,ScrollView,useColorScheme} from 'react-native'
 import Icon from './Icon'
 import {Safe,useSafe} from './safe'
@@ -38,6 +38,8 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  const [offline,setOffline]=useState(()=>Platform.OS==='web'&&!navigator.onLine)
  const [idle,setIdle]=useState(false),[operating,operate]=useState(false)
  const lastActivity=useRef(Date.now())
+ // Set while access is confirmed again after coming back. The workspace stays covered until then.
+ const [checking,check]=useState(false),visit=useRef(0)
  const [identity,setIdentity]=useState('')
  const [user,setUser]=useState(''),[name,setName]=useState('')
  const [rows,setRows]=useState<z.infer<typeof schema>>([])
@@ -54,14 +56,15 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  function reset(){
    go('');operate(false);setIdle(false);setIdentity('');requireStep(false);offerCodes(false);keep([]);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
- async function refresh(id=selected){
+ // keep: the open workspace stays in memory, so unfinished work survives. Used only behind the cover.
+ async function refresh(id=selected,keep=false){
    clearTeam()
    const ticket=generation.current
-   setRows([]);select('')
+   if(!keep){setRows([]);select('')}
    const gate=await client.rpc('owner_step_up').throwOnError()
    if(ticket!==generation.current)return
    requireStep(z.boolean().parse(gate.data))
-   if(gate.data)return
+   if(gate.data){setRows([]);select('');return}
    const {data,error}=await client.from('tenants').select('id,name,activation,memberships(role)').order('name')
    if(error)throw error
    const list=schema.parse(data)
@@ -120,8 +123,10 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    if(!user)return
    const ttl=15*60*1000
    const touch=()=>{lastActivity.current=Date.now()}
-   function hide(){
-     setForeground(false);clearTeam();setRows([]);setPassword('')
+   // Offline, access cannot be confirmed at all, so the data goes completely. Otherwise it stays behind the cover.
+   function hide(gone=false){
+     if(gone)setRows([])
+     visit.current++;setForeground(false);clearTeam();setPassword('')
    }
    function expired(){
      if(Date.now()-lastActivity.current<ttl)return false
@@ -130,13 +135,22 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    }
    function resume(){
      setForeground(true)
-     if(!idle&&!expired())void run(()=>refresh(selected))
+     if(idle||expired())return
+     const mine=++visit.current
+     check(true)
+     void (async()=>{
+       // Another request may still be finishing. The cover never lifts without a fresh check.
+       while(locked.current)await new Promise(done=>setTimeout(done,50))
+       if(mine!==visit.current)return
+       await run(()=>refresh(selected,true))
+       if(mine===visit.current)check(false)
+     })()
    }
    const timer=idle?undefined:setInterval(expired,15000)
    if(Platform.OS==='web'){
      function visibility(){
        setOffline(!navigator.onLine)
-       if(document.hidden||!navigator.onLine)hide()
+       if(document.hidden||!navigator.onLine)hide(!navigator.onLine)
        else resume()
      }
      document.addEventListener('visibilitychange',visibility)
@@ -188,7 +202,8 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    if(error)throw error
  })
  const touched=()=>{lastActivity.current=Date.now()}
- if(user&&current&&!stepUp&&!hidden){
+ const covered=hidden||checking
+ if(user&&current&&!stepUp&&!idle&&!offline){
    const role=current.memberships[0]?.role??'analyst'
    const invites=<>
    <Card><Heading>Invite an agent</Heading><Muted>Up to 20 invitations per 10 minutes. No email is sent. Share the code yourself.</Muted>
@@ -216,8 +231,10 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      await refresh()
    })}
    {action('Switch workspace',()=>{go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>{role==='owner'&&<View style={{marginTop:14}}><RecoveryCodes client={client} codes={unsaved} show={keep}/></View>}</>
+   // Hidden work stays in memory but is not drawn, and its timers stop.
    return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
-   <Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/>
+   {covered&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:24,backgroundColor:color.page}}><Muted>{checking&&foreground?'Checking your access…':'Workspace hidden.'}</Muted></View>}
+   <Activity mode={covered?'hidden':'visible'}><Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/></Activity>
    </View>
  }
  const leave=()=>{operate(false);void run(()=>refresh(''))}

@@ -13,14 +13,14 @@ const sends:Record<string,string>={pending:'Waiting',sending:'Sending',sent:'Acc
 const span=(m:number)=>m<1?'Under 1 min':m<60?Math.round(m)+' min':m<1440?(m/60).toFixed(1)+' h':(m/1440).toFixed(1)+' days'
 const day=(d:string)=>new Date(d.slice(0,10)+'T00:00:00').toLocaleDateString([],{day:'numeric',month:'short'})
 function Stat({label,value,help}:{label:string,value:string|number,help?:string}){
- return <View style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:14,backgroundColor:color.white}}><Muted>{label}</Muted><Text style={{fontSize:26,fontWeight:'700',color:color.ink}}>{value}</Text>{!!help&&<Muted>{help}</Muted>}</View>
+ return <View style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:16,backgroundColor:color.card}}><Muted>{label}</Muted><Text style={{fontSize:26,fontWeight:'500',color:color.ink}}>{value}</Text>{!!help&&<Muted>{help}</Muted>}</View>
 }
 // One measure, one hue. Every bar carries its own number, so nothing depends on colour or hovering.
 function Bars({rows}:{rows:{name:string,n:number,note?:string}[]}){
  const top=Math.max(1,...rows.map(r=>r.n))
  return <View style={{gap:10}}>{rows.map(r=><View key={r.name} accessible accessibilityLabel={`${r.name}: ${r.n}${r.note?', '+r.note:''}`} style={{gap:4}}>
  <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{flex:1,fontSize:15,color:color.ink}}>{r.name}</Text><Text style={{fontSize:15,fontWeight:'600',color:color.ink}}>{r.n+(r.note?' · '+r.note:'')}</Text></View>
- <View style={{height:10,width:`${r.n/top*100}%`,minWidth:r.n?4:0,backgroundColor:color.green,borderTopRightRadius:4,borderBottomRightRadius:4}}/></View>)}</View>
+ <View style={{height:10,width:`${r.n/top*100}%`,minWidth:r.n?4:0,backgroundColor:color.accent,borderTopRightRadius:4,borderBottomRightRadius:4}}/></View>)}</View>
 }
 function Days({rows}:{rows:{day:string,n:number}[]}){
  const [picked,pick]=useState<number|null>(null)
@@ -28,7 +28,7 @@ function Days({rows}:{rows:{day:string,n:number}[]}){
  return <View style={{gap:6}}><Body>{at?`${day(at.day)}: ${at.n}`:`Busiest day: ${Math.max(...rows.map(r=>r.n))}`}</Body>
  <View style={{height:120,flexDirection:'row',alignItems:'flex-end',gap:rows.length>31?1:2,borderBottomWidth:1,borderColor:color.line}}>
  {rows.map((r,i)=><Pressable key={r.day} accessibilityRole="button" accessibilityLabel={`${day(r.day)}: ${r.n}`} onPress={()=>pick(i)} onHoverIn={()=>pick(i)} onHoverOut={()=>pick(null)} style={{flex:1,height:'100%',justifyContent:'flex-end',alignItems:'center'}}>
- <View style={{width:'100%',maxWidth:24,height:`${r.n/top*100}%`,minHeight:r.n?3:0,backgroundColor:color.green,opacity:picked===null||picked===i?1:.45,borderTopLeftRadius:4,borderTopRightRadius:4}}/></Pressable>)}</View>
+ <View style={{width:'100%',maxWidth:24,height:`${r.n/top*100}%`,minHeight:r.n?3:0,backgroundColor:color.accent,opacity:picked===null||picked===i?1:.45,borderTopLeftRadius:4,borderTopRightRadius:4}}/></Pressable>)}</View>
  <Row between><Muted>{day(rows[0].day)}</Muted><Muted>{day(rows[rows.length-1].day)}</Muted></Row></View>
 }
 export default function Reports({client,workspace,role}:Session){

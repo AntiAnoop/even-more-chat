@@ -20,4 +20,4 @@ See docs/BUILD_BRIEF.md sections 18–21 for detailed acceptance gates. Track st
 
 ## Current position
 
-P1A and P1B are usable locally, P1C is in progress. See PROGRESS.md for status and HANDOFF.md for the next task. The original P1A-01 issue is complete except for a second-machine and real-device check.
+P1, P3, P4 and P5 are usable locally with made-up data. P0 and P2 wait for Meta. See PROGRESS.md for status, HANDOFF.md for the next task and docs/BUILD_LOG.md for what was built and how. The original P1A-01 issue is complete except for a second-machine and real-device check.

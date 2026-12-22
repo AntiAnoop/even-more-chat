@@ -4,16 +4,19 @@ import Icon from './Icon'
 import {useSafe} from './safe'
 import type {IconName} from './icons'
 import {Badge,IconTap,Muted,color,ripple} from './ui'
+import {Enter,ease,over} from './motion'
 
 export const wide=900
 export const useWide=()=>useWindowDimensions().width>=wide
 const marks:Record<string,[IconName,IconName]>={Chats:['chats','chatsLine'],Leads:['leads','leadsLine'],Tasks:['tasks','tasksLine'],More:['more','moreLine']}
 function Tab({label,on,press,side,disabled,count}:{label:string,on:boolean,press:()=>void,side:boolean,disabled:boolean,count:number}){
- const icon=marks[label]
- return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:on,disabled}} disabled={disabled} onPress={press} style={{flex:side?undefined:1,alignItems:'center',gap:4,paddingVertical:8}}>
- <View style={{width:64,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?color.on:'transparent'}}><Icon name={icon[on?0:1]} tint={on?color.onInk:color.ink}/>
- {count>0&&<View style={{position:'absolute',top:-4,right:6}}><Badge count={count}/></View>}</View>
- <Text style={{color:color.ink,fontWeight:on?'700':'500',fontSize:12}}>{label}</Text></Pressable>
+ const icon=marks[label],badge=count>0&&<View style={{position:'absolute',top:side?-2:-4,right:side?-4:6}}><Badge count={count}/></View>
+ // Wide screens show icons only, with the name on hover. Settings sit at the bottom.
+ if(side)return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:on,disabled}} disabled={disabled} onPress={press} {...{title:label}}
+   style={state=>[{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',marginTop:label==='More'?'auto':0,backgroundColor:on||state.pressed?color.press:over(state)?color.hover:'transparent'},ease]}><Icon name={icon[on?0:1]} tint={on?color.ink:color.muted}/>{badge}</Pressable>
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:on,disabled}} disabled={disabled} onPress={press} style={{flex:1,alignItems:'center',gap:4,paddingTop:10,paddingBottom:12}}>
+ <View style={[{width:64,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?color.on:'transparent'},ease]}><Icon name={icon[on?0:1]} tint={on?color.onInk:color.ink}/>{badge}</View>
+ <Text style={{color:color.ink,fontWeight:on?'600':'500',fontSize:12,lineHeight:16}}>{label}</Text></Pressable>
 }
 type Props={tabs:string[],active:string,go:(tab:string)=>void,busy:boolean,unread:number,inside:boolean,children:React.ReactNode}
 // Bottom tabs on phones, hidden inside a chat or page. A narrow rail from 900px.
@@ -21,8 +24,8 @@ export default function Shell({tabs,active,go,busy,unread,inside,children}:Props
  const side=useWide(),edge=useSafe()
  const items=tabs.map(t=><Tab key={t} label={t} on={t===active} side={side} disabled={busy} count={t==='Chats'?unread:0} press={()=>go(t)}/>)
  return <KeyboardAvoidingView behavior={Platform.OS==='web'?undefined:'padding'} style={{flex:1,width:'100%',flexDirection:side?'row':'column',backgroundColor:color.white}}>
- {side&&<View style={{width:76,paddingTop:edge.top+12,gap:6,backgroundColor:color.page,borderRightWidth:1,borderColor:color.line}}>{items}</View>}
- <View style={{flex:1,minWidth:0}}>{children}</View>
+ {side&&<View style={{width:64,alignItems:'center',paddingTop:edge.top+12,paddingBottom:12,gap:8,backgroundColor:color.nav,borderRightWidth:1,borderColor:color.line}}>{items}</View>}
+ <View style={{flex:1,minWidth:0,overflow:'hidden'}}>{children}</View>
  {!side&&!inside&&<View style={{flexDirection:'row',paddingBottom:edge.bottom,backgroundColor:color.white,borderTopWidth:1,borderColor:color.line}}>{items}</View>}
  </KeyboardAvoidingView>
 }
@@ -38,24 +41,24 @@ export function Screen({title,note,hero,back,backLabel='Back',actions,footer,flo
    return ()=>press.remove()
  },[back])
  return <View style={{flex:1,minWidth:0,backgroundColor:plain?color.white:color.page}}>
- <View style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:60+edge.top,paddingTop:edge.top,paddingLeft:arrow?6:16,paddingRight:8,backgroundColor:color.white,borderBottomWidth:back?1:0,borderColor:color.line}}>
+ <View style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:64+edge.top,paddingTop:edge.top,paddingLeft:arrow?8:wide?20:16,paddingRight:12,backgroundColor:color.white,borderBottomWidth:back?1:0,borderColor:color.line}}>
  {arrow&&<IconTap icon="back" label={backLabel} press={back!}/>}
- {hero??<View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:back?19:23,fontWeight:back?'600':'700',color:color.ink}}>{title}</Text>{!!note&&<Muted lines={1}>{note}</Muted>}</View>}
+ {hero??<View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:back?18:22,lineHeight:back?24:28,fontWeight:back?'500':'600',color:color.ink}}>{title}</Text>{!!note&&<Muted lines={1}>{note}</Muted>}</View>}
  {actions}</View>
  {fixed?children:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{width:'100%',paddingBottom:float?96:24},!plain&&{padding:16,gap:14,maxWidth:760,alignSelf:'center'}]}>{children}</ScrollView>}
  {float&&<View style={{position:'absolute',right:16,bottom:16}}>{float}</View>}
  {footer}</View>
 }
 export function Fab({icon,label,press}:{icon:IconName,label:string,press:()=>void}){
- return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} android_ripple={ripple()} style={({pressed})=>({width:56,height:56,borderRadius:16,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:color.accent,opacity:pressed?.8:1,elevation:4,shadowColor:'#000',shadowOpacity:.2,shadowRadius:6,shadowOffset:{width:0,height:2}})}><Icon name={icon} tint={color.white}/></Pressable>
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} android_ripple={ripple()} style={({pressed})=>({width:56,height:56,borderRadius:16,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:color.accent,opacity:pressed?.85:1,elevation:4,shadowColor:'#000',shadowOpacity:.2,shadowRadius:6,shadowOffset:{width:0,height:2}})}><Icon name={icon} tint={color.onGreen}/></Pressable>
 }
 // Phones show the list or the detail. Wide screens show both, side by side.
 export function Split({list,detail,empty}:{list:React.ReactNode,detail:React.ReactNode,empty:React.ReactNode}){
- if(!useWide())return <>{detail??list}</>
- return <View style={{flex:1,flexDirection:'row'}}><View style={{width:380,borderRightWidth:1,borderColor:color.line}}>{list}</View>
+ if(!useWide())return detail?<Enter key="detail" x={32} style={{flex:1}}>{detail}</Enter>:<>{list}</>
+ return <View style={{flex:1,flexDirection:'row'}}><View style={{width:'32%',minWidth:360,maxWidth:480,borderRightWidth:1,borderColor:color.line}}>{list}</View>
  <View style={{flex:1,minWidth:0}}>{detail??<View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:color.page}}>{empty}</View>}</View></View>
 }
-export const chipSize={minHeight:36,paddingHorizontal:14}
+export const chipSize={minHeight:32,paddingHorizontal:12}
 export function Chips({children}:{children:React.ReactNode}){
  return <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{flexGrow:0}} contentContainerStyle={{gap:8,paddingHorizontal:16,paddingVertical:8}}>{children}</ScrollView>
 }

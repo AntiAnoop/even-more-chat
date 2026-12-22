@@ -11,6 +11,7 @@ import Campaigns from './Campaigns'
 import Automations from './Automations'
 import Reports from './Reports'
 import ApiKeys from './ApiKeys'
+import Ads from './Ads'
 import Webhooks from './Webhooks'
 import Duplicates from './Duplicates'
 import WorkspaceData from './WorkspaceData'
@@ -20,10 +21,10 @@ import type {Session} from './data'
 import {Avatar,Empty,Heading,Item,Muted} from './ui'
 
 type Props=Session & {name:string,paused:boolean,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
-const extras:Record<string,string[]>={owner:['Reports','Campaigns','Templates','Automations','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Reports','Campaigns','Templates','Automations','Import and export'],agent:['Reports','Import and export'],analyst:['Reports']}
+const extras:Record<string,string[]>={owner:['Reports','Campaigns','Templates','Automations','Meta ads','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Reports','Campaigns','Templates','Automations','Import and export'],agent:['Reports','Import and export'],analyst:['Reports']}
 const about:Record<string,[IconName,string]>={Reports:['reports','New leads, reply times and results'],Campaigns:['campaigns','Message many leads at once'],Templates:['templates','Reusable messages for approval'],Automations:['bot','Chatbots and automatic follow-ups'],
  Team:['team','Members, roles and invitations'],'Pipeline and fields':['fields','Stages and what you store about leads'],'Duplicate leads':['merge','Join leads with the same number'],'Import and export':['transfer','Move leads in and out as a file'],
- 'API keys':['key','Let your website add leads'],Webhooks:['hook','Tell other tools when something changes'],Usage:['usage','What was used today'],History:['history','Who changed access and data'],'Data and closing':['data','Time zone, clean-up and closing']}
+ 'Meta ads':['ads','Leads from Facebook and Instagram ads'],'API keys':['key','Let your website add leads'],Webhooks:['hook','Tell other tools when something changes'],Usage:['usage','What was used today'],History:['history','Who changed access and data'],'Data and closing':['data','Time zone, clean-up and closing']}
 export default function Access({client,workspace,role,name,paused,page,go,busy,refresh,invites,account}:Props){
  const [open,choose]=useState(''),[lead,view]=useState(''),[chat,talk]=useState(''),[unread,tell]=useState(0)
  const show=useCallback((id:string)=>{choose(id);talk('')},[])
@@ -41,12 +42,13 @@ export default function Access({client,workspace,role,name,paused,page,go,busy,r
  current==='Automations'?<Automations {...session} denied={refresh}/>:
  current==='Reports'?<Reports {...session}/>:
  current==='API keys'?<ApiKeys {...session} denied={refresh}/>:
+ current==='Meta ads'?<Ads {...session} denied={refresh}/>:
  current==='Webhooks'?<Webhooks {...session} denied={refresh}/>:
  current==='Duplicate leads'?<Duplicates {...session} denied={refresh}/>:
  current==='Data and closing'?<WorkspaceData {...session} denied={refresh}/>:
  current==='History'?<History {...session}/>:<Usage {...session}/>
  const menu=<Screen plain title="More" note={paused?'Practice mode · sending is paused':'Practice mode · nothing is sent to WhatsApp'}>
- <View style={{flexDirection:'row',alignItems:'center',gap:16,padding:16}}><Avatar name={name} size={64}/><View style={{flex:1,minWidth:0}}><Heading>{name}</Heading><Muted>{'You are the '+role}</Muted></View></View>
+ <View style={{flexDirection:'row',alignItems:'center',gap:16,padding:16}}><Avatar name={name} size={64} icon="shop"/><View style={{flex:1,minWidth:0}}><Heading>{name}</Heading><Muted>{'You are the '+role}</Muted></View></View>
  {extra.map(e=><Item key={e} icon={about[e][0]} title={title(e)} detail={about[e][1]} selected={e===current} press={()=>go(e)}/>)}
  <View style={{padding:16}}>{account}</View></Screen>
  const inside=current==='Chats'?!!open:current==='Leads'?!!lead:inner
