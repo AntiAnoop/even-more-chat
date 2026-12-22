@@ -1,7 +1,7 @@
 import {z} from 'zod'
-const button=z.union([z.object({type:z.literal('reply'),text:z.string()}),z.object({type:z.literal('link'),text:z.string(),url:z.string()})])
+export const button=z.union([z.object({type:z.literal('reply'),text:z.string()}),z.object({type:z.literal('link'),text:z.string(),url:z.string()})])
 export type Button=z.infer<typeof button>
-const header=z.union([z.object({type:z.literal('none')}),z.object({type:z.literal('text'),text:z.string()}),z.object({type:z.literal('image'),image:z.string()})])
+export const header=z.union([z.object({type:z.literal('none')}),z.object({type:z.literal('text'),text:z.string()}),z.object({type:z.literal('image'),image:z.string()})])
 export type Header=z.infer<typeof header>
 export const picture=z.object({type:z.enum(['image/jpeg','image/png']),data:z.string()}).nullable()
 export const goodLink=(url:string)=>/^https:\/\/[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/[^\s{}<>"]*)?$/.test(url)

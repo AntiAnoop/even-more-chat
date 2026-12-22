@@ -1,0 +1,27 @@
+import React,{useCallback,useEffect} from 'react'
+import {View} from 'react-native'
+import {z} from 'zod'
+import type {IconName} from './icons'
+import {useLoad,type Session} from './data'
+import {Badge,Card,Empty,Item,Muted,Notice,Row,Tap,when} from './ui'
+
+const kinds=['due','assigned','campaign','limit'] as const
+const notices=z.object({unread:z.number(),now:z.string(),items:z.array(z.object({kind:z.enum(kinds),id:z.uuid(),lead:z.uuid().nullable(),text:z.string(),at:z.iso.datetime({offset:true}),new:z.boolean()}))})
+type Notices=z.infer<typeof notices>
+const every=30000
+const heads:Record<typeof kinds[number],[IconName,string]>={due:['clock','Follow-up is due'],assigned:['leads','A lead was given to you'],campaign:['campaigns','Campaign finished'],limit:['usage','Answer about your limit']}
+// One list for the badge and the page. A failure only hides the badge; the page explains it.
+export function useNotices({client,workspace}:Pick<Session,'client'|'workspace'>){
+ const list=useLoad(async()=>notices.parse((await client.rpc('my_notices',{workspace}).throwOnError()).data),workspace),{reload}=list
+ useEffect(()=>{const timer=setInterval(reload,every);return ()=>clearInterval(timer)},[reload])
+ const seen=useCallback(async(upto:string)=>{const {error}=await client.rpc('see_notices',{workspace,upto});if(!error)reload()},[client,workspace,reload])
+ return {...list,seen}
+}
+export default function NoticesPage({data,failed,reload,seen,go,lead}:{data:Notices|null,failed:boolean,reload:()=>void,seen:(upto:string)=>Promise<void>,go:(page:string)=>void,lead:(id:string)=>void}){
+ const open=(n:Notices['items'][number])=>n.lead?lead(n.lead):go(n.kind==='campaign'?'Campaigns':'Usage')
+ return <>{failed?<><Notice>Could not load notifications. Refresh to check your access.</Notice><Row><Tap label="Try again" press={reload}/></Row></>:!data?<Muted>Loading…</Muted>:!data.items.length?<Empty icon="bell" title="No notifications" help="Leads given to you and follow-ups that are due appear here."/>:<>
+ <Row between><Muted>{data.unread?data.unread+' new':'All read'}</Muted>{!!data.unread&&<Tap tone="quiet" label="Mark all as read" press={()=>void seen(data.now)}/>}</Row>
+ <Card style={{padding:0,paddingVertical:8,gap:0}}>{data.items.map(n=><Item key={n.kind+n.id} icon={heads[n.kind][0]} title={heads[n.kind][1]} label={`${heads[n.kind][1]}: ${n.text}${n.new?', new':''}`} detail={n.kind==='limit'?n.text==='approved'?'Approved':'Declined':n.text} fresh={n.new} press={()=>open(n)}
+  end={<View style={{alignItems:'flex-end',gap:4}}><Muted>{when(n.at)}</Muted>{n.new&&<Badge count={1}/>}</View>}/>)}</Card></>}
+ <Muted>Shown inside the app. Pop-ups on your phone come once the app is online.</Muted></>
+}

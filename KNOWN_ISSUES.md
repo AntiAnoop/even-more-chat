@@ -26,9 +26,9 @@
 | K-023 | Low | Open | Losing the connection removes unfinished work, because access cannot be confirmed offline |
 | K-022 | Low | Open | White text on WhatsApp's green is about 3:1, below WCAG AA. Owner's choice, see ADR 011 |
 | K-024 | Low | Open | Two agents picking up a chat at the same instant is covered by one conditional update, but tested only one after the other |
-| K-025 | Low | Open | Template buttons, pictures and footers are not drawn in chat bubbles. The text is |
+| K-025 | Low | Closed | Template buttons, pictures and footers are drawn in chat bubbles (migration 047) |
 | K-026 | Low | Open | Home's waiting count leaves out chats without a lead. A raised limit cannot be lowered in the app |
 | K-027 | Low | Open | PDF files keep their own document details, such as the author. Photos are cleaned |
-| K-028 | Medium | Open | No phone notifications, one pipeline position per contact (no separate deals), English only |
+| K-028 | Medium | Open | No phone push notifications: they need the hosted app and a push service. Notifications inside the app work (migration 049) |
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.

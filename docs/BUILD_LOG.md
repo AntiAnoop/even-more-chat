@@ -45,6 +45,7 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 43 | Drag-and-drop chatbot page and lead board | `shared/canvas.ts` holds the drawing rules, the database checks them again |
 | 44 | Saved replies, templates and assigning in chats, Home page, higher limits on request, more automation steps, pictures and PDFs in chats | Migrations 041, 042, 044 and 045. Two parts built side by side in separate copies, then reviewed and tested together |
 | 45 | Every conversation can be reached | Search and paging moved into the database (migration 046). Before, the app only knew the latest 50 |
+| 46 | Whole templates in chats, several deals per person, notifications inside the app | Migrations 047 to 049. Amounts are a record only, nothing is paid in the app |
 
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.

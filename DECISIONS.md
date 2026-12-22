@@ -30,3 +30,5 @@ For a new ADR create docs/adr/NNN-short-title.md from template.md, state superse
 - Templates sent by a person use `template_block`, including consent for every category, and count as replies in the daily limit.
 - Workspace limits live in `crm_fake.workspace_limits`, are read only through `tenant_units`, are capped by the shared limit and are always free.
 - Chat files stay in a private Postgres table for now, with their message's ID. They can move to Supabase Storage before hosting.
+- Deals are separate from the lead's pipeline stage and are open, won or lost. This keeps the pipeline simple; a second pipeline for deals can be added later.
+- Notices store no names or text, so erasing a person leaves nothing behind in them.

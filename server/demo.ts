@@ -157,6 +157,7 @@ export async function showcase({db,call,workspace:w}:Awaited<ReturnType<typeof d
    await call(owner,'record_consent($1,$2,$3,true,$4)',[w,l.id,randomUUID(),'Made-up form for the demo'])
  }
  await call(agent,'add_task($1,$2,$3,$4,$5)',[w,(await lead('Sana Example')).id,randomUUID(),'Send the fee structure',new Date(Date.now()+2*36e5)])
+ for(const [title,amount] of [['BBA admission',85000],['Hostel room',40000]])await call(owner,'save_deal($1,$2,$3,null,$4,$5,null)',[w,(await lead('Mira Example')).id,randomUUID(),title,amount])
  const template=randomUUID()
  await call(owner,"save_template($1,$2,null,'admission_reminder','en','marketing',$3,$4)",[w,template,'Hello {{name}}, admissions for {{course}} are open. Shall we call you?',JSON.stringify({name:'Mira',course:'BBA'})])
  await call(owner,'submit_template($1,$2,0)',[w,template]);await db.query('select crm_fake.review_templates()')
