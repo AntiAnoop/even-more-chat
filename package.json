@@ -7,7 +7,8 @@
     "dev": "vite web --host 127.0.0.1",
     "api": "node server/api.ts",
     "check": "tsc && node --test tests/*.test.ts && vite build web",
-    "mobile": "expo start"
+    "mobile": "expo start",
+    "fake:ingest": "node server/local-hook.ts"
   },
   "main": "mobile/index.tsx",
   "dependencies": {
