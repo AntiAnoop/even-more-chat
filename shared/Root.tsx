@@ -7,7 +7,7 @@ import {createClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import App from './App'
 
-type Vault={read():Promise<string|null>,save(token:string):Promise<void>,clear():Promise<void>}
+import {restoreSaved,type Vault} from './restore'
 type Props={publicKey?:string,vault?:Vault}
 const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(['demo','requested']),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
@@ -23,6 +23,8 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}
  }))
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
+ const restoring=useRef(false)
+ const [retryRestore,retry]=useState(false)
  const [stepUp,requireStep]=useState(false)
  const [foreground,setForeground]=useState(()=>Platform.OS==='web'?!document.hidden:AppState.currentState!=='background')
  const [offline,setOffline]=useState(()=>Platform.OS==='web'&&!navigator.onLine)
@@ -72,30 +74,38 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
      setMessage(error instanceof Error && error.message.includes('invite_rate_limited')?'Invitation limit reached. Try again in 10 minutes.':'Action failed. Check your session, permissions or invitation and refresh before retrying.')
    }finally{locked.current=false;setBusy(false)}
  }
+ async function restore(){
+   if(!vault)return
+   restoring.current=true
+   try{
+     await writes.current
+     const state=await restoreSaved(vault,token=>client.auth.refreshSession({refresh_token:token}))
+     retry(state==='retry')
+     if(state==='retry')setMessage('Unlock your device and check connectivity, then retry or sign in.')
+     if(state==='expired')setMessage('Please sign in again.')
+     if(state==='ready')await verified()
+   }finally{restoring.current=false}
+ }
  async function verified(){
    const result=await client.auth.getUser()
+   if(result.error&&vault&&restoring.current){retry(true);setMessage('Unable to verify your saved session. Retry when connected.');return}
    const account=result.data.user
    if(!account?.email_confirmed_at||!account.email){
      await client.auth.signOut({scope:'local'})
      throw Error('Unverified')
    }
-   lastActivity.current=Date.now();setIdentity(account.id);setUser(account.email);await refresh('')
+   retry(false);lastActivity.current=Date.now();setIdentity(account.id);setUser(account.email);await refresh('')
  }
  useEffect(()=>{
 
    const {data}=client.auth.onAuthStateChange((event,session)=>{
+     if(restoring.current)return
      if(event==='SIGNED_OUT')reset()
      if(!vault||event==='INITIAL_SESSION')return
      writes.current=writes.current.then(()=>session?vault.save(session.refresh_token):vault.clear())
        .catch(()=>setMessage('Secure storage failed. Check device access before leaving.'))
    })
-   void run(async()=>{
-     const token=await vault?.read()
-     if(!token)return
-     const result=await client.auth.refreshSession({refresh_token:token})
-     if(result.error){await vault?.clear();setMessage('Please sign in again.');return}
-     await verified()
-   })
+   void run(restore)
    return ()=>{data.subscription.unsubscribe();void client.auth.stopAutoRefresh()}
  },[client,vault])
  useEffect(()=>{
@@ -165,7 +175,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  <Text style={{fontWeight:'700',color:'#086653'}}>LOCAL SUPABASE · TEST ACCOUNTS ONLY</Text>
  <Text style={{fontSize:28,fontWeight:'700',color:'#153631'}}>{current?.name??(user?'Your workspaces':'Sign in')}</Text>
  {!!message&&<Text accessibilityRole="alert">{message}</Text>}
- {!user?<><TextInput editable={!busy} accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address" style={field} placeholder="Test email" value={email} onChangeText={setEmail}/>
+ {!user?<>{retryRestore&&action('Retry saved session',restore)}<TextInput editable={!busy} accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address" style={field} placeholder="Test email" value={email} onChangeText={setEmail}/>
  <TextInput editable={!busy} accessibilityLabel="Password" secureTextEntry style={field} placeholder="Password" value={password} onChangeText={setPassword}/>
  {action('Sign in',()=>login(false),!email.trim()||!password)}
  {action('Create test account',()=>login(true),!email.trim()||!password)}

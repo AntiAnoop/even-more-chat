@@ -44,3 +44,9 @@ Next: test MFA challenge failure handling, idle cleanup and offline resume. Add 
 Scheduled run 2026-12-22 14:54 UTC on feature/p1b-session-safety. shared/Root.tsx clears visible workspace state after 15 inactive minutes, pauses access watchers on browser offline and refreshes on reconnect. shared/StepUp.tsx hides the setup secret after two minutes, on submitting or leaving the foreground. A pending challenge can still be completed after switching to an authenticator. The idle shield does not invalidate the session. tests/browser.cjs passes a simulated clock jump and Chrome offline/online cycle. tests/session-browser.mjs injects one failed verification response then retries through local Supabase. Local npm run check passed 8 tests and web build. Check PR CI for integration and native exports.
 
 Next P1B: protect native refresh-token restoration from transient network errors and test recoverable session transitions. Native device testing and account recovery still outstanding. No live activation.
+
+## P1B native restore, based on 73dae97
+
+Scheduled run resumed 2026-12-22 15:15 UTC. User directed continued development beyond Phase 1 with one-minute progress updates. This supersedes previous P1B-only instructions. Keep existing safety and live approval gates.
+
+shared/restore.ts, shared/Root.tsx and tests/restore.test.ts preserve the native saved session on transient failures and expose explicit retry. Known invalid refresh credentials are removed. Local npm run check passed ten tests. Chrome smoke passed. Physical device and secure storage failure paths still need device verification. Check PR #9 before proceeding. After merge start P1C with signed synthetic webhook ingestion, durable deduplication and ten-replay tests. No live provider actions. Continue other feasible work when external gates remain.

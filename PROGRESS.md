@@ -32,3 +32,4 @@ P1B owner TOTP step-up implemented for local Supabase. See HANDOFF.md for limits
 P1B revision-based grant invalidation implemented. See HANDOFF.md for the isolated Realtime test.
 P1B foreground subscription lifecycle and isolated browser tests for revocation and returning owner verification. Check PR evidence.
 P1B session safety implemented. See HANDOFF.md and PR checks for verification limits.
+P1B native session restore tests passed locally for rate limits, network errors, locked storage, rotation and expired credentials. Proceed to safe P1C work after CI.
