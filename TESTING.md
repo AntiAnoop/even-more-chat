@@ -36,3 +36,4 @@ tests/access.test.ts applies the full migration chain. tests/local-auth.mjs veri
 The local-auth.mjs integration also starts Vite on 127.0.0.1:5173 and headless Chrome. Close any existing development server on that port before the isolated test. No real credentials are required.
 Chrome smoke tests advance the clock and toggle network state. Isolated session tests simulate a rejected MFA response and retry with Supabase.
 P1C run npm run fake:ingest twice. Two runs produced two committed events and two jobs from 20 signed requests. npm run check covers replay, queue rollback, conflicting payloads and HTTP failures.
+See docs/queue-recovery.md for trusted isolated PGlite restore, duplicate replay, damaged archives, missing scheduler records and opt-out integrity checks.
