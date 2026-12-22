@@ -74,7 +74,7 @@ function Workspace({item,places,busy,decide}:{item:Item,places:number,busy:boole
  const [asking,ask]=useState<Decision|''>(''),[reason,write]=useState('')
  const options:Decision[]=item.state==='requested'?['approve','decline']:item.state==='approved'?['restrict']:['lift']
  const needs=asking==='decline'||asking==='restrict'
- return <Card><Row between><Heading>{item.name}</Heading><StatePill state={item.state}/></Row>
+ return <Card><Row between><Heading raw>{item.name}</Heading><StatePill state={item.state}/></Row>
  {item.requested_at&&<Muted>{'Requested '+day(item.requested_at)}</Muted>}
  <Body>{[count(item.members,'member'),count(item.leads,'lead'),count(item.messages,'message')].join(' · ')}</Body>
  {(item.held>0||item.stuck>0)&&<Pill tone="warn" label={`${item.held} not confirmed · ${item.stuck} stuck`}/>}

@@ -1,4 +1,5 @@
 import React,{useCallback,useState} from 'react'
+import {say} from './say'
 import {Text,View} from 'react-native'
 import Shell,{Screen,Split} from './Shell'
 import Inbox from './Inbox'
@@ -56,8 +57,8 @@ export default function Access({client,workspace,role,name,paused,page,go,busy,r
  current==='Data and closing'?<WorkspaceData {...session} denied={refresh}/>:
  current==='History'?<History {...session}/>:<Usage {...session} denied={refresh}/>
  const menu=<Screen plain title="More" note={paused?'Practice mode · sending is paused':'Practice mode · nothing is sent to WhatsApp'}>
- <View style={{flexDirection:'row',alignItems:'center',gap:16,padding:16}}><Avatar name={name} size={64} icon="shop"/><View style={{flex:1,minWidth:0}}><Heading>{name}</Heading><Muted>{'You are the '+role}</Muted></View></View>
- {groups.map(([name,pages])=>{const mine=pages.filter(p=>extra.includes(p));return !!mine.length&&<View key={name} style={{paddingVertical:8,borderTopWidth:1,borderColor:color.line}}>{!!name&&<View style={{paddingHorizontal:20,paddingVertical:8}}><Text accessibilityRole="header" style={{fontSize:14,lineHeight:20,fontWeight:'500',color:color.muted}}>{name}</Text></View>}
+ <View style={{flexDirection:'row',alignItems:'center',gap:16,padding:16}}><Avatar name={name} size={64} icon="shop"/><View style={{flex:1,minWidth:0}}><Heading raw>{name}</Heading><Muted>{'You are the '+role}</Muted></View></View>
+ {groups.map(([name,pages])=>{const mine=pages.filter(p=>extra.includes(p));return !!mine.length&&<View key={name} style={{paddingVertical:8,borderTopWidth:1,borderColor:color.line}}>{!!name&&<View style={{paddingHorizontal:20,paddingVertical:8}}><Text accessibilityRole="header" style={{fontSize:14,lineHeight:20,fontWeight:'500',color:color.muted}}>{say(name)}</Text></View>}
  {mine.map(e=><Item key={e} icon={about[e][0]} title={title(e)} detail={about[e][1]} selected={e===current} press={()=>go(e)} end={e==='Notifications'&&count>0?<Badge count={count}/>:undefined}/>)}</View>})}
  <View style={{padding:16}}>{account}</View></Screen>
  const inside=current==='Chats'?!!open:current==='Leads'?!!lead:inner

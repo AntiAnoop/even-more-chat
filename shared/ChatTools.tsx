@@ -55,7 +55,7 @@ function Choose({client,workspace,choose,room,name}:Place & {choose:(text:string
  if(!list.data.length)return <Empty title="No saved replies yet" help="An owner or manager adds them in More, Saved replies."/>
  return <><Inset><Search label="Search saved replies" value={typed} onChangeText={type}/></Inset>
  {!shown.length&&<Inset><Muted>No matches</Muted></Inset>}
- {shown.map(r=>{const fits=fillName(r.body,name).length<room;return <Item key={r.id} title={r.name} label={'Use '+r.name} detail={fits?fillName(r.body,name):'Too long to add to this message'} lines={2} press={()=>{if(fits)choose(r.body)}}/>})}</>
+ {shown.map(r=>{const fits=fillName(r.body,name).length<room;return <Item raw key={r.id} title={r.name} label={'Use '+r.name} detail={fits?fillName(r.body,name):'Too long to add to this message'} lines={2} press={()=>{if(fits)choose(r.body)}}/>})}</>
 }
 function Assign({client,workspace,thread,close,changed}:Place & {close:()=>void,changed:()=>void}){
  const {busy,problem,act}=useAction(changed)
@@ -65,7 +65,7 @@ function Assign({client,workspace,thread,close,changed}:Place & {close:()=>void,
  {now.failed?<Notice>Could not load your team. You may no longer have access.</Notice>:!a?<Muted>{now.loading?'Loading…':'This chat is not linked to a lead yet.'}</Muted>:<>
  <Muted>Only the agent you choose, their manager and owners can read this chat.</Muted>
  {!a.agents.length&&<Notice tone="warn">There is no agent you can choose yet.</Notice>}
- <Row>{a.agents.map(m=><Tap key={m.id} label={m.address} hint={'Assign chat to '+m.address} selected={a.assigned===m.id} disabled={busy||a.assigned===m.id} press={()=>void give(m.id)}/>)}
+ <Row>{a.agents.map(m=><Tap raw key={m.id} label={m.address} hint={'Assign chat to '+m.address} selected={a.assigned===m.id} disabled={busy||a.assigned===m.id} press={()=>void give(m.id)}/>)}
  {a.can_clear&&<Tap label="Nobody" hint="Assign chat to nobody" selected={!a.assigned} disabled={busy||!a.assigned} press={()=>void give(null)}/>}</Row></>}</Inset>
 }
 const Inset=({children}:{children:React.ReactNode})=><View style={{paddingHorizontal:16,paddingVertical:4,gap:10}}>{children}</View>
@@ -98,11 +98,11 @@ function Sending({client,workspace,thread,tall,close,changed,lead}:Place & {tall
  const why=refused||look?.refused,locked=busy||unconfirmed
  return <><Bar title="Send a template" close={close} disabled={locked}/><ScrollView style={{maxHeight:tall}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}><Inset>
  {setup.failed?<><Notice>Could not load templates. You may no longer have access.</Notice><Row><Tap label="Try again" press={setup.reload}/></Row></>:!setup.data?<Muted>Loading…</Muted>:!setup.data.list.length?<Notice tone="warn">There is no approved template yet. An owner or manager creates them in More, Templates.</Notice>:<>
- {!chosen?<><Muted>Choose a message that was approved before.</Muted>{setup.data.list.map(t=><View key={t.id} style={{borderWidth:1,borderColor:color.line,borderRadius:12,overflow:'hidden'}}><Item title={t.name} label={'Use template '+t.name} detail={t.body} lines={2} press={()=>choose(t)}/></View>)}</>:<>
- <Row between><Body strong>{chosen.name}</Body><Tap tone="quiet" label="Change" hint="Choose another template" disabled={locked} press={()=>{pick(null);show(null);refuse('');warn('')}}/></Row>
- {!look&&<><Body>{chosen.body}</Body><Variables single names={chosen.variables} rule={v=>mapping[v]??{from:'text',text:''}} put={(v,next)=>map({...mapping,[v]:next})} fields={setup.data.fields} busy={locked}/>
+ {!chosen?<><Muted>Choose a message that was approved before.</Muted>{setup.data.list.map(t=><View key={t.id} style={{borderWidth:1,borderColor:color.line,borderRadius:12,overflow:'hidden'}}><Item raw title={t.name} label={'Use template '+t.name} detail={t.body} lines={2} press={()=>choose(t)}/></View>)}</>:<>
+ <Row between><Body strong raw>{chosen.name}</Body><Tap tone="quiet" label="Change" hint="Choose another template" disabled={locked} press={()=>{pick(null);show(null);refuse('');warn('')}}/></Row>
+ {!look&&<><Body raw>{chosen.body}</Body><Variables single names={chosen.variables} rule={v=>mapping[v]??{from:'text',text:''}} put={(v,next)=>map({...mapping,[v]:next})} fields={setup.data.fields} busy={locked}/>
  <Row><Tap tone="primary" label={busy?'Preparing…':'See the message'} disabled={locked||chosen.variables.some(v=>empty(mapping[v]))} press={()=>void preview(chosen,mapping)}/></Row></>}
- {look&&<>{!!look.text&&<View style={{borderRadius:12,padding:12,gap:8,backgroundColor:color.mine}}><Body>{look.text}</Body><Buttons list={chosen.buttons}/></View>}
+ {look&&<>{!!look.text&&<View style={{borderRadius:12,padding:12,gap:8,backgroundColor:color.mine}}><Body raw>{look.text}</Body><Buttons list={chosen.buttons}/></View>}
  {!!why&&<Notice>{reasons[why]??'This cannot be sent now. Try again later.'}</Notice>}
  <Row>{!why&&<Tap tone="primary" label={busy?'Sending…':unconfirmed?'Check again':'Send this message'} disabled={busy} press={()=>void send()}/>}
  {!!why&&['no_phone','no_consent','missing_data'].includes(why)&&lead&&<Tap label="Open lead" press={lead}/>}

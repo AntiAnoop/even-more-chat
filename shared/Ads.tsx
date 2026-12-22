@@ -45,12 +45,12 @@ export default function Ads({client,workspace,denied}:Scope){
  {editing==='new'&&<FormCard fields={data.fields} agents={data.agents} busy={busy} close={()=>edit(null)} save={args=>save(null,args)}/>}
  {!data.forms.length&&!editing&&<Empty icon="ads" title="No ad forms yet" help="Add one to see how leads from ads arrive."/>}
  {data.forms.map(f=>editing!=='new'&&editing?.id===f.id?<FormCard key={f.id} form={f} fields={data.fields} agents={data.agents} busy={busy} close={()=>edit(null)} save={args=>save(f,args)}/>:
- <Card key={f.id}><Row between><Heading>{f.name}</Heading><Pill tone={f.enabled?'good':'warn'} label={f.enabled?'On':'Off'}/></Row>
+ <Card key={f.id}><Row between><Heading raw>{f.name}</Heading><Pill tone={f.enabled?'good':'warn'} label={f.enabled?'On':'Off'}/></Row>
  <Muted>{`${f.leads} ${f.leads===1?'reply':'replies'} · New leads go to ${name(f.assignee)}`}</Muted>
  <Row><Tap label="Send a practice lead" hint={'Send a practice lead to '+f.name} disabled={busy} press={()=>void practise(f.id)}/><Tap tone="quiet" label="Edit" hint={'Edit '+f.name} disabled={busy} press={()=>edit(f)}/>
  <Tap tone="quiet" label={f.enabled?'Turn off':'Turn on'} hint={(f.enabled?'Turn off ':'Turn on ')+f.name} disabled={busy} press={()=>void save(f,{label:f.name,agent:f.assignee,active:!f.enabled})}/></Row></Card>)}
  <Card><Heading>Chats from ads</Heading><Muted>Someone taps your ad and writes to you. The chat opens in Chats, and the person is added to Leads with nobody assigned.</Muted><Row><Tap label="Try a chat from an ad" disabled={busy} press={()=>void chat()}/></Row></Card>
- {!!data.campaigns.length&&<Card><Heading>Results by campaign</Heading>{data.campaigns.map((c,i)=><Row key={c.name+i} between><View style={{flex:1,minWidth:0}}><Body>{c.name}</Body></View><Muted>{`${c.leads} ${c.leads===1?'lead':'leads'} · ${c.won} won`}</Muted></Row>)}</Card>}
+ {!!data.campaigns.length&&<Card><Heading>Results by campaign</Heading>{data.campaigns.map((c,i)=><Row key={c.name+i} between><View style={{flex:1,minWidth:0}}><Body raw>{c.name}</Body></View><Muted>{`${c.leads} ${c.leads===1?'lead':'leads'} · ${c.won} won`}</Muted></Row>)}</Card>}
  {!!data.recent.length&&<Card><Heading>Latest from your ads</Heading>{data.recent.map(r=><View key={r.id} style={{gap:2}}><Row between><Body strong>{r.lead??(r.state==='refused'?'Not added':'Lead removed')}</Body><Pill tone={states[r.state][1]} label={states[r.state][0]}/></Row>
  <Muted>{[r.campaign,r.form,when(r.at)].filter(Boolean).join(' · ')}</Muted>{r.reason&&<Muted>{reasons[r.reason]}</Muted>}</View>)}</Card>}
  <Muted>Filling in a form or starting a chat is not permission for marketing messages. Record that on the lead when you have it.</Muted></>}</>
@@ -59,7 +59,7 @@ function FormCard({form,fields,agents,busy,close,save}:{form?:Form,fields:Config
  const [label,name]=useState(form?.name??''),[agent,pick]=useState<string|null>(form?.assignee??null),[asked,match]=useState<Record<string,string>>(form?.answers??{})
  const questions=Object.fromEntries(fields.map(f=>[f.id,(asked[f.id]??'').trim()]).filter(([,q])=>q))
  return <Card><Heading>{form?'Edit form':'New form'}</Heading><Field label="Form name" placeholder="Admissions enquiry" maxLength={80} editable={!busy} value={label} onChangeText={name}/>
- <Body strong>Give new leads to</Body><Row>{agents.map(a=><Tap key={a.member_id} label={a.address} hint={'Give leads to '+a.address} selected={agent===a.member_id} disabled={busy} press={()=>pick(a.member_id)}/>)}<Tap label="Nobody yet" selected={!agent} disabled={busy} press={()=>pick(null)}/></Row>
+ <Body strong>Give new leads to</Body><Row>{agents.map(a=><Tap raw key={a.member_id} label={a.address} hint={'Give leads to '+a.address} selected={agent===a.member_id} disabled={busy} press={()=>pick(a.member_id)}/>)}<Tap label="Nobody yet" selected={!agent} disabled={busy} press={()=>pick(null)}/></Row>
  {!!fields.length&&<><Body strong>Save other answers (optional)</Body><Muted>Type the question exactly as it is named in your Meta form.</Muted>{fields.map(f=><Field key={f.id} label={'Question for '+f.label} autoCapitalize="none" maxLength={200} editable={!busy} value={asked[f.id]??''} onChangeText={q=>match({...asked,[f.id]:q})}/>)}</>}
  <Row><Tap tone="primary" label="Save form" disabled={busy||!label.trim()} press={()=>void save({label:label.trim(),agent,active:form?.enabled??true,questions})}/><Tap tone="quiet" label="Cancel" disabled={busy} press={close}/></Row></Card>
 }

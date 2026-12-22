@@ -6,7 +6,9 @@ import React,{Activity,useState,useEffect,useRef} from 'react'
 import {AppState,Platform,StatusBar,Text,View,ScrollView,useColorScheme} from 'react-native'
 import Icon from './Icon'
 import {Safe,useSafe} from './safe'
-import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color,paint} from './ui'
+import {announce,recall,remember} from './prefs'
+import {speak,tongues} from './say'
+import {Body,Card,Choice,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color,paint} from './ui'
 import {createClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import App from './App'
@@ -19,12 +21,15 @@ const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(sta
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
 export default function Root({publicKey,vault}:Props){
  const [demo,show]=useState(false),scheme=useColorScheme()
- paint(scheme)
+ const [language,choose]=useState(()=>recall()??'en')
+ paint(scheme);speak(language)
+ useEffect(()=>announce(language),[language])
+ const talk=<Choice label="Language" value={language} options={tongues} pick={next=>{remember(next);choose(next)}}/>
  if(!publicKey)return <App/>
  if(demo)return <View style={{flex:1,paddingTop:40}}><Tap label="Back to sign in" press={()=>show(false)}/><App/></View>
- return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><Workspace publicKey={publicKey} vault={vault} demo={()=>show(true)}/></Safe>
+ return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><Workspace publicKey={publicKey} vault={vault} demo={()=>show(true)} talk={talk}/></Safe>
 }
-function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>void}){
+function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()=>void,talk:React.ReactNode}){
  const edge=useSafe()
  const [client]=useState(()=>createClient(server,publicKey,{
    auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}
@@ -218,13 +223,13 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    {!!invite&&<Notice tone="warn">Copy this code before leaving. Only the invited account can use it, within 24 hours.</Notice>}
    {!!invite&&<Text selectable style={{fontWeight:'600',color:color.ink}}>{invite}</Text>}
    </Card>
-   {members.map(m=><Card key={m.member_id}><Body strong>{m.address}</Body><Pill tone="warn" label="Invitation pending"/>
+   {members.map(m=><Card key={m.member_id}><Body strong raw>{m.address}</Body><Pill tone="warn" label="Invitation pending"/>
    {action('Cancel invitation',async()=>{
      await client.rpc('remove_agent',{workspace:selected,target:m.member_id,pending:true}).throwOnError()
      await refresh()
    },false,'danger')}</Card>)}
    </>
-   const account=<><Card style={{backgroundColor:color.page}}><Heading>Account</Heading><Body>{user}</Body><Row><Pill label={role}/><StatePill state={current.activation}/></Row>
+   const account=<><Card style={{backgroundColor:color.page}}><Heading>Account</Heading><Body raw>{user}</Body><Row><Pill label={role}/><StatePill state={current.activation}/></Row>{talk}
    {role==='owner'&&<Review client={client} workspace={selected} state={current.activation}/>}
    {role==='owner'&&(current.activation==='demo'||current.activation==='declined')&&action('Request activation',async()=>{
      await client.rpc('request_activation',{workspace:selected}).throwOnError()
@@ -249,7 +254,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  {action('Sign in',()=>login(false),!email.trim()||!password,'primary')}
  {action('Create test account',()=>login(true),!email.trim()||!password)}
  <Tap tone="quiet" disabled={busy} label="Can’t sign in?" press={()=>{setMessage('');recover(true)}}/>
- <Tap tone="quiet" disabled={busy} label="Explore separate synthetic inbox" press={demo}/></Card>:<>
+ <Tap tone="quiet" disabled={busy} label="Explore separate synthetic inbox" press={demo}/>{talk}</Card>:<>
  {stepUp&&<StepUp hidden={hidden} client={client} enrolled={()=>offerCodes(true)} done={()=>run(()=>refresh(''))}/>}
  {codes&&!stepUp&&<RecoveryCodes client={client} codes={unsaved} show={keep} hidden={hidden} done={()=>offerCodes(false)}/>}
  {hidden?<Card>
@@ -259,7 +264,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  },false,'primary')}
  </Card>:!stepUp&&!(busy&&!rows.length)&&<>
  {!rows.length&&!message&&<Body>No active workspaces.</Body>}
- {rows.map(row=><Card key={row.id}><Row between><Heading>{row.name}</Heading><Pill label={row.memberships[0]?.role??'member'}/></Row>
+ {rows.map(row=><Card key={row.id}><Row between><Heading raw>{row.name}</Heading><Pill label={row.memberships[0]?.role??'member'}/></Row>
  {action('Open workspace',()=>refresh(row.id),false,'primary')}</Card>)}
  <OperatorButton client={client} open={()=>operate(true)}/>
  <Card><Heading>Create a demo workspace</Heading>
@@ -275,7 +280,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    await refresh(z.uuid().parse(result.data))
  },!code.trim())}</Card>
  </>}
- <Card><Muted>{user}</Muted>{!hidden&&action('Refresh',()=>refresh())}{signOut}</Card>
+ <Card><Muted raw>{user}</Muted>{!hidden&&action('Refresh',()=>refresh())}{signOut}</Card>
  </>}
  {busy&&<Muted>Working…</Muted>}
  </ScrollView>

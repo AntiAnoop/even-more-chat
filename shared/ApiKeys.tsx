@@ -24,7 +24,7 @@ export default function ApiKeys({client,workspace,denied}:Scope){
  <Muted>Works for 90 days, up to 60 calls a minute. Added leads have no marketing permission.</Muted>
  <Tap tone="primary" label="Create key" disabled={busy||!name.trim()||!scopes.length} press={()=>void create()}/></Card>
  {list.failed?<Notice>Could not load keys. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty icon="key" title="No keys yet"/>:
- list.data.map(k=>{const ended=!!k.revoked_at||new Date(k.expires_at)<new Date();return <Card key={k.id}><Row between><Heading>{k.name}</Heading><Pill tone={ended?'bad':'good'} label={k.revoked_at?'Revoked':ended?'Expired':'Active'}/></Row>
+ list.data.map(k=>{const ended=!!k.revoked_at||new Date(k.expires_at)<new Date();return <Card key={k.id}><Row between><Heading raw>{k.name}</Heading><Pill tone={ended?'bad':'good'} label={k.revoked_at?'Revoked':ended?'Expired':'Active'}/></Row>
  <Muted>{`Ends in ${k.hint} · ${k.scopes.map(s=>uses.find(u=>u[0]===s)?.[1]??s).join(', ')}`}</Muted><Muted>{`Expires ${date(k.expires_at)} · ${k.last_used_at?'Last used '+date(k.last_used_at):'Never used'}`}</Muted>
  {!ended&&(sure===k.id?<Row><Tap tone="danger" label="Yes, revoke it" hint={'Confirm revoking '+k.name} disabled={busy} press={()=>void act(async()=>{await client.rpc('revoke_api_key',{workspace,key_id:k.id}).throwOnError()}).then(()=>{ask('');list.reload()})}/><Tap label="Keep it" press={()=>ask('')}/></Row>:<Row><Tap tone="danger" label="Revoke" hint={'Revoke '+k.name} disabled={busy} press={()=>ask(k.id)}/></Row>)}</Card>})}</>
 }

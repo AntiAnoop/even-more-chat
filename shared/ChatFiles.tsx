@@ -25,7 +25,7 @@ export function FileView({client,workspace,thread,message,file}:Place & {message
  if(photo)return <View style={{width:260,maxWidth:'100%'}}>{seen.failed?failed:!seen.data?<View style={{height:180,borderRadius:8,backgroundColor:color.soft,alignItems:'center',justifyContent:'center'}}><Muted>Loading picture…</Muted></View>:
  <Pressable accessibilityRole="button" accessibilityLabel={'Save picture '+file.name} disabled={busy} onPress={keep}><Image source={{uri:address(seen.data.type,seen.data.data)}} accessible accessibilityLabel={'Picture '+file.name} resizeMode="cover" style={{width:'100%',aspectRatio:1.3,borderRadius:8,backgroundColor:color.soft}}/></Pressable>}{!!problem&&failed}</View>
  return <View style={{width:260,maxWidth:'100%',gap:6}}><Pressable accessibilityRole="button" accessibilityLabel={'Open file '+file.name} disabled={busy} onPress={keep} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:10,padding:10,borderRadius:8,backgroundColor:pressed?color.press:color.hover})}>
- <Icon name="templates" size={28} tint={color.red}/><View style={{flex:1,minWidth:0}}><Muted lines={1}>{file.name}</Muted><Muted>{busy?'Opening…':'PDF · '+size(file.size)}</Muted></View></Pressable>{!!problem&&failed}</View>
+ <Icon name="templates" size={28} tint={color.red}/><View style={{flex:1,minWidth:0}}><Muted lines={1} raw>{file.name}</Muted><Muted>{busy?'Opening…':'PDF · '+size(file.size)}</Muted></View></Pressable>{!!problem&&failed}</View>
 }
 const refused:Record<string,string>={blocked:'Files to this contact are blocked. Nothing was sent.',conflict:'This file could not be matched. Check the chat before sending again.',disabled:'Sending is turned off for now.',
  tenant_limit:'This workspace reached its daily limit, which resets at midnight UTC.',global_limit:'Shared sending capacity is full. Try again later.'}
@@ -62,7 +62,7 @@ export default function Attach({client,workspace,thread,close,changed}:Place & {
  const locked=busy||unconfirmed
  return <View style={{paddingHorizontal:16,paddingBottom:12,gap:10}}>
  {!file?<><Muted>A picture (JPEG or PNG) or a PDF, up to 1 MB.</Muted><Row><Tap tone="primary" label="Choose file" disabled={locked} press={()=>void choose()}/></Row></>:<>
- {file.type==='application/pdf'?<Row><Icon name="templates" size={28} tint={color.red}/><Body>{file.name}</Body></Row>:<Image source={{uri:address(file.type,file.data)}} accessible accessibilityLabel="Chosen picture" resizeMode="contain" style={{width:'100%',height:180,borderRadius:8,backgroundColor:color.soft}}/>}
+ {file.type==='application/pdf'?<Row><Icon name="templates" size={28} tint={color.red}/><Body raw>{file.name}</Body></Row>:<Image source={{uri:address(file.type,file.data)}} accessible accessibilityLabel="Chosen picture" resizeMode="contain" style={{width:'100%',height:180,borderRadius:8,backgroundColor:color.soft}}/>}
  <Field label="Caption (optional)" maxLength={1000} editable={!locked} value={words} onChangeText={write}/>
  <Row><Tap tone="primary" label={busy?'Sending…':unconfirmed?'Check again':'Send file'} disabled={busy} press={()=>void send()}/><Tap label="Choose another" disabled={locked} press={()=>void choose()}/></Row></>}
  {[note,problem].filter(Boolean).map(t=><Notice key={t}>{t}</Notice>)}</View>

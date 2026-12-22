@@ -81,7 +81,7 @@ function Import({client,workspace,denied,config,agents}:Scope & {config:Config,a
  <Body>{`${table.length===2?'1 row':table.length-1+' rows'} found. Match each column.`}</Body>
  {table[0].map((header,i)=><View key={i} style={{gap:6}}><Body strong>{header||'Column '+(i+1)}</Body><Muted lines={1}>{'Example: '+(table[1][i]||'empty')}</Muted>
  <Row>{targets.map(([id,label])=><Tap key={id} label={label} hint={(header||'Column '+(i+1))+' is '+label} selected={map[i]===id} disabled={busy||(!!id&&map[i]!==id&&map.includes(id))} press={()=>{set(map.map((m,n)=>n===i?id:m));reset()}}/>)}</Row></View>)}
- <Body strong>Assign to</Body><Row>{agents.map(m=><Tap key={m.member_id} label={m.address} hint={'Assign import to '+m.address} selected={agent===m.member_id} disabled={busy} press={()=>{pick(m.member_id);reset()}}/>)}<Tap label="Nobody yet" selected={!agent} disabled={busy} press={()=>{pick('');reset()}}/></Row>
+ <Body strong>Assign to</Body><Row>{agents.map(m=><Tap raw key={m.member_id} label={m.address} hint={'Assign import to '+m.address} selected={agent===m.member_id} disabled={busy} press={()=>{pick(m.member_id);reset()}}/>)}<Tap label="Nobody yet" selected={!agent} disabled={busy} press={()=>{pick('');reset()}}/></Row>
  {!map.includes('name')&&<Muted>Choose which column holds the name.</Muted>}
  {!!problem&&<Notice>{problem}</Notice>}{changed&&<Notice tone="warn">You changed something. Check the rows again to import.</Notice>}
  {/* The button stays where it was pressed. Results appear below it. */}

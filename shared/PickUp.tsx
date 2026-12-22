@@ -24,6 +24,6 @@ export function Waiting({client,workspace,items,reload,words,opened}:Session & O
  return <>{!!problem&&<View style={{paddingHorizontal:16,paddingVertical:4}}><Notice>{problem}</Notice></View>}
  {!items.length?<Empty icon="tasksLine" title="No chats are waiting" help="Chats without an agent appear here."/>:!shown.length?<Empty icon="search" title="No matches"/>:<View style={{paddingHorizontal:16,paddingVertical:4}}><Muted>Pick up a chat to read it and reply. It becomes yours.</Muted></View>}
  {shown.map(t=><View key={t.id} style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:72,paddingHorizontal:16,paddingVertical:10}}><Avatar name={t.name}/>
- <View style={{flex:1,minWidth:0}}><Body strong>{t.name}</Body><Muted>{when(t.at)}</Muted></View>
+ <View style={{flex:1,minWidth:0}}><Body strong raw>{t.name}</Body><Muted>{when(t.at)}</Muted></View>
  <Tap label="Pick up chat" hint={'Pick up chat with '+t.name} disabled={busy} press={()=>void pick(t.id,t.name)}/></View>)}</>
 }
