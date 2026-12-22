@@ -27,3 +27,4 @@ P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox co
 P1B partial. Run 51071271336 passed all checks including local Supabase sign-up, sign-in, tenant isolation and owner-only requests. No live credentials or devices used.
 P1B team slice. PR #2. GitHub run 51073663150 passed isolated Mailpit confirmation, sign-in, session renewal, invitation concurrency and revocation. Shared client interaction testing remains open.
 P1B access slice adds owner, agent, manager and analyst scopes, stage concurrency and team audit tests. See HANDOFF.md.
+Owner reassignment UI and migration 005 tested on embedded PostgreSQL. See HANDOFF.md and PR checks.

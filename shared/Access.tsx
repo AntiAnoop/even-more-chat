@@ -6,7 +6,7 @@ import {stages} from './model'
 
 const roles=['agent','manager','analyst'] as const
 const staff=z.array(z.object({member_id:z.uuid(),address:z.string(),member_role:z.enum(roles),team_name:z.string().nullable()}))
-const leads=z.array(z.object({id:z.uuid(),name:z.string(),stage:z.enum(stages),version:z.number()}))
+const leads=z.array(z.object({id:z.uuid(),name:z.string(),stage:z.enum(stages),version:z.number(),assigned:z.uuid().nullable().optional()}))
 const history=z.array(z.object({id:z.uuid(),event:z.string(),occurred_at:z.string(),actor:z.uuid(),subject:z.uuid(),assigned_role:z.string().nullable(),assigned_team:z.string().nullable()}))
 const card={borderWidth:1,borderColor:'#b9d5ca',padding:12,borderRadius:12,gap:8}
 const heading={fontSize:19,color:'#153631',fontWeight:'600' as const}
@@ -30,6 +30,20 @@ function Editor({person,send,busy}:{person:Member,send:Action,busy:boolean}){
  {confirm?<><Text>Revoke access and unassign this member’s leads?</Text>
  <Button title="Confirm revocation" disabled={busy} color="#9c3022" onPress={()=>send('remove_agent',{target:person.member_id,pending:false})}/>
  <Button title="Keep member" onPress={()=>setConfirm(false)}/></>:<Button title="Revoke access" disabled={busy} onPress={()=>setConfirm(true)}/>}
+ </View>
+}
+function Assignment({item,members,busy,send}:{item:z.infer<typeof leads>[number],members:Member[],busy:boolean,send:Action}){
+ const [editing,toggle]=useState(false)
+ const [target,pick]=useState(item.assigned??'')
+ const current=members.find(m=>m.member_id===item.assigned)
+ return <View style={{gap:6}}>
+ <Text>{current?'Assigned to '+current.address:item.assigned?'Assignment needs review':'Unassigned'}</Text>
+ {!editing?<Button title="Change assignment" disabled={busy} onPress={()=>toggle(true)}/>:<>
+ {members.filter(m=>m.member_role==='agent').map(m=><Choice key={m.member_id} label={'Assign to '+m.address} disabled={busy} active={target===m.member_id} press={()=>pick(m.member_id)}/>)}
+ <Choice label="Unassigned" disabled={busy} active={!target} press={()=>pick('')}/>
+ <Button title="Save assignment" disabled={busy||target===(item.assigned??'')} onPress={()=>send('assign_lead',{lead_id:item.id,expected:item.version,assignee:target||null})}/>
+ <Button title="Cancel" disabled={busy} onPress={()=>{pick(item.assigned??'');toggle(false)}}/>
+ </>}
  </View>
 }
 type Props={client:SupabaseClient,workspace:string,role:string,busy:boolean,run:(task:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>}
@@ -56,7 +70,7 @@ export default function Access({client,workspace,role,busy,run,refresh}:Props){
          if(active)setMembers(staff.parse(data))
        }
        if(page==='Leads'){
-         const {data}=await client.from('leads').select('id,name,stage,version').eq('tenant_id',workspace).order('id').range(offset,offset+20).throwOnError()
+         const {data}=await client.from('leads').select(owner?'id,name,stage,version,assigned':'id,name,stage,version').eq('tenant_id',workspace).order('id').range(offset,offset+20).throwOnError()
          if(active){const list=leads.parse(data);setItems(list.slice(0,20));next(list.length>20)}
        }
      }
@@ -94,6 +108,7 @@ export default function Access({client,workspace,role,busy,run,refresh}:Props){
  </View>}
  {!items.length&&<Text>No leads in your scope.</Text>}
  {items.map(item=><View key={item.id} style={card}><Text>{item.name} · {item.stage}</Text>
+ {owner&&<Assignment item={item} members={members} busy={busy} send={send}/>}
  {role!=='analyst'&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>
  {stages.map(s=><Choice key={s} active={item.stage===s} label={s} disabled={busy||s===item.stage} press={()=>send('move_lead',{lead_id:item.id,expected:item.version,next_stage:s})}/>)}
  </View>}</View>)}
