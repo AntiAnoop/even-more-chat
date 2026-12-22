@@ -50,6 +50,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Templates in chats are drawn whole (migration 047, `frame` in `demo_thread`, `read_frame` for the picture). Hidden once the template changed, by its digest.
 - Deals (migration 048): `public.deals` under a lead, open, won or lost, whole rupees, at most 50. The lead keeps its own stage. Merge, erase and export cover them.
 - Notifications (migration 049): `crm_fake.notices` stores only a kind and an ID; `my_notices` looks names up within the reader's access. Follow-ups that are due are derived, not stored. The app hides itself when its tab is hidden, so browser pop-ups need server push.
+- PostgREST runs stable functions in a read-only transaction. A function that calls `require_workspace_owner` or `require_marketer` takes a lock, so it must be volatile. `server/demo.ts` enforces this in every local test.
 - `npm run demo` adds phone numbers, permissions, a template, saved replies and a PDF through `showcase`. Browser tests start without them.
 - Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
 - Leaving the app: the open workspace stays in memory behind a cover (`Activity` in `shared/Root.tsx`), its timers stop, and access is checked again before it shows. So never write "is this still mounted" flags that an effect cleanup sets. Offline, 15 idle minutes, sign-out or lost access still remove everything, drafts included. `tests/demo-away.mjs` covers this.

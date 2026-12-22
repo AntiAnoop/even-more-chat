@@ -238,3 +238,7 @@ end $$;
 revoke all on function public.send_file(uuid,uuid,uuid,text,text,text),public.read_file(uuid,uuid,uuid) from public,anon;
 grant execute on function public.send_file(uuid,uuid,uuid,text,text,text),public.read_file(uuid,uuid,uuid) to authenticated;
 revoke all on all functions in schema crm_fake from public,anon,authenticated;
+-- These check the owner with a row lock, which a read-only transaction refuses. The Supabase API uses one for stable functions.
+alter function public.usage_overview(uuid) volatile;
+alter function public.ad_overview(uuid) volatile;
+alter function public.list_unconfirmed(uuid) volatile;
