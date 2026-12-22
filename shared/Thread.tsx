@@ -53,7 +53,7 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
  // Kept until the server gives a definite answer, so retrying cannot queue twice.
  const pending=useRef<{id:string,body:string}|null>(null)
  const [unconfirmed,hold]=useState(false)
- const polls=useRef(0),alive=useRef(true),read=useRef<string|null>(null),tail=useRef<string|null>(null),onSeen=useRef(seen)
+ const polls=useRef(0),alive=useRef(true),anew=useRef(false),read=useRef<string|null>(null),tail=useRef<string|null>(null),onSeen=useRef(seen)
  onSeen.current=seen
  const side=useWide(),edge=useSafe()
  const scroller=useRef<ScrollViewInstance>(null),place=useRef({height:0,y:0,view:0,follow:true,older:false}),[tall,grow]=useState(24)
@@ -65,7 +65,7 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
        const result=await client.rpc('demo_thread',{workspace,thread:id}).throwOnError()
        if(!active)return
        const next=thread.parse(result.data)
-       setData(old=>join(old,next))
+       setData(old=>join(anew.current?null:old,next));anew.current=false
        const moving=next.items.some(i=>i.state==='queued'||i.state==='sending')
        timer=setTimeout(()=>void load(),moving&&polls.current++<POLLS?3000:CALM)
        // The chat list shows the latest message and its status, so it follows along.
@@ -143,14 +143,14 @@ export default function Thread({client,workspace,id,title,back,seen,view,status,
  const footer=<View style={{padding:8,paddingBottom:8+edge.bottom,gap:8,backgroundColor:color.wall}}>
  {[notice,problem,trouble].filter(Boolean).map(text=><Notice key={text}>{text}</Notice>)}
  <NoteComposer open={noting} show={jot} hidden={!data} {...where}/>
- {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{jotter}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:4}}>{jotter}
+ {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{view&&jotter}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:4}}>{view&&jotter}
  <View style={{flex:1,minWidth:0,minHeight:48,justifyContent:'center',borderRadius:24,paddingHorizontal:18,backgroundColor:color.them}}>
  <TextInput accessibilityLabel="Reply" placeholder="Message" placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
    onContentSizeChange={e=>grow(Math.min(132,Math.max(24,e.nativeEvent.contentSize.height)))} onKeyPress={e=>{const key=e.nativeEvent as unknown as {key:string,shiftKey?:boolean,isComposing?:boolean};if(Platform.OS==='web'&&side&&key.key==='Enter'&&!key.shiftKey&&!key.isComposing){e.preventDefault();if(ready)void send()}}}
    style={{height:draft?tall:24,marginVertical:12,padding:0,fontSize:16,lineHeight:22,color:color.ink,outlineWidth:0,textAlignVertical:'center'}}/></View>
  {unconfirmed?again:<IconTap icon={sending?'clock':'send'} label="Send reply" size={48} tint={color.onGreen} back={color.green} disabled={sending||!ready} press={()=>void send()}/>}</View>}
  </View>
- return <Screen title={title} hero={hero} back={back} backLabel="Back to Chats" fixed actions={<>{status}<IconTap icon="refresh" label="Refresh messages" press={refresh} disabled={sending}/></>} footer={footer}>
+ return <Screen title={title} hero={hero} back={back} backLabel="Back to Chats" fixed actions={<>{status}<IconTap icon="refresh" label="Refresh messages" press={()=>{anew.current=true;refresh()}} disabled={sending}/></>} footer={footer}>
  <View style={{flex:1,backgroundColor:color.wall}}><Wallpaper tint={color.ink}/>
  <ScrollView ref={scroller} style={{flex:1}} keyboardShouldPersistTaps="handled" scrollEventThrottle={50} contentContainerStyle={{paddingVertical:8,paddingHorizontal:side?'7%':12}} onContentSizeChange={(_,height)=>resized(height)}
    onLayout={()=>{if(place.current.follow)scroller.current?.scrollToEnd({animated:false})}} onScroll={e=>{const {contentOffset,contentSize,layoutMeasurement}=e.nativeEvent;place.current.y=contentOffset.y;place.current.follow=contentSize.height-contentOffset.y-layoutMeasurement.height<80}}>

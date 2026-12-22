@@ -7,7 +7,7 @@ export const picture=z.object({type:z.enum(['image/jpeg','image/png']),data:z.st
 export const goodLink=(url:string)=>/^https:\/\/[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/[^\s{}<>"]*)?$/.test(url)
 export const templates=z.array(z.object({id:z.uuid(),name:z.string(),language:z.string(),category:z.enum(['marketing','utility']),body:z.string(),samples:z.record(z.string(),z.string()),buttons:z.array(button).default([]),header:header.default({type:'none'}),footer:z.string().default(''),state:z.enum(['draft','pending','approved','rejected']),reason:z.string().nullable(),version:z.number(),variables:z.array(z.string())}))
 export type Template=z.infer<typeof templates>[number]
-const rule=z.union([z.object({from:z.literal('name')}),z.object({from:z.literal('text'),text:z.string()}),z.object({from:z.literal('field'),field:z.uuid()})])
+export const rule=z.union([z.object({from:z.literal('name')}),z.object({from:z.literal('text'),text:z.string()}),z.object({from:z.literal('field'),field:z.uuid()})])
 export type Rule=z.infer<typeof rule>
 const tally=z.record(z.string(),z.number())
 export const campaigns=z.array(z.object({id:z.uuid(),name:z.string(),state:z.enum(['draft','scheduled','running','paused','completed','cancelled']),version:z.number(),scheduled_at:z.string().nullable(),template_id:z.uuid(),template_name:z.string(),stage_id:z.uuid().nullable(),tag:z.string().nullable(),mapping:z.record(z.string(),rule),mine:z.boolean(),counts:tally,skipped:tally}))

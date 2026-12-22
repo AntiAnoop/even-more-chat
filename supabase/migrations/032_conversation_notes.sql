@@ -18,7 +18,9 @@ begin
  -- Waits for an erasure or merge in progress, so access is checked against its result.
  perform 1 from crm_fake.threads where tenant_id=workspace and id=thread for share;
  if not public.verified_member() or not crm_fake.sender_allowed(workspace,thread,auth.uid()) then raise insufficient_privilege; end if;
- if request is null or note is null or length(btrim(note)) not between 1 and 2000 then raise invalid_parameter_value; end if;
+ -- A conversation without a lead is left out of erasing and exporting, so nothing personal may be added to it.
+ if request is null or note is null or length(btrim(note)) not between 1 and 2000 or note !~ '\S'
+   or not exists(select from crm_fake.threads h where h.tenant_id=workspace and h.id=thread and h.lead_id is not null) then raise invalid_parameter_value; end if;
  insert into crm_fake.thread_notes(tenant_id,id,thread_id,author,body) values(workspace,request,thread,auth.uid(),btrim(note)) on conflict do nothing;
  if found then
    insert into public.access_history(tenant_id,actor,subject,event) values(workspace,auth.uid(),request,'conversation note added');
@@ -68,7 +70,7 @@ begin
  select (select count(*) from page),coalesce(jsonb_agg(to_jsonb(s) order by s.at,s.id),'[]') into n,items from shown s;
  -- Notes from this page's oldest message up to the previous page's oldest. The last page takes everything earlier.
  since:=case when n>50 then (items->0->>'at')::timestamptz end;
- select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'body',x.body,'at',x.at,'author',case when x.author=auth.uid() then 'You' else coalesce(u.email::text,'Former teammate') end,
+ select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'body',x.body,'at',x.at,'author',case when x.author=auth.uid() then 'You' else coalesce(case when v.role='owner' then u.email::text else (select case p.role when 'agent' then 'Teammate' else initcap(p.role) end from public.memberships p where p.tenant_id=x.tenant_id and p.user_id=x.author) end,'Former teammate') end,
    'can_remove',x.author=auth.uid() or v.role in ('owner','manager')) order by x.at,x.id),'[]') into notes
  from crm_fake.thread_notes x join public.memberships v on v.tenant_id=x.tenant_id and v.user_id=auth.uid() and v.active left join auth.users u on u.id=x.author
  where x.tenant_id=workspace and x.thread_id=thread and x.body is not null and (since is null or x.at>=since) and (before is null or x.at<before);

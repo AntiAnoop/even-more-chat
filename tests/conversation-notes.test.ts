@@ -25,7 +25,7 @@ test('the right people add and remove notes, and a retry adds one',async()=>{
  const mine=(await view(agent,mira)).notes;assert.equal(mine.length,1)
  assert.deepEqual([mine[0].id,mine[0].body,mine[0].author,mine[0].can_remove],[first,'secret-one','You',true])
  await add(manager,mira,'x'.repeat(2000),second)
- const seen=(await view(agent,mira)).notes;assert.deepEqual(seen.map(n=>[n.author,n.can_remove]),[['You',true],[manager,false]])
+ const seen=(await view(agent,mira)).notes;assert.deepEqual(seen.map(n=>[n.author,n.can_remove]),[['You',true],['Manager',false]])
  assert.ok((await view(manager,mira)).notes.every(n=>n.can_remove));assert.equal((await view(agent,arjun)).notes.length,0)
  // The same request cannot carry another text, conversation or author.
  await assert.rejects(add(agent,mira,'other',first),invalid);await assert.rejects(add(agent,arjun,'secret-one',first),invalid);await assert.rejects(add(owner,mira,'secret-one',first),invalid)
@@ -140,5 +140,15 @@ test('notes follow the lead through clean-up, export, merging, erasure and closi
  await remove(owner,arjun,(await view(owner,arjun)).notes[0].id)
  await db.query("update public.tenants set closed_at=now()-interval '31 days' where id=$1",[w])
  assert.equal((await db.query<{v:string}>('select crm_fake.delete_closed() v')).rows[0].v,w);assert.equal(await count('crm_fake.thread_notes'),0)
+ }finally{await db.close()}
+})
+test('notes need a real person and real words',async()=>{
+ const {db,call,workspace:w}=await demoDatabase(),{owner}=people
+ try{
+ const thread=await call<string>(owner,"(select thread_id from demo_inbox($1) where lead_name='Mira Example')",[w])
+ const add=(note:string)=>call(owner,'add_conversation_note($1,$2,$3,$4)',[w,thread,randomUUID(),note])
+ await assert.rejects(add('\n\n'),{code:'22023'})
+ const lead=(await db.query<{id:string,version:number}>("select id,version from public.leads where name='Mira Example'")).rows[0]
+ await call(owner,'erase_lead($1,$2,$3)',[w,lead.id,lead.version]);await assert.rejects(add('Back again'),{code:'22023'})
  }finally{await db.close()}
 })

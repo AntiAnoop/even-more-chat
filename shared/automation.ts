@@ -1,7 +1,9 @@
 import {z} from 'zod'
+import {rule,type Template} from './marketing.ts'
 const target=z.string()
 export const step=z.discriminatedUnion('type',[
  z.object({id:z.string(),type:z.literal('message'),text:z.string()}),
+ z.object({id:z.string(),type:z.literal('template'),template:z.string(),mapping:z.record(z.string(),rule)}),
  z.object({id:z.string(),type:z.literal('ask'),text:z.string(),options:z.array(z.object({label:z.string(),go:target}))}),
  z.object({id:z.string(),type:z.literal('condition'),test:z.enum(['stage','tag','hours']),value:z.string(),yes:target,no:target}),
  z.object({id:z.string(),type:z.literal('wait'),minutes:z.number()}),
@@ -16,15 +18,17 @@ export const workflows=z.array(z.object({id:z.uuid(),name:z.string(),draft:graph
  recent:z.array(z.object({id:z.uuid(),state:z.string(),reason:z.string().nullable(),started_at:z.string(),lead_name:z.string().nullable(),log:z.array(z.string())}))}))
 export type Workflow=z.infer<typeof workflows>[number]
 export const trial=z.object({end:z.string(),trace:z.array(z.object({step:z.number(),type:z.string(),text:z.string().nullable()}))})
-export const stepNames:Record<Step['type'],string>={message:'Send message',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',handoff:'Hand to a person'}
+export const stepNames:Record<Step['type'],string>={message:'Send message',template:'Send template',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',handoff:'Hand to a person'}
 export const endings:Record<string,string>={ready:'Starting',waiting:'Waiting',asking:'Waiting for an answer',done:'Finished',handed_off:'Handed to a person',stopped:'Stopped'}
-export const reasons:Record<string,string>={human_replied:'A person replied',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed'}
-export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
+export const reasons:Record<string,string>={human_replied:'A person replied',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed',
+ no_lead:'Not linked to a lead',no_phone:'No phone number',no_consent:'No marketing permission recorded',template_unavailable:'Template is no longer approved',template_changed:'Template changed after publishing',
+ missing_data:'Missing information for the message',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat'}
+export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='template'?{id,type,template:'',mapping:{}}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
  type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:{id,type}
 // IDs are kept when steps move, so jumps keep pointing at the same step.
 export const stepId=(steps:Step[])=>{let n=steps.length+1;while(steps.some(s=>s.id==='s'+n))n++;return 's'+n}
 const targets=(s:Step)=>s.type==='ask'?s.options.map(o=>o.go):s.type==='condition'?[s.yes,s.no]:[]
-export function problems(g:Graph){
+export function problems(g:Graph,approved:Template[]=[]){
  const found:string[]=[]
  if(!g.steps.length)found.push('Add at least one step.')
  if(g.trigger.type==='stage'&&!g.trigger.stage)found.push('Choose the stage that starts this.')
@@ -32,6 +36,11 @@ export function problems(g:Graph){
    const say=(text:string)=>found.push(`Step ${i+1}: ${text}`)
    if((s.type==='message'||s.type==='ask')&&!s.text.trim())say('write the message.')
    if((s.type==='message'||s.type==='ask')&&/\{\{|\}\}/.test(s.text.replace(/\{\{name\}\}/g,'')))say('only {{name}} can be used in braces.')
+   if(s.type==='template'){
+     const t=approved.find(x=>x.id===s.template)
+     if(!t)say('choose an approved template.')
+     else if(t.variables.some(v=>{const r=s.mapping[v];return !r||r.from==='text'&&!r.text.trim()}))say('choose what fills each part of the template.')
+   }
    if(s.type==='ask'){
      const labels=s.options.map(o=>o.label.trim().toLowerCase())
      if(!labels.length||labels.some(l=>!l)||new Set(labels).size<labels.length)say('give every answer a different name.')

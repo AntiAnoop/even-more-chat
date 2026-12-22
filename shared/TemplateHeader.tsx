@@ -8,7 +8,7 @@ import {TOO_BIG,pickFile} from './files'
 import {picture,type Header} from './marketing'
 import {Body,Field,Muted,Notice,Row,Tap,color} from './ui'
 
-type Place=Pick<Scope,'client'|'workspace'>
+export type Place=Pick<Scope,'client'|'workspace'>
 const limit=1024*1024
 export const line=(text:string)=>text.replace(/\s+/g,' ').trim()
 export const badHeader=(h:Header)=>h.type==='text'?!h.text.trim()||/[{}]/.test(h.text):h.type==='image'&&!h.image

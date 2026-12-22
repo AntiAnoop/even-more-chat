@@ -50,7 +50,11 @@ await withDemo(async({demo,people,enter,shot})=>{
  await owner.page.getByText(people.agent,{exact:false}).first().waitFor()
  assert.equal(await owner.page.getByText('Early note',{exact:true}).count(),0)
  await owner.click('Load older messages');await owner.page.getByText('Early note',{exact:true}).waitFor()
- await owner.click('Refresh messages');await owner.page.waitForTimeout(500)
+ // Someone else removes a note on an older page. Refreshing starts again from the latest page, so it goes too.
+ await demo.db.query("insert into crm_fake.thread_notes(tenant_id,id,thread_id,author,at,body) values($1,gen_random_uuid(),$2,$3,now()-interval '56 hours','Gone soon')",[demo.workspace,mira,demo.ids[people.agent]])
+ await owner.click('Refresh messages');await owner.page.getByText('Early note',{exact:true}).waitFor({state:'detached'});await owner.click('Load older messages');await owner.page.getByText('Gone soon',{exact:true}).waitFor()
+ await demo.db.query("update crm_fake.thread_notes set body=null where body='Gone soon'")
+ await owner.click('Refresh messages');await owner.page.getByText('Gone soon',{exact:true}).waitFor({state:'detached'});await owner.click('Load older messages');await owner.page.getByText('Early note',{exact:true}).waitFor()
  for(const note of ['Ancient note','Early note','Call after six'])assert.equal(await owner.page.getByText(note,{exact:true}).count(),1,note)
  const old=await owner.page.locator('body').innerText();assert.ok(old.indexOf('Old 56')<old.indexOf('Early note')&&old.indexOf('Early note')<old.indexOf('Old 55')&&old.indexOf('Ancient note')<old.indexOf('Old 60'))
  await owner.click('Remove note: Early note');await owner.click('Remove note');await owner.page.getByText('Early note',{exact:true}).waitFor({state:'detached'})
