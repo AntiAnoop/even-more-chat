@@ -21,3 +21,18 @@ On macOS use npm and npx without .cmd. For Expo use npm run mobile -- --localhos
 ## Checks
 
 npm run check performs strict type checking, Node tests and web build. Native export uses npx expo export --platform android --platform ios. Review pnpm audit before any shared use. Do not apply the experimental SQL to a live project.
+
+## P1B local workspace mode
+
+Use only disposable local credentials. With Docker running, run `npx supabase@3.7.0 start` from a clean checkout. The stack uses loopback port 54321, with email confirmation bypassed for synthetic accounts. Do not deploy this config. Set only the local public publishable or anon key in the following ignored files, then restart both clients.
+
+- web/.env.local with VITE_SUPABASE_PUBLISHABLE_KEY
+- .env.local in the project root with EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+
+Never use an admin or service key. Without a key each client opens the original demo. Android emulator usage also needs `adb reverse tcp:54321 tcp:54321`. Sign up, create a workspace, request review, sign out, and verify that a second user cannot see it. The review request changes a database field only. The SQLite inbox remains separate and unauthenticated. Sessions are memory-only and expire without automatic renewal.
+
+For the integration test set LOCAL_ANON_KEY to the local public key in the test process and run `node tests/local-auth.mjs`. This creates two disposable accounts and a workspace. Stop the isolated stack with `npx supabase@3.7.0 stop`. For Expo 58 start from a fresh lockfile install. Reusing SDK 54 modules can break Metro.
+
+## Git workflow
+
+Use a feature branch from develop and open a pull request into develop. Inspect the diff and require a successful CRM checks run before manual merge. Release through a separate pull request to main. GitHub returned 403 for branch protection on this private plan, so these are team conventions. Avoid direct pushes. Workflow permissions are read-only. No deployment step runs.

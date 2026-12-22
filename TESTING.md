@@ -29,3 +29,4 @@ After P1A replace proposed commands with exact root script names and prerequisit
 
 ## Current checkpoint supersedes baseline
 P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
+Evidence: https://github.com/AntiAnoop/whatsapp-crm/actions/runs/51071271336 passed. See README for local test commands.

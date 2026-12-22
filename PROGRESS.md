@@ -24,3 +24,4 @@ Date / agent / task / branch:
 
 ## Current checkpoint supersedes baseline
 P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
+P1B partial. Run 51071271336 passed all checks including local Supabase sign-up, sign-in, tenant isolation and owner-only requests. No live credentials or devices used.

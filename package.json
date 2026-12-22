@@ -11,17 +11,19 @@
   },
   "main": "mobile/index.tsx",
   "dependencies": {
-    "expo": "54.0.33",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "react-native": "0.81.5",
-    "react-native-web": "0.21.2",
-    "zod": "4.6.7"
+    "expo": "58.1.4",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-web": "0.21.4",
+    "zod": "4.6.7",
+    "@supabase/supabase-js": "2.121.0",
+    "react-native-url-polyfill": "4.0.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
     "@types/node": "24.10.1",
-    "@types/react": "19.1.17",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.1.11",
     "typescript": "5.9.3",
     "vite": "8.4.5"
