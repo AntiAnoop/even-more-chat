@@ -32,3 +32,4 @@ Optional header (text or picture) and footer on message templates.
 Automations can send an approved template when the reply window is closed or there is no chat yet (simulated).
 Approve, decline or pause customer workspaces, with five places.
 Reset a forgotten password with an e-mailed code. Recover a lost authenticator with one-time codes. Signed-out devices lose access immediately.
+Closer WhatsApp look: its exact colours, lighter text, thin outlines, floating message box, coloured profile pictures, icon-only side bar and smooth movement.

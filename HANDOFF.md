@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop, with the WhatsApp-style design, team notes, template pictures, template steps, customer approvals and account recovery (migrations 031 to 036).
+- **Based on:** develop, with the closer WhatsApp-style design, team notes, template pictures, template steps, customer approvals and account recovery (migrations 031 to 036).
 - **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -14,6 +14,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Migration 017 adds `demo_thread` and `demo_reply`. Access is checked when queueing and again at dispatch. `npm run fake:dispatch` simulates sending for the local Supabase stack.
 
 - Design (ADR 011): follows the look and habits of WhatsApp, in light and dark. Kit in `shared/ui.tsx` (colours, `Item`, `IconTap`, `Badge`, `Search`), layout in `shared/Shell.tsx` (`Screen`, `Split`, `Fab`, `Chips`), own icons in `shared/icons.ts`. Tabs hide inside a page on phones; wide screens show list and page side by side. One tick means accepted only. No Meta logo, artwork or icon files.
+- Colours and sizes match WhatsApp Web's published values. Change them only in `shared/ui.tsx`. Movement is in `shared/motion.tsx`, chat background drawings in `shared/doodles.ts`. A `Tap` with `selected` set is a filter chip, without it a button.
 - Chat list (migration 031): unread count per person, latest message from either side, filters.
 - `npm run demo` runs the signed-in app with made-up accounts and the real migrations in memory. It needs no Docker and is not an auth server.
 
