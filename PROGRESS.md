@@ -38,3 +38,4 @@ P1C local worker passed lease recovery, stale token denial, transaction rollback
 P1C local worker now isolates processing errors, limits retries and reports unresolved opt-outs. See tests/retry.test.ts.
 P1C migration 011 rotates eligible workspaces within priority classes. tests/fair.test.ts verifies five tenants across two rounds, opt-out preemption, delayed jobs and lease recovery.
 P1C synthetic restore drill passed locally. Hosted data, media, secret recovery and offsite backup verification remain pending.
+P1C quota tests passed locally for 100 serialized requests, limits, duplicate keys, ambiguous outcomes, settlement, release and restricted access. Separate PostgreSQL session test pending CI.
