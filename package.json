@@ -9,7 +9,8 @@
     "check": "tsc && node --test tests/*.test.ts && vite build web",
     "mobile": "expo start",
     "fake:ingest": "node server/local-hook.ts",
-    "fake:worker": "node server/local-hook.ts --drain"
+    "fake:worker": "node server/local-hook.ts --drain",
+    "fake:reply": "node server/local-hook.ts --reply"
   },
   "main": "mobile/index.tsx",
   "dependencies": {

@@ -1,3 +1,4 @@
+import {demoReply} from './reply-demo.ts'
 import {drainInbound} from './drain.ts'
 import {PGlite} from '@electric-sql/pglite'
 import {readFileSync,mkdirSync} from 'node:fs'
@@ -30,7 +31,10 @@ try{
      insert into crm_fake.numbers(tenant_id,phone) values ('${tenant}','${phone}');
      commit;`)
  }
- if(process.argv.includes('--drain')){
+ if(process.argv.includes('--reply')){
+   await drainInbound(db)
+   console.log('Synthetic reply',await demoReply(db,tenant))
+ }else if(process.argv.includes('--drain')){
    console.log('Synthetic inbound batch',await drainInbound(db))
  }else{
  const raw=Buffer.from(JSON.stringify({phone,event:randomUUID(),contact:randomUUID(),kind:'text',body:'Synthetic enquiry',occurredAt:new Date().toISOString()}))
