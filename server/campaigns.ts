@@ -1,4 +1,4 @@
-import {dispatchReplies,type Db} from './fake-provider.ts'
+import type {Db} from './fake-provider.ts'
 
 // Number endings choose a simulated outcome so failures can be tried by hand.
 export const campaignScenario=(phone:string)=>phone.endsWith('0000')?'rejected':phone.endsWith('9999')?'unknown':'sent'
@@ -21,9 +21,4 @@ export async function dispatchCampaigns(db:Db,limit=10){
  }
  await db.query('select crm_fake.settle_campaigns()')
  return outcomes
-}
-// Human replies always go first in each round.
-export async function simulatorRound(db:Db){
- const replies=await dispatchReplies(db)
- return {...replies,campaigns:await dispatchCampaigns(db)}
 }

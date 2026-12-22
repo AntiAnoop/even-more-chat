@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 22 December 2026, Claude Code
-- **Based on:** develop, through PR 24, then feature/p3-consent, then feature/p4-campaigns
+- **Based on:** develop, through PR 24, then feature/p3-consent (PR 25), feature/p4-campaigns, feature/p4-automation
 - **Phase:** P4, marketing and bots. P1 and P3 are usable locally. Nothing is live.
 
 ## What works now
@@ -22,10 +22,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - CSV import (owner, 500 rows, preview, per-row reasons, one batch per request) and scoped export recorded in History.
 
 - Templates and campaigns (migration 020): owners and managers only. Submitted templates never change. Confirming stores the exact previewed audience and text. Consent, STOP, phone, access and template are checked again before each send. Campaigns use the outbound limit but leave a fifth for replies. Uncertain sends are held, never repeated.
-- `simulatorRound` in `server/campaigns.ts` runs replies first, then campaigns. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
+- Automations (migration 021): steps only jump forward, at most 30. Published versions are immutable and runs keep the version they started on. `crm_fake.next_step` decides every path for both real runs and the tester. A person's reply stops the bot and cancels its queued message. Two unclear answers hand over and add a task. Changes made by automations never trigger others.
+- `simulatorRound` in `server/automation.ts` runs automations, then replies, then campaigns. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
-- macOS: `npm run check` (26 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
+- macOS: `npm run check` (27 tests), `tests/browser.cjs` and `tests/demo-browser.mjs` in headless Chromium.
 - The Supabase integration runs only in CI. Require it to be green before merging.
 
 ## Known limits
@@ -36,7 +37,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
-Finish P4: automation and chatbot builder. Versioned steps, a simulator with a visible trace before publishing, bounded steps and delays, human takeover, and the automation quota. Follow docs/BUILD_BRIEF.md section 11.
+P5: reports with role scope, then scoped API keys and signed webhooks. Follow docs/BUILD_BRIEF.md section 12. Meta Lead Ads stays blocked on P0.
 
 ## Checks
 See TESTING.md.

@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {PGlite,type Transaction} from '@electric-sql/pglite'
 import {z} from 'zod'
-import {simulatorRound} from './campaigns.ts'
+import {simulatorRound} from './automation.ts'
 
 // Signed-in demo without Docker. It runs the real migrations in memory and
 // imitates only the Supabase calls this app makes. It is NOT an auth server:
@@ -34,7 +34,7 @@ export async function demoDatabase(){
    await call(people[role],'join_workspace($1)',[code])
    await call(people.owner,'set_access($1,$2,$3,$4)',[w,ids[people[role]],role,team])
  }
- await db.exec("insert into crm_fake.capacity_policy values('outbound',now(),100,50)")
+ await db.exec("insert into crm_fake.capacity_policy values('outbound',now(),100,50),('automation',now(),200,100)")
  const phone=randomUUID()
  await db.query('insert into crm_fake.numbers(tenant_id,phone) values($1,$2)',[w,phone])
  const samples:[string,string,number][]=[

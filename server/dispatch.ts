@@ -1,6 +1,6 @@
 import pg from 'pg'
 import type {Db} from './fake-provider.ts'
-import {simulatorRound} from './campaigns.ts'
+import {simulatorRound} from './automation.ts'
 
 // Simulator for the local Supabase stack. The address is fixed to loopback and
 // uses the public default password of that disposable stack. Never add a URL option.
