@@ -3,8 +3,9 @@ import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {dueIn,leadCount,loadConfig,requestId,type Config} from './crm'
 import {Buttons} from './Templates'
+import {Framed} from './TemplateHeader'
 import Variables from './Variables'
-import {campaigns,preview as previewShape,templates,whyNot,type Button,type Campaign,type Preview,type Rule,type Template} from './marketing'
+import {campaigns,preview as previewShape,templates,whyNot,type Campaign,type Preview,type Rule,type Template} from './marketing'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title} from './ui'
 
 const status={draft:['Draft','warn'],scheduled:['Scheduled','warn'],running:['Sending','good'],paused:['Paused','warn'],completed:['Finished','good'],cancelled:['Cancelled','bad']} as const
@@ -31,8 +32,8 @@ export default function Campaigns({client,workspace,denied}:Scope){
  if(open&&(!item||item.state==='draft'))return <>
  <Row><Tap label="Back to Campaigns" disabled={busy} press={()=>show(null)}/></Row><Title>{item?item.name:'New campaign'}</Title>
  {!!problem&&<Notice>{problem}</Notice>}
- {item&&open.saved?<Review buttons={data.templates.find(t=>t.id===item.template_id)?.buttons??[]} key={item.version} item={item} busy={busy} check={check} edit={()=>show({...open,saved:false})} send={send}/>:
- <Setup key={open.id+(item?.version??'')} item={item} templates={data.templates} config={data.config} busy={busy} save={async args=>{if(await send('save_campaign',{campaign:open.id,expected:item?.version??null,...args}))show({...open,saved:true})}}/>}</>
+ {item&&open.saved?<Review scope={{client,workspace}} template={data.templates.find(t=>t.id===item.template_id)} key={item.version} item={item} busy={busy} check={check} edit={()=>show({...open,saved:false})} send={send}/>:
+ <Setup scope={{client,workspace}} key={open.id+(item?.version??'')} item={item} templates={data.templates} config={data.config} busy={busy} save={async args=>{if(await send('save_campaign',{campaign:open.id,expected:item?.version??null,...args}))show({...open,saved:true})}}/>}</>
  return <><Row between><Title>Campaigns</Title><Row><Tap label="Refresh" hint="Refresh Campaigns" tone="quiet" press={list.reload}/><Tap label="New campaign" tone="primary" disabled={!data.templates.length} press={()=>show({id:requestId(),saved:false})}/></Row></Row>
  <Muted>Only leads with recorded marketing permission receive a message. Sending is simulated.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
@@ -52,7 +53,7 @@ function Cancel({name,busy,press}:{name:string,busy:boolean,press:()=>void}){
  const [sure,ask]=useState(false)
  return sure?<><Tap tone="danger" label="Yes, cancel it" hint={'Confirm cancelling '+name} disabled={busy} press={press}/><Tap label="Keep it" press={()=>ask(false)}/></>:<Tap tone="danger" label="Cancel" hint={'Cancel '+name} disabled={busy} press={()=>ask(true)}/>
 }
-function Setup({item,templates,config,busy,save}:{item?:Campaign,templates:Template[],config:Config,busy:boolean,save:(args:Record<string,unknown>)=>Promise<void>}){
+function Setup({scope,item,templates,config,busy,save}:{scope:Pick<Scope,'client'|'workspace'>,item?:Campaign,templates:Template[],config:Config,busy:boolean,save:(args:Record<string,unknown>)=>Promise<void>}){
  const [name,edit]=useState(item?.name??''),[template,pick]=useState(item?.template_id??''),[stage,filter]=useState(item?.stage_id??''),[tag,label]=useState(item?.tag??'')
  const [rules,set]=useState<Record<string,Rule>>(item?.mapping??{})
  const chosen=templates.find(t=>t.id===template)
@@ -60,13 +61,13 @@ function Setup({item,templates,config,busy,save}:{item?:Campaign,templates:Templ
  const ready=!!chosen&&chosen.variables.every(v=>{const r=rule(v);return r.from!=='text'||!!r.text.trim()})
  return <Card><Field label="Campaign name" maxLength={80} editable={!busy} value={name} onChangeText={edit}/>
  <Body strong>Template</Body><Row>{templates.map(t=><Tap key={t.id} label={t.name} hint={'Use template '+t.name} selected={template===t.id} disabled={busy} press={()=>pick(t.id)}/>)}</Row>
- {chosen&&<Card><Body>{chosen.body}</Body><Buttons list={chosen.buttons}/></Card>}
+ {chosen&&<Card><Framed {...scope} of={chosen}><Body>{chosen.body}</Body></Framed><Buttons list={chosen.buttons}/></Card>}
  <Variables names={chosen?.variables??[]} rule={rule} put={(name,next)=>set({...rules,[name]:next})} fields={config.fields} busy={busy}/>
  <Body strong>Who</Body><Row>{[{id:'',name:'Any stage'},...config.stages].map(s=><Tap key={s.id} label={s.name} hint={'Audience '+s.name} selected={stage===s.id} disabled={busy} press={()=>filter(s.id)}/>)}</Row>
  <Field label="Only leads with this tag (optional)" autoCapitalize="none" maxLength={30} editable={!busy} value={tag} onChangeText={label}/>
  <Tap tone="primary" label="Save and check audience" disabled={busy||!name.trim()||!ready} press={()=>void save({title:name.trim(),template,stage:stage||null,lead_tag:tag.trim()||null,variables:Object.fromEntries((chosen?.variables??[]).map(v=>[v,rule(v)]))})}/></Card>
 }
-function Review({item,buttons,busy,check,edit,send}:{item:Campaign,buttons:Button[],busy:boolean,check:(id:string)=>Promise<Preview|null>,edit:()=>void,send:(fn:string,args:Record<string,unknown>)=>Promise<boolean>}){
+function Review({scope,item,template,busy,check,edit,send}:{scope:Pick<Scope,'client'|'workspace'>,item:Campaign,template?:Template,busy:boolean,check:(id:string)=>Promise<Preview|null>,edit:()=>void,send:(fn:string,args:Record<string,unknown>)=>Promise<boolean>}){
  const [days,pick]=useState(-1)
  const [round,again]=useState(0)
  const seen=useLoad(async()=>{const p=await check(item.id);if(!p)throw Error();return p},item.id+item.version+round)
@@ -77,7 +78,7 @@ function Review({item,buttons,busy,check,edit,send}:{item:Campaign,buttons:Butto
  <Muted>{`${p.units} campaign messages left today. The CRM is free. Meta’s own price is not available in practice mode.`}</Muted>
  {p.ready>p.units&&<Notice tone="warn">This is more than today’s limit. The rest will continue on following days.</Notice>}
  {p.ready>200&&<Notice>A campaign can have up to 200 leads. Choose a stage or tag to make it smaller.</Notice>}</Card>
- {p.examples.map((e,i)=><Card key={i}><Muted>{'To '+e.name}</Muted><Body>{e.body}</Body><Buttons list={buttons}/></Card>)}
+ {p.examples.map((e,i)=><Card key={i}><Muted>{'To '+e.name}</Muted><Framed {...scope} of={template}><Body>{e.body}</Body></Framed><Buttons list={template?.buttons??[]}/></Card>)}
  <Card><Heading>When</Heading><Row>{([['Now',-1],['Tomorrow 10 am',1],['In 3 days',3],['Next week',7]] as const).map(([label,d])=><Tap key={label} label={label} hint={'Send '+label} selected={days===d} disabled={busy} press={()=>pick(d)}/>)}</Row>
  <Tap tone="primary" label={'Confirm for '+leadCount(p.ready)} disabled={busy||!p.ready||p.ready>200} press={()=>void send('confirm_campaign',{campaign:item.id,expected:p.version,seen:p.digest,start_at:days<0?null:dueIn(days).toISOString()}).then(done=>{if(!done)again(n=>n+1)})}/></Card></>}</>
 }

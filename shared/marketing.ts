@@ -1,8 +1,11 @@
 import {z} from 'zod'
 const button=z.union([z.object({type:z.literal('reply'),text:z.string()}),z.object({type:z.literal('link'),text:z.string(),url:z.string()})])
 export type Button=z.infer<typeof button>
+const header=z.union([z.object({type:z.literal('none')}),z.object({type:z.literal('text'),text:z.string()}),z.object({type:z.literal('image'),image:z.string()})])
+export type Header=z.infer<typeof header>
+export const picture=z.object({type:z.enum(['image/jpeg','image/png']),data:z.string()}).nullable()
 export const goodLink=(url:string)=>/^https:\/\/[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/[^\s{}<>"]*)?$/.test(url)
-export const templates=z.array(z.object({id:z.uuid(),name:z.string(),language:z.string(),category:z.enum(['marketing','utility']),body:z.string(),samples:z.record(z.string(),z.string()),buttons:z.array(button).default([]),state:z.enum(['draft','pending','approved','rejected']),reason:z.string().nullable(),version:z.number(),variables:z.array(z.string())}))
+export const templates=z.array(z.object({id:z.uuid(),name:z.string(),language:z.string(),category:z.enum(['marketing','utility']),body:z.string(),samples:z.record(z.string(),z.string()),buttons:z.array(button).default([]),header:header.default({type:'none'}),footer:z.string().default(''),state:z.enum(['draft','pending','approved','rejected']),reason:z.string().nullable(),version:z.number(),variables:z.array(z.string())}))
 export type Template=z.infer<typeof templates>[number]
 const rule=z.union([z.object({from:z.literal('name')}),z.object({from:z.literal('text'),text:z.string()}),z.object({from:z.literal('field'),field:z.uuid()})])
 export type Rule=z.infer<typeof rule>
