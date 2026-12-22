@@ -3,8 +3,10 @@ import {View,Text} from 'react-native'
 import {Body,Field,Muted,Notice,Pill,Row,Tap,Title,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
+import {useAction} from './data'
 
 const thread=z.object({
+ more:z.boolean().default(false),can_settle:z.boolean().default(false),
  reply:z.enum(['open','opted_out','disabled','window_closed']),
  items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
@@ -35,6 +37,14 @@ const POLLS=20
 function requestId(){
  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16))
 }
+const key=(m:Data['items'][number])=>m.direction+m.id
+// Older pages stay on screen, unless so much arrived that a gap would be hidden.
+function join(old:Data|null,next:Data):Data{
+ const fresh=new Set(next.items.map(key))
+ if(!old||!old.items.some(m=>fresh.has(key(m))))return next
+ const before=old.items.filter(m=>!fresh.has(key(m)))
+ return {...next,items:[...before,...next.items],more:before.length?old.more:next.more}
+}
 type Props={client:SupabaseClient,workspace:string,id:string,title:string,back:()=>void,status?:React.ReactNode}
 export default function Thread({client,workspace,id,title,back,status}:Props){
  const [data,setData]=useState<Data|null>(null)
@@ -52,7 +62,7 @@ export default function Thread({client,workspace,id,title,back,status}:Props){
        const result=await client.rpc('demo_thread',{workspace,thread:id}).throwOnError()
        if(!active)return
        const next=thread.parse(result.data)
-       setData(next)
+       setData(old=>join(old,next))
        const moving=next.items.some(i=>i.state==='queued'||i.state==='sending')
        if(moving&&polls.current++<POLLS)timer=setTimeout(()=>void load(),3000)
      }catch{
@@ -63,6 +73,18 @@ export default function Thread({client,workspace,id,title,back,status}:Props){
    void load()
    return ()=>{active=false;clearTimeout(timer)}
  },[client,workspace,id,round])
+ const {busy,problem,act}=useAction(refresh)
+ const [asking,ask]=useState('')
+ const older=()=>void act(async()=>{
+   const first=data?.items[0]
+   if(!first)return
+   const page=thread.parse((await client.rpc('demo_thread',{workspace,thread:id,before:first.at,before_id:first.id}).throwOnError()).data)
+   if(alive.current)setData(now=>now&&now.items[0]?.id===first.id?{...now,items:[...page.items,...now.items],more:page.more}:now)
+ })
+ const settle=async(reply:string,sent:boolean)=>{
+   await act(async()=>{await client.rpc('settle_reply',{workspace,thread:id,reply,was_sent:sent}).throwOnError()})
+   if(alive.current){ask('');polls.current=0;reload(n=>n+1)}
+ }
  function refresh(){polls.current=0;warn('');reload(n=>n+1)}
  async function send(){
    if(sending)return
@@ -95,14 +117,19 @@ export default function Thread({client,workspace,id,title,back,status}:Props){
  <Row><Title>{title}</Title>{data?.reply==='opted_out'&&<Pill tone="bad" label="Opted out"/>}</Row>
  {status}
  {!!notice&&<Notice>{notice}</Notice>}
+ {!!problem&&<Notice>{problem}</Notice>}
  {!data?!notice&&<Muted>Loading…</Muted>:<>
  {!data.items.length&&<Body>No messages yet.</Body>}
+ {data.more&&<Tap label={busy?'Loading…':'Load older messages'} disabled={busy} press={older}/>}
  {data.items.map(m=>{
    const mine=m.direction==='out'
    return <View key={m.direction+m.id} style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:'86%',padding:12,borderRadius:16,borderBottomRightRadius:mine?4:16,borderBottomLeftRadius:mine?16:4,gap:4,backgroundColor:mine?color.mine:color.white,borderWidth:1,borderColor:color.line}}>
    <Body>{cleared(m.body)}</Body>
    <Text style={{fontSize:12,color:color.muted}}>{(m.bot?'Bot':mine?'Team':title)+' · '+new Date(m.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Text>
    {m.state&&<Text style={{fontSize:13,fontWeight:'600',color:m.state==='unknown'||m.state==='cancelled'?color.red:color.green}}>{labels[m.state]}</Text>}
+   {m.state==='unknown'&&data.can_settle&&(asking!==m.id?<Row><Tap label="Settle this reply" disabled={busy} press={()=>ask(m.id)}/></Row>:<>
+   <Muted>Check with the customer first. This only records the answer and sends nothing.</Muted>
+   <Row><Tap label="They got it" disabled={busy} press={()=>void settle(m.id,true)}/><Tap label="They did not" disabled={busy} press={()=>void settle(m.id,false)}/><Tap label="Cancel" tone="quiet" disabled={busy} press={()=>ask('')}/></Row></>)}
    </View>
  })}
  {data.reply!=='open'?<Notice>{closed[data.reply]}</Notice>:<>

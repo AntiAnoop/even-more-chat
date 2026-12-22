@@ -198,6 +198,20 @@ try{
  await analyst.page.getByText('All leads by stage, now').waitFor()
  assert.equal(await analyst.page.getByText('Campaign messages').count(),0)
  await analyst.fits();await shot(analyst.page,'reports-phone')
+ // After the bot steps, because a person's reply keeps bots quiet for a day.
+ // A reply that was never confirmed is settled by the owner, and older messages load on request.
+ await owner.click('Inbox');await owner.click('Open conversation with Arjun Example')
+ await owner.page.getByLabel('Reply',{exact:true}).fill('/timeout');await owner.click('Send reply')
+ await owner.page.getByText(/Not confirmed/).waitFor()
+ await owner.click('Settle this reply');await owner.fits();await shot(owner.page,'settle-desktop')
+ await owner.click('They did not');await owner.page.getByText('Not sent',{exact:true}).waitFor()
+ await demo.db.query(`with t as (select h.* from crm_fake.threads h join leads l on l.id=h.lead_id where l.name='Arjun Example'),
+   added as (insert into crm_fake.inbound(tenant_id,phone,external_id,contact,kind,body,occurred_at) select tenant_id,phone,gen_random_uuid(),contact,'text','Earlier '||n,now()-make_interval(hours=>2,mins=>n) from t,generate_series(1,60) n returning tenant_id,id)
+   insert into crm_fake.messages(tenant_id,thread_id,inbound_id) select added.tenant_id,t.id,added.id from added,t`)
+ await owner.click('Refresh messages');await owner.click('Load older messages')
+ await owner.page.getByText('Earlier 60',{exact:true}).waitFor()
+ assert.equal(await owner.page.getByText(/^Earlier \d+$/).count(),60);assert.equal(await owner.page.getByRole('button',{name:'Load older messages'}).count(),0)
+ await owner.click('Back to Inbox')
  // Closing comes last because it removes everyone's access.
  await owner.click('More');await owner.click('Data and closing');await owner.click('Time zone Dubai')
  // The buttons unlock once the change is stored.
