@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {demoDatabase,people} from '../server/demo.ts'
+import {tidy} from '../server/automation.ts'
+import {dispatchReplies} from '../server/fake-provider.ts'
 
 const {owner,manager,agent}=people
 const count=async(db:Awaited<ReturnType<typeof demoDatabase>>['db'],sql:string,args:unknown[]=[])=>(await db.query<{n:number}>('select count(*)::int n from '+sql,args)).rows[0].n
@@ -16,10 +18,12 @@ test('old message text is removed on schedule, and nothing newer',async()=>{
  const thread=await call<string>(owner,"(select thread_id from demo_inbox($1) where lead_name='Mira Example')",[w])
  await call(agent,'demo_reply($1,$2,$3,$4)',[w,thread,randomUUID(),'Old queued reply'])
  await db.exec("update crm_fake.inbound set received_at=now()-interval '40 days' where body like '%BBA%';update crm_fake.outbound_intents set created_at=now()-interval '40 days'")
+ // One message failed for good, and one is still waiting to be processed.
+ await db.exec("update crm_fake.inbound set received_at=now()-interval '40 days' where body like '%MBA%' or body like '%documents%';update crm_fake.jobs j set finished_at=null,attempts=case when i.body like '%MBA%' then 5 else 0 end,failed_at=case when i.body like '%MBA%' then now() end from crm_fake.inbound i where i.id=j.inbound_id and (i.body like '%MBA%' or i.body like '%documents%')")
  // 40 days old is inside the default of 90 days.
  assert.equal(await clean(),0);await save(owner,'Asia/Dubai',30)
- // A reply still waiting to go out keeps its text.
- assert.equal(await clean(),1);assert.equal(await count(db,"crm_fake.inbound where body='[removed]'"),1)
+ // Failed messages are cleared too. A message still being processed and a reply still waiting to go out keep their text.
+ assert.equal(await clean(),2);assert.equal(await count(db,"crm_fake.inbound where body='[removed]'"),2);assert.equal(await count(db,"crm_fake.inbound where body like '%documents%'"),1)
  await db.exec("update crm_fake.outbound_intents set state='cancelled'")
  assert.equal(await clean(),1);assert.equal(await clean(),0);assert.equal(await count(db,"crm_fake.outbound_intents where body='[removed]'"),1)
  }finally{await db.close()}
@@ -50,6 +54,11 @@ test('closing stops everything, reopening restores the team, and deletion leaves
  const flow=randomUUID();await call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Flow',JSON.stringify({trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'Hi'}]})]);await call(owner,'publish_workflow($1,$2,0)',[w,flow])
  await call(owner,'record_consent($1,$2,$3,false,$4)',[w,mira,randomUUID(),'Asked by phone'])
  await call(agent,'demo_reply($1,$2,$3,$4)',[w,thread,randomUUID(),'Waiting'])
+ // A reply that was never confirmed holds one unit of the limit every workspace shares.
+ await call(agent,'demo_reply($1,$2,$3,$4)',[w,await call<string>(owner,"(select thread_id from demo_inbox($1) where lead_name='Arjun Example')",[w]),randomUUID(),'/timeout'])
+ await db.query("update crm_fake.outbound_intents set created_at=now()+interval '1 hour' where body='Waiting'")
+ assert.equal((await dispatchReplies(db as never,1)).outcomes.unknown,1)
+ const shared=async()=>(await db.query<{r:number,c:number}>("select sum(reserved)::int r,sum(committed)::int c from crm_fake.quota_windows where resource='outbound' and tenant_id is null")).rows[0]
  for(const who of [manager,agent])await assert.rejects(close(who),{code:'42501'})
  await assert.rejects(close(owner,'Wrong'),{code:'22023'})
  await close(owner);await close(owner)
@@ -61,8 +70,11 @@ test('closing stops everything, reopening restores the team, and deletion leaves
  await assert.rejects(call(owner,'switch_workflow($1,$2,$3,true)',[w,flow,version]),closed)
  assert.deepEqual(await call(owner,"api_add_lead($1,'x','X',null,null)",[key]),{error:'invalid_key'})
  await assert.rejects(call(agent,'demo_thread($1,$2)',[w,thread]),{code:'42501'})
- // The owner can still export, and a STOP is still recorded.
+ // The owner can still export, and a STOP is still recorded. Skipping the first page does not avoid the log.
+ const exports=()=>count(db,"public.access_history where event='workspace data exported'")
+ assert.equal((await call<unknown[]>(owner,'export_workspace($1,$2)',[w,'00000000-0000-0000-0000-000000000000'])).length,5);assert.equal(await exports(),1)
  const files=await call<{lead:{name:string}}[]>(owner,'export_workspace($1,null)',[w]);assert.equal(files.length,5);assert.ok(JSON.stringify(files).includes('BBA admissions'))
+ assert.equal(await exports(),2);await call(owner,'export_workspace($1,$2)',[w,'00000000-0000-0000-0000-000000000000']);assert.equal(await exports(),2)
  await assert.rejects(call(agent,'export_workspace($1,null)',[w]),{code:'42501'})
  await db.query("select crm_fake.ingest(phone,gen_random_uuid(),contact,'opt_out','STOP',now()) from crm_fake.threads where id=$1",[thread]);await db.query('select crm_fake.finish(workspace,job,token) from crm_fake.claim_next()')
  await call(owner,'reopen_workspace($1)',[w])
@@ -72,7 +84,9 @@ test('closing stops everything, reopening restores the team, and deletion leaves
  const remove=async()=>(await db.query<{v:string|null}>('select crm_fake.delete_closed() v')).rows[0].v
  await close(owner);assert.equal(await remove(),null)
  await db.query("update public.tenants set closed_at=now()-interval '31 days' where id=$1",[w])
- assert.equal(await remove(),w);assert.equal(await remove(),null)
+ // Nothing is deleted while a unit is held. The clean-up round counts it as used first, so no shared capacity is lost.
+ assert.equal(await remove(),null);assert.deepEqual(await shared(),{r:1,c:0})
+ assert.equal((await tidy(db as never)).deleted,w);assert.deepEqual(await shared(),{r:0,c:1});assert.equal(await remove(),null)
  const {rows}=await db.query<{t:string}>("select format('%I.%I',n.nspname,c.relname) t from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind='r' and n.nspname in ('public','crm_fake')")
  const left:string[]=[];for(const {t} of rows)if(await count(db,`${t} x where to_jsonb(x)::text like '%'||$1||'%'`,[w]))left.push(t)
  assert.deepEqual(left,['crm_fake.closed_workspaces'])

@@ -37,7 +37,7 @@ export default function WorkspaceData({client,workspace,denied}:Scope){
  <Keep key={s.keep_days} days={s.keep_days} busy={busy} save={days=>void send('save_workspace_settings',{zone:s.time_zone,days})}/>
  <Card><Heading>Export everything</Heading><Muted>One file with every lead, its notes, follow-ups, consent and messages. Conversations not linked to a lead are not included. Keep the file safe.</Muted><Tap label={busy?'Preparing…':'Export workspace data'} disabled={busy} press={save}/></Card>
  {!s.closed_at&&<Card><Heading>Close this workspace</Heading><Muted>Export your data first.</Muted>{!asking?<Row><Tap tone="danger" label="Close workspace" disabled={busy} press={()=>ask(true)}/></Row>:<>
- <Notice>Campaigns, automations, webhooks and API keys stop now, waiting replies are cancelled, and your team loses access. You can reopen it for 30 days. After that everything is deleted and cannot be recovered.</Notice>
+ <Notice>Campaigns, automations, webhooks and API keys stop now, waiting replies are cancelled, and your team loses access. You can reopen it for 30 days. After that all its data is deleted and cannot be recovered. Sign-in accounts stay.</Notice>
  <Field label={`Type ${s.name} to confirm`} autoCapitalize="none" autoCorrect={false} editable={!busy} value={typed} onChangeText={type}/>
  <Row><Tap tone="danger" label="Close it" disabled={busy||typed.trim()!==s.name.trim()} press={()=>void send('close_workspace',{typed}).then(done=>{if(done){ask(false);type('')}})}/><Tap label="Keep it open" disabled={busy} press={()=>{ask(false);type('')}}/></Row></>}</Card>}</>
 }

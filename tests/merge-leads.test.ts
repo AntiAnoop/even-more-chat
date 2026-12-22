@@ -17,6 +17,12 @@ test('merging duplicates keeps everything, only for owners and only for one phon
  await call(owner,'capture_lead($1,$2,$3,$4,$5,null)',[w,copy,'Mira Copy',number,'Website'])
  await db.query('update public.leads set phone=$2 where id=$1',[mira,number])
  await db.query("update public.leads set tags='{hot}' where id=$1",[copy]);await db.query("update public.leads set tags='{bba,hot}' where id=$1",[mira])
+ // One field differs, one is empty on the kept lead, and one is only on the kept lead.
+ const [course,city,hostel]=[randomUUID(),randomUUID(),randomUUID()]
+ for(const [n,[id,label,kind]] of [[course,'Course','text'],[city,'City','text'],[hostel,'Hostel','checkbox']].entries())
+   await db.query('insert into public.lead_fields(tenant_id,id,label,kind,position) values($1,$2,$3,$4,$5)',[w,id,label,kind,100+n])
+ await db.query('update public.leads set details=$2 where id=$1',[copy,JSON.stringify({[course]:'MBA',[city]:'Pune'})])
+ await db.query('update public.leads set details=$2 where id=$1',[mira,JSON.stringify({[course]:'BBA',[city]:'',[hostel]:true})])
  await call(owner,'add_note($1,$2,$3,$4)',[w,copy,randomUUID(),'Copy note'])
  await call(owner,'add_task($1,$2,$3,$4,$5)',[w,copy,randomUUID(),'Copy task',new Date().toISOString()])
  await call(owner,'record_consent($1,$2,$3,true,$4)',[w,copy,randomUUID(),'Signed form'])
@@ -34,6 +40,8 @@ test('merging duplicates keeps everything, only for owners and only for one phon
  await merge(owner,mira,versions(group));assert.deepEqual(await list(),[])
  const lead=(await db.query<{name:string,source:string,tags:string[]}>('select name,source,tags from public.leads where id=$1',[mira])).rows[0]
  assert.deepEqual([lead.name,lead.source,lead.tags],['Mira Example','Website',['bba','hot']])
+ assert.deepEqual((await db.query<{details:object}>('select details from public.leads where id=$1',[mira])).rows[0].details,{[course]:'BBA',[city]:'Pune',[hostel]:true})
+ assert.equal((await db.query<{body:string}>("select body from public.lead_activity where lead_id=$1 and body like 'Merged%'",[mira])).rows[0].body,'Merged with duplicate: Mira Copy\nIt also had: Course: MBA')
  const file=JSON.stringify(await call(owner,'export_lead($1,$2)',[w,mira]))
  for(const part of ['Copy note','Copy task','Signed form','Merged with duplicate: Mira Copy','BBA admissions'])assert.ok(file.includes(part),part)
  assert.equal(await consent(mira),'granted')

@@ -21,6 +21,7 @@ export async function runAutomations(db:Db,limit=50){
 // Clears old text and deletes workspaces closed for more than 30 days.
 export async function tidy(db:Db){
  const {cleaned}=(await db.query<{cleaned:number}>('select crm_fake.clean_up(500) cleaned')).rows[0]
+ await db.query('select crm_fake.settle_closed()')
  const {deleted}=(await db.query<{deleted:string|null}>('select crm_fake.delete_closed() deleted')).rows[0]
  return {cleaned,deleted}
 }

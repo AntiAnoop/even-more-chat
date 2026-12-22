@@ -189,7 +189,9 @@ create function public.export_workspace(workspace uuid,after uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 begin
  perform public.require_workspace_owner(workspace);
- if after is null then
+ -- The first page is always recorded. So is a later page that does not follow a recent export.
+ if after is null or not exists(select from public.access_history h where h.tenant_id=workspace and h.actor=auth.uid()
+   and h.event='workspace data exported' and h.occurred_at>clock_timestamp()-interval '1 hour') then
    insert into public.access_history(tenant_id,actor,subject,event) values(workspace,auth.uid(),auth.uid(),'workspace data exported');
  end if;
  return (select coalesce(jsonb_agg(crm_fake.lead_file(workspace,l.id) order by l.id),'[]') from (
@@ -206,7 +208,7 @@ begin
  if batch is null or batch not between 1 and 5000 then raise invalid_parameter_value; end if;
  update crm_fake.inbound i set body='[removed]' where (i.tenant_id,i.id) in (
    select x.tenant_id,x.id from public.tenants t join crm_fake.inbound x on x.tenant_id=t.id and x.received_at<clock_timestamp()-make_interval(days=>t.keep_days)
-   join crm_fake.jobs j on j.tenant_id=x.tenant_id and j.inbound_id=x.id and j.finished_at is not null where x.body not in ('[removed]','[erased]') limit batch);
+   join crm_fake.jobs j on j.tenant_id=x.tenant_id and j.inbound_id=x.id and (j.finished_at is not null or j.failed_at is not null) where x.body not in ('[removed]','[erased]') limit batch);
  get diagnostics n=row_count; total:=total+n;
  update crm_fake.outbound_intents o set body='[removed]' where (o.tenant_id,o.id) in (
    select x.tenant_id,x.id from public.tenants t join crm_fake.outbound_intents x on x.tenant_id=t.id and x.created_at<clock_timestamp()-make_interval(days=>t.keep_days)
@@ -291,11 +293,26 @@ begin
  if tg_op='UPDATE' and current_setting('crm.merging',true)=new.lead_id::text and to_jsonb(new)-'lead_id'=to_jsonb(old)-'lead_id' then return new; end if;
  raise exception 'history_is_immutable' using errcode='42501';
 end $$;
+-- Messages that were never confirmed still hold part of the shared daily limit. Count them as used first,
+-- in a short transaction of its own, or that part would stay blocked for every other workspace.
+create function crm_fake.settle_closed() returns integer
+language plpgsql set search_path='' as $$
+declare item record; n integer:=0;
+begin
+ for item in select r.tenant_id,r.resource,r.event_id from public.tenants t join crm_fake.reservations r on r.tenant_id=t.id
+   where t.closed_at<=clock_timestamp()-interval '30 days' and r.state in ('reserved','unknown') order by r.resource,r.tenant_id,r.event_id limit 500 loop
+   if crm_fake.resolve_capacity(item.tenant_id,item.resource,item.event_id,'settled')<>'settled' then raise exception 'reservation_mismatch'; end if;
+   n:=n+1;
+ end loop;
+ return n;
+end $$;
 create function crm_fake.delete_closed() returns uuid
 language plpgsql set search_path='' as $$
 declare gone uuid; spot record; blocked boolean:=true;
 begin
- select id into gone from public.tenants where closed_at<=clock_timestamp()-interval '30 days' order by closed_at,id limit 1 for update skip locked;
+ select t.id into gone from public.tenants t where t.closed_at<=clock_timestamp()-interval '30 days'
+ and not exists(select from crm_fake.reservations r where r.tenant_id=t.id and r.state in ('reserved','unknown'))
+ order by t.closed_at,t.id limit 1 for update of t skip locked;
  if not found then return null; end if;
  perform set_config('crm.deleting',gone::text,true);
  -- Every table with a tenant_id is covered, including ones added later. Repeats until no row is still referenced.
