@@ -12,3 +12,4 @@ P1B adds optional Supabase local sign-in, workspace creation, review requests, i
 P1B team controls, local confirmation links, workspace switching, session renewal and agent revocation.
 Added team-scoped leads, role management and access history.
 Signed-in members can open a conversation and queue a synthetic reply with visible status.
+New mobile-first design with bottom tabs, desktop sidebar and conversation search, plus a one-command local demo.

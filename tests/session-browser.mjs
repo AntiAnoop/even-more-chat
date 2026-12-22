@@ -8,7 +8,7 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
  let browser
  try{
    await server.listen()
-   browser=await chromium.launch({channel:'chrome',headless:true})
+   browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})})
    async function open(credentials){
      const page=await browser.newPage({viewport:{width:360,height:800}})
      page.setDefaultTimeout(20000)
@@ -28,6 +28,7 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
    }
    const agent=await open(member)
    await agent.button('Open workspace').click()
+   await agent.button('Leads').click()
    const lead=agent.page.getByText(/Synthetic enquiry/)
    await lead.waitFor()
    await agent.ready()
@@ -35,7 +36,11 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
    if(populated){
      await agent.button('Inbox').click()
      await preview.waitFor()
+     await agent.button('More').click()
+     await agent.button('Sign out').waitFor()
      assert.equal(await agent.button('Usage').count(),0)
+     await agent.button('Inbox').click()
+     await preview.waitFor()
    }
    await revoke()
    await agent.page.getByText(/Access changed/).waitFor()
@@ -67,10 +72,11 @@ export async function sessionBrowser({key,populated,member,owner,generator,revok
    await input.fill(generator.generate())
    await returning.button('Verify').click()
    await returning.button('Open workspace').click()
-   await returning.page.getByText('Workspace leads').waitFor()
+   await returning.button('More').click()
    if(populated){
      await returning.button('Usage').click()
      await returning.page.getByText(/1 used today.*1 on hold/).waitFor()
+     await returning.button('More').click()
    }
    await returning.button('Sign out').click()
    await returning.page.getByLabel('Password').waitFor()

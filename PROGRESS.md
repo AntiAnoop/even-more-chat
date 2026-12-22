@@ -8,7 +8,7 @@ Edit this table in place after each task. Per-change detail is in Git history an
 | P0 external feasibility | Not verified | Needs Meta permission and billing evidence, UPI/INR status, VPS inventory, store rules |
 | P1A repository foundation | Tested local | PR 1. Checks also ran on macOS from a source ZIP. Real-device check missing |
 | P1B accounts and tenancy | Tested local and CI | PRs 1 to 9. Missing: account recovery, physical-device session test, operator approval screen |
-| P1C mock messaging and usage | In progress | PRs 10 to 19. Inbound queue, quota, restore drill, simulated provider, Usage, and replies from the signed-in Inbox (tested local, CI pending). Missing: delivery states, operator review of uncertain replies |
+| P1C mock messaging and usage | In progress | PRs 10 to 19. Inbound queue, quota, restore drill, simulated provider, Usage, and replies from the signed-in Inbox (PR 22, tested local and CI), mobile-first app shell with Inbox, Leads and More (tested local). Missing: delivery states, operator review of uncertain replies |
 | P2 live connection | Not started | Blocked by P0 and owner approval |
 | P3 CRM and team | Not started | Leads have fixed stages and assignment only |
 | P4 to P8 | Not started | See ROADMAP.md |

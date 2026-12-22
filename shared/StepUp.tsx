@@ -1,5 +1,6 @@
 import React,{useState} from 'react'
-import {Button,Text,TextInput,View} from 'react-native'
+import {Text} from 'react-native'
+import {Body,Card,Field,Heading,Notice,Tap,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 
 export default function StepUp({client,done,hidden}:{hidden:boolean,client:SupabaseClient,done:()=>Promise<void>}){
@@ -38,15 +39,15 @@ export default function StepUp({client,done,hidden}:{hidden:boolean,client:Supab
    finally{lock(false)}
  }
  if(hidden)return null
- return <View style={{gap:12}}>
- <Text style={{fontWeight:'700',fontSize:20}}>Owner verification</Text>
- <Text>Use a time-based authenticator before opening workspace data. Use a disposable local test account.</Text>
- {!!error&&<Text accessibilityRole="alert">{error}</Text>}
- {!factor?<Button disabled={busy} title="Continue verification" onPress={start}/>:<>
- {!!secret&&<><Text>Add this setup key manually in your authenticator. It will hide in two minutes. Keep it private.</Text>
- <Text selectable style={{fontWeight:'bold'}}>{secret}</Text></>}
- <TextInput accessibilityLabel="Authenticator code" placeholder="Six-digit code" keyboardType="number-pad" secureTextEntry maxLength={6} editable={!busy} value={code} onChangeText={setCode} style={{padding:12,borderWidth:1,borderRadius:8}}/>
- <Button disabled={busy||!/^\d{6}$/.test(code)} title="Verify" onPress={verify}/>
+ return <Card>
+ <Heading>Owner verification</Heading>
+ <Body>Use an authenticator app before opening workspace data. Use a disposable test account.</Body>
+ {!!error&&<Notice>{error}</Notice>}
+ {!factor?<Tap tone="primary" disabled={busy} label="Continue verification" press={()=>void start()}/>:<>
+ {!!secret&&<><Body>Add this setup key manually in your authenticator. It will hide in two minutes. Keep it private.</Body>
+ <Text selectable style={{fontWeight:'bold',color:color.ink}}>{secret}</Text></>}
+ <Field label="Authenticator code" placeholder="Six-digit code" keyboardType="number-pad" secureTextEntry maxLength={6} editable={!busy} value={code} onChangeText={setCode}/>
+ <Tap tone="primary" disabled={busy||!/^\d{6}$/.test(code)} label="Verify" press={()=>void verify()}/>
  </>}
- </View>
+ </Card>
 }

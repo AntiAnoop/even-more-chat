@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev": "vite web --host 127.0.0.1",
+    "demo": "node server/demo.ts",
     "api": "node server/api.ts",
     "check": "tsc && node --test tests/*.test.ts && vite build web",
     "mobile": "expo start",
