@@ -191,7 +191,7 @@ end $$;
 create function crm_fake.capture_event() returns trigger language plpgsql security definer set search_path='' as $$
 declare wanted text; h crm_fake.threads; message crm_fake.inbound;
 begin
- if tg_table_name='messages' then wanted:='inbound'; elsif new.actor is null then return new; else wanted:=new.kind; end if;
+ if tg_table_name='messages' then wanted:='inbound'; elsif new.kind='stage' and new.actor is null then return new; else wanted:=new.kind; end if;
  if not exists(select from public.workflows f where f.tenant_id=new.tenant_id and f.enabled) then return new; end if;
  if wanted='inbound' then
    select * into h from crm_fake.threads where tenant_id=new.tenant_id and id=new.thread_id;
@@ -205,7 +205,7 @@ begin
  return new;
 end $$;
 create trigger inbound_event after insert on crm_fake.messages for each row execute function crm_fake.capture_event();
--- Changes made by automations have no actor, so they cannot trigger more automations.
+-- Stage changes made by automations have no actor, so they cannot trigger more automations.
 create trigger activity_event after insert on public.lead_activity for each row when(new.kind in ('created','stage')) execute function crm_fake.capture_event();
 
 -- A reply written by a person ends every bot run in that conversation.
