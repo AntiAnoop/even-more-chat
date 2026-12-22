@@ -1,16 +1,19 @@
 import {z} from 'zod'
 import {rule,type Template} from './marketing.ts'
+import {reached} from './canvas.ts'
 const target=z.string()
+// go: the step after this one, when it is not the next in the list. x and y: its place on the drag-and-drop page.
+const base={id:z.string(),go:target.optional(),x:z.number().optional(),y:z.number().optional()}
 export const step=z.discriminatedUnion('type',[
- z.object({id:z.string(),type:z.literal('message'),text:z.string()}),
- z.object({id:z.string(),type:z.literal('template'),template:z.string(),mapping:z.record(z.string(),rule)}),
- z.object({id:z.string(),type:z.literal('ask'),text:z.string(),options:z.array(z.object({label:z.string(),go:target}))}),
- z.object({id:z.string(),type:z.literal('condition'),test:z.enum(['stage','tag','hours']),value:z.string(),yes:target,no:target}),
- z.object({id:z.string(),type:z.literal('wait'),minutes:z.number()}),
- z.object({id:z.string(),type:z.literal('tag'),tag:z.string()}),
- z.object({id:z.string(),type:z.literal('stage'),stage:z.string()}),
- z.object({id:z.string(),type:z.literal('task'),title:z.string(),days:z.number()}),
- z.object({id:z.string(),type:z.literal('handoff')})])
+ z.object({...base,type:z.literal('message'),text:z.string()}),
+ z.object({...base,type:z.literal('template'),template:z.string(),mapping:z.record(z.string(),rule)}),
+ z.object({...base,type:z.literal('ask'),text:z.string(),options:z.array(z.object({label:z.string(),go:target}))}),
+ z.object({...base,type:z.literal('condition'),test:z.enum(['stage','tag','hours']),value:z.string(),yes:target,no:target}),
+ z.object({...base,type:z.literal('wait'),minutes:z.number()}),
+ z.object({...base,type:z.literal('tag'),tag:z.string()}),
+ z.object({...base,type:z.literal('stage'),stage:z.string()}),
+ z.object({...base,type:z.literal('task'),title:z.string(),days:z.number()}),
+ z.object({...base,type:z.literal('handoff')})])
 export type Step=z.infer<typeof step>
 export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created']),keyword:z.string().optional(),stage:z.string().optional()}),steps:z.array(step)})
 export type Graph=z.infer<typeof graph>
@@ -27,9 +30,9 @@ export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type
  type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:{id,type}
 // IDs are kept when steps move, so jumps keep pointing at the same step.
 export const stepId=(steps:Step[])=>{let n=steps.length+1;while(steps.some(s=>s.id==='s'+n))n++;return 's'+n}
-const targets=(s:Step)=>s.type==='ask'?s.options.map(o=>o.go):s.type==='condition'?[s.yes,s.no]:[]
+const targets=(s:Step)=>s.type==='ask'?s.options.map(o=>o.go):s.type==='condition'?[s.yes,s.no]:s.type==='handoff'?[]:[s.go??'next']
 export function problems(g:Graph,approved:Template[]=[]){
- const found:string[]=[]
+ const found:string[]=[],seen=reached(g.steps)
  if(!g.steps.length)found.push('Add at least one step.')
  if(g.trigger.type==='stage'&&!g.trigger.stage)found.push('Choose the stage that starts this.')
  g.steps.forEach((s,i)=>{
@@ -50,18 +53,18 @@ export function problems(g:Graph,approved:Template[]=[]){
    if(s.type==='tag'&&!s.tag.trim())say('write the tag.')
    if(s.type==='stage'&&!s.stage)say('choose a stage.')
    if(s.type==='task'&&!s.title.trim())say('write the follow-up.')
-   if(targets(s).some(t=>t!=='next'&&t!=='end'&&g.steps.findIndex(x=>x.id===t)<=i))say('jumps can only go to a later step.')
+   if(targets(s).some(t=>t!=='next'&&t!=='end'&&g.steps.findIndex(x=>x.id===t)<=i))say(seen.has(s.id)?'jumps can only go to a later step.':'connect this step to the others, or remove it.')
  })
  return found
 }
 export function without(steps:Step[],id:string):Step[]{
  const fix=(go:string)=>go===id?'next':go
- return steps.filter(s=>s.id!==id).map(s=>s.type==='ask'?{...s,options:s.options.map(o=>({...o,go:fix(o.go)}))}:s.type==='condition'?{...s,yes:fix(s.yes),no:fix(s.no)}:s)
+ return steps.filter(s=>s.id!==id).map(s=>s.type==='ask'?{...s,options:s.options.map(o=>({...o,go:fix(o.go)}))}:s.type==='condition'?{...s,yes:fix(s.yes),no:fix(s.no)}:s.go===id?{...s,go:'next'}:s)
 }
 export const recipes:Record<string,{name:string,graph:Graph}>={
  'Welcome menu':{name:'Welcome menu',graph:{trigger:{type:'inbound',keyword:''},steps:[
    {id:'s1',type:'ask',text:'Hello {{name}}, thank you for your message. What do you need?',options:[{label:'Fees',go:'next'},{label:'Book a visit',go:'s4'},{label:'Talk to a person',go:'s6'}]},
-   {id:'s2',type:'message',text:'Our team will share the fee details with you shortly.'},{id:'s3',type:'task',title:'Share fee details',days:0},
+   {id:'s2',type:'message',text:'Our team will share the fee details with you shortly.'},{id:'s3',type:'task',title:'Share fee details',days:0,go:'s6'},
    {id:'s4',type:'tag',tag:'visit'},{id:'s5',type:'message',text:'Please tell us a day that suits you and we will confirm.'},{id:'s6',type:'handoff'}]}},
  'After hours':{name:'After hours reply',graph:{trigger:{type:'inbound',keyword:''},steps:[
    {id:'s1',type:'condition',test:'hours',value:'9-18',yes:'end',no:'next'},{id:'s2',type:'message',text:'Hello {{name}}, our office is closed now. We will reply after 9 am.'},{id:'s3',type:'handoff'}]}},

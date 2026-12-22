@@ -26,7 +26,7 @@ const about:Record<string,[IconName,string]>={Reports:['reports','New leads, rep
  Team:['team','Members, roles and invitations'],'Pipeline and fields':['fields','Stages and what you store about leads'],'Duplicate leads':['merge','Join leads with the same number'],'Import and export':['transfer','Move leads in and out as a file'],
  'Meta ads':['ads','Leads from Facebook and Instagram ads'],'API keys':['key','Let your website add leads'],Webhooks:['hook','Tell other tools when something changes'],Usage:['usage','What was used today'],History:['history','Who changed access and data'],'Data and closing':['data','Time zone, clean-up and closing']}
 export default function Access({client,workspace,role,name,paused,page,go,busy,refresh,invites,account}:Props){
- const [open,choose]=useState(''),[lead,view]=useState(''),[chat,talk]=useState(''),[unread,tell]=useState(0)
+ const [open,choose]=useState(''),[lead,view]=useState(''),[chat,talk]=useState(''),[unread,tell]=useState(0),[solo,full]=useState(false)
  const show=useCallback((id:string)=>{choose(id);talk('')},[])
  const extra=extras[role]??[]
  const tabs=role==='analyst'?['Leads','Tasks','More']:['Chats','Leads','Tasks','More']
@@ -39,7 +39,7 @@ export default function Access({client,workspace,role,name,paused,page,go,busy,r
  current==='Import and export'?<Transfer {...session} denied={refresh}/>:
  current==='Templates'?<Templates {...session} denied={refresh}/>:
  current==='Campaigns'?<Campaigns {...session} denied={refresh}/>:
- current==='Automations'?<Automations {...session} denied={refresh}/>:
+ current==='Automations'?<Automations {...session} denied={refresh} full={full}/>:
  current==='Reports'?<Reports {...session}/>:
  current==='API keys'?<ApiKeys {...session} denied={refresh}/>:
  current==='Meta ads'?<Ads {...session} denied={refresh}/>:
@@ -56,6 +56,6 @@ export default function Access({client,workspace,role,name,paused,page,go,busy,r
  {current==='Chats'?<Inbox {...session} name={paused?name+' · Sending is paused':name} open={open} show={show} lead={chat} tell={tell} view={id=>{view(id);go('Leads')}}/>:
  current==='Leads'?<Leads {...session} denied={refresh} open={lead} show={view} message={role==='analyst'?undefined:id=>{choose('');talk(id);go('Chats')}}/>:
  current==='Tasks'?<Tasks {...session} denied={refresh} open={id=>{view(id);go('Leads')}}/>:
- <Split list={menu} detail={inner?<Screen key={current} title={title(current)} back={()=>go('More')} backLabel="Back to More">{body}</Screen>:null} empty={<Empty icon="moreLine" title="Choose a setting"/>}/>}
+ <Split solo={solo&&inner} list={menu} detail={inner?<Screen key={current} broad={solo} title={title(current)} back={()=>go('More')} backLabel="Back to More">{body}</Screen>:null} empty={<Empty icon="moreLine" title="Choose a setting"/>}/>}
  </Shell>
 }

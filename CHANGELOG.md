@@ -39,3 +39,4 @@ Delivered and read ticks, and a clear "Not delivered" (simulated). Campaigns sho
 Meta ads (practice): people who start a chat from an ad become leads, and extra form answers can fill your own fields.
 Usage: settle campaign and automation messages that were never confirmed.
 Template pictures lose hidden details such as location. Android follows the phone's dark mode.
+Drag and drop on the website: draw a chatbot by dragging steps and connecting them, and move leads between stages on a board. Phones keep the step list and move leads with a button.
