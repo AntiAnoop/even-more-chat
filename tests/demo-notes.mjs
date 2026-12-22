@@ -7,7 +7,7 @@ await withDemo(async({demo,people,enter,shot})=>{
  const count=async(from)=>(await demo.db.query('select count(*)::int n from '+from)).rows[0].n
  await agent.click('Open conversation with Mira Example')
  // Two separate fields with two separate buttons. Saving a note leaves the reply draft alone and sends nothing.
- await reply.fill('Reply draft');await agent.click('Add a team note')
+ await reply.fill('Reply draft');await agent.click('Attach and more');await agent.click('Add a team note')
  assert.equal(await page.getByRole('button',{name:'Save note',exact:true}).isEnabled(),false)
  await field.fill('Father pays the fees');await agent.fits();await shot(page,'notes-writing-phone')
  await agent.click('Save note');await page.getByText('Father pays the fees',{exact:true}).waitFor();await label.waitFor()
@@ -20,7 +20,7 @@ await withDemo(async({demo,people,enter,shot})=>{
    lose=false;await page.evaluate(([url,options])=>fetch(url,options).then(r=>r.text()),[route.request().url(),{method:'POST',headers:route.request().headers(),body:route.request().postData()}]).catch(()=>{})
    await route.abort()
  })
- await agent.click('Add a team note');await field.fill('Call after six');lose=true
+ await agent.click('Attach and more');await agent.click('Add a team note');await field.fill('Call after six');lose=true
  await agent.click('Save note');await page.getByText(/No confirmation received/).waitFor()
  assert.equal(await field.isEditable(),false);assert.equal(await count("crm_fake.thread_notes where body='Call after six'"),1)
  await agent.click('Try saving note again');await page.getByText('Call after six',{exact:true}).waitFor()
@@ -35,7 +35,7 @@ await withDemo(async({demo,people,enter,shot})=>{
  // Still possible when replies are not.
  for(const [name,why] of [['Kabir',/This contact opted out/],['Riya',/24-hour reply window has closed/]]){
    await agent.click('Back to Chats');await agent.click(`Open conversation with ${name} Example`);await page.getByText(why).waitFor()
-   assert.equal(await reply.count(),0);await agent.click('Add a team note');await field.fill('Visited for '+name);await agent.click('Save note');await page.getByText('Visited for '+name,{exact:true}).waitFor()
+   assert.equal(await reply.count(),0);await agent.click('Attach and more');await agent.click('Add a team note');await field.fill('Visited for '+name);await agent.click('Save note');await page.getByText('Visited for '+name,{exact:true}).waitFor()
  }
  await agent.fits();await shot(page,'notes-closed-phone')
  await agent.click('Back to Chats');await page.getByLabel('Search conversations').waitFor();assert.equal(await page.getByText('Visited for').count(),0)

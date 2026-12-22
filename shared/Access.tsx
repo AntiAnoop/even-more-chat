@@ -1,5 +1,5 @@
 import React,{useCallback,useState} from 'react'
-import {View} from 'react-native'
+import {Text,View} from 'react-native'
 import Shell,{Screen,Split} from './Shell'
 import Inbox from './Inbox'
 import Leads from './Leads'
@@ -22,13 +22,15 @@ import Usage from './Usage'
 import type {IconName} from './icons'
 import type {Session} from './data'
 import NoticesPage,{useNotices} from './Notices'
-import {Avatar,Badge,Empty,Heading,Item,Muted} from './ui'
+import {Avatar,Badge,Empty,Heading,Item,Muted,color} from './ui'
 
 type Props=Session & {name:string,paused:boolean,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
 const extras:Record<string,string[]>={owner:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Meta ads','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Import and export'],agent:['Home','Notifications','Reports','Import and export'],analyst:['Home','Notifications','Reports']}
 const about:Record<string,[IconName,string]>={Home:['home','What needs attention today'],Notifications:['bell','Leads given to you and follow-ups that are due'],Reports:['reports','New leads, reply times and results'],Campaigns:['campaigns','Message many leads at once'],Templates:['templates','Reusable messages for approval'],'Saved replies':['chatsLine','Short answers to use in chats'],Automations:['bot','Chatbots and automatic follow-ups'],
  Team:['team','Members, roles and invitations'],'Pipeline and fields':['fields','Stages and what you store about leads'],'Duplicate leads':['merge','Join leads with the same number'],'Import and export':['transfer','Move leads in and out as a file'],
  'Meta ads':['ads','Leads from Facebook and Instagram ads'],'API keys':['key','Let your website add leads'],Webhooks:['hook','Tell other tools when something changes'],Usage:['usage','What was used today, and your limits'],History:['history','Who changed access and data'],'Data and closing':['data','Time zone, clean-up and closing']}
+// The menu in groups. A role sees only its own pages, and empty groups disappear.
+const groups:[string,string[]][]=[['',['Home','Notifications','Reports']],['Messages',['Campaigns','Templates','Saved replies','Automations','Meta ads']],['Leads',['Pipeline and fields','Duplicate leads','Import and export']],['Workspace',['Team','Usage','History','Data and closing']],['Connections',['API keys','Webhooks']]]
 export default function Access({client,workspace,role,name,paused,page,go,busy,refresh,invites,account}:Props){
  const [open,choose]=useState(''),[lead,view]=useState(''),[chat,talk]=useState(''),[unread,tell]=useState(0),[solo,full]=useState(false)
  const show=useCallback((id:string)=>{choose(id);talk('')},[])
@@ -55,7 +57,8 @@ export default function Access({client,workspace,role,name,paused,page,go,busy,r
  current==='History'?<History {...session}/>:<Usage {...session} denied={refresh}/>
  const menu=<Screen plain title="More" note={paused?'Practice mode · sending is paused':'Practice mode · nothing is sent to WhatsApp'}>
  <View style={{flexDirection:'row',alignItems:'center',gap:16,padding:16}}><Avatar name={name} size={64} icon="shop"/><View style={{flex:1,minWidth:0}}><Heading>{name}</Heading><Muted>{'You are the '+role}</Muted></View></View>
- {extra.map(e=><Item key={e} icon={about[e][0]} title={title(e)} detail={about[e][1]} selected={e===current} press={()=>go(e)} end={e==='Notifications'&&count>0?<Badge count={count}/>:undefined}/>)}
+ {groups.map(([name,pages])=>{const mine=pages.filter(p=>extra.includes(p));return !!mine.length&&<View key={name} style={{paddingVertical:8,borderTopWidth:1,borderColor:color.line}}>{!!name&&<View style={{paddingHorizontal:20,paddingVertical:8}}><Text accessibilityRole="header" style={{fontSize:14,lineHeight:20,fontWeight:'500',color:color.muted}}>{name}</Text></View>}
+ {mine.map(e=><Item key={e} icon={about[e][0]} title={title(e)} detail={about[e][1]} selected={e===current} press={()=>go(e)} end={e==='Notifications'&&count>0?<Badge count={count}/>:undefined}/>)}</View>})}
  <View style={{padding:16}}>{account}</View></Screen>
  const inside=current==='Chats'?!!open:current==='Leads'?!!lead:inner
  return <Shell tabs={tabs} active={inner?'More':current} busy={busy} unread={unread} news={count} inside={inside} go={move}>

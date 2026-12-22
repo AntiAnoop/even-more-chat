@@ -8,6 +8,7 @@ import Variables from './Variables'
 import {fillName,savedReplies} from './SavedReplies'
 import {loadConfig,requestId} from './crm'
 import {useAction,useLoad} from './data'
+import type {IconName} from './icons'
 import {templates,type Rule} from './marketing'
 import {Body,Empty,Heading,IconTap,Item,Muted,Notice,Row,Search,Tap,color} from './ui'
 
@@ -27,14 +28,17 @@ const reasons:Record<string,string>={
  conflict:'This message could not be matched. Check the chat before sending again.'}
 const accepted=['queued','sending','unknown','sent']
 type Place={client:SupabaseClient,workspace:string,thread:string}
-type Props=Place & {role:string,name:string,linked:boolean,reply:'open'|'opted_out'|'disabled'|'window_closed'|undefined,locked:boolean,draft:string,write:(text:string)=>void,changed:()=>void,lead?:()=>void}
+export type Panel=''|'menu'|'replies'|'template'|'assign'|'file'
+type Props=Place & {role:string,name:string,linked:boolean,reply:'open'|'opted_out'|'disabled'|'window_closed'|undefined,panel:Panel,open:(panel:Panel)=>void,note:()=>void,draft:string,write:(text:string)=>void,changed:()=>void,lead?:()=>void}
 // Stays mounted while the chat reloads, so a template without a confirmed answer is not lost.
-export default function ChatTools({role,name,linked,reply,locked,draft,write,changed,lead,...place}:Props){
- const [panel,open]=useState<''|'replies'|'template'|'assign'|'file'>(''),tall=useWindowDimensions().height
+export default function ChatTools({role,name,linked,reply,panel,open,note,draft,write,changed,lead,...place}:Props){
+ const tall=useWindowDimensions().height
  const close=()=>open('')
- if(!reply&&panel!=='template'&&panel!=='file')return null
- const template=reply==='open'||reply==='window_closed',tool=(label:string,value:typeof panel,hint?:string)=><View style={{borderRadius:22,backgroundColor:color.them}}><Tap label={label} hint={hint} style={{paddingHorizontal:14}} disabled={locked} press={()=>open(value)}/></View>
- if(!panel)return <Row>{reply==='open'&&tool('Attach','file','Attach a file')}{reply==='open'&&tool('Saved replies','replies')}{template&&tool(reply==='open'?'Template':'Send a template','template','Send a template')}{linked&&(role==='owner'||role==='manager')&&tool('Assign','assign')}</Row>
+ if(!panel||!reply&&panel!=='template'&&panel!=='file')return null
+ if(panel==='menu'){
+   const all:[boolean,IconName,string,()=>void][]=[[reply==='open','clip','Attach a file',()=>open('file')],[reply==='open','chatsLine','Saved replies',()=>open('replies')],[reply==='open'||reply==='window_closed','templates','Send a template',()=>open('template')],[linked,'note','Add a team note',()=>{close();note()}],[linked&&(role==='owner'||role==='manager'),'person','Assign this chat',()=>open('assign')]]
+   return <View style={{alignSelf:'flex-start',minWidth:240,paddingVertical:8,borderRadius:16,backgroundColor:color.card,shadowColor:'#0b141a',shadowOpacity:.16,shadowRadius:12,shadowOffset:{width:0,height:2},elevation:6}}>{all.filter(x=>x[0]).map(([,icon,label,press])=><Item key={label} icon={icon} title={label} press={press}/>)}</View>
+ }
  const title=panel==='replies'?'Saved replies':panel==='file'?'Attach a file':panel==='template'?'Send a template':'Assign this chat'
  return <View style={{borderRadius:16,borderWidth:1,borderColor:color.line,backgroundColor:color.card,overflow:'hidden',display:reply?'flex':'none'}}>
  {panel!=='template'&&<Bar title={title} close={close}/>}

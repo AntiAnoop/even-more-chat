@@ -1,4 +1,4 @@
-import React,{useEffect} from 'react'
+import React,{createContext,useContext,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {BackHandler,KeyboardAvoidingView,Platform,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native'
 import Icon from './Icon'
 import {useSafe} from './safe'
@@ -29,23 +29,36 @@ export default function Shell({tabs,active,go,busy,unread,news,inside,children}:
  {!side&&!inside&&<View style={{flexDirection:'row',paddingBottom:edge.bottom,backgroundColor:color.white,borderTopWidth:1,borderColor:color.line}}>{items}</View>}
  </KeyboardAvoidingView>
 }
+// A page inside a Screen can name the bar, add its own way back, and put buttons in it.
+type TopBar={title?:string,back?:()=>void,backLabel?:string,locked?:boolean,refresh?:()=>void,refreshLabel?:string,actions?:React.ReactNode}
+const Held=createContext<((key:object,bar:TopBar|null)=>void)|null>(null)
+export function useBar(bar:TopBar){
+ const put=useContext(Held),key=useRef({}).current
+ // Runs after every drawing so the buttons use the newest values. Only the bar is drawn again: the page stays as it is.
+ useLayoutEffect(()=>put?.(key,bar))
+ useLayoutEffect(()=>()=>put?.(key,null),[put,key])
+}
 type ScreenProps={title:string,note?:string,hero?:React.ReactNode,back?:()=>void,backLabel?:string,actions?:React.ReactNode,footer?:React.ReactNode,float?:React.ReactNode,plain?:boolean,fixed?:boolean,alone?:boolean,broad?:boolean,children:React.ReactNode}
 // One page: a bar on top, content that scrolls, and optionally a fixed footer or floating button.
 // plain: edge-to-edge list on white. fixed: the content scrolls itself.
 export function Screen({title,note,hero,back,backLabel='Back',actions,footer,float,plain=false,fixed=false,alone=false,broad=false,children}:ScreenProps){
  // Wide screens keep the list beside the page, so there is nothing to go back to.
- const edge=useSafe(),wide=useWide(),arrow=(alone||!wide)&&!!back
+ const [bars,hold]=useState<Map<object,TopBar>>(new Map())
+ const put=useRef((key:object,bar:TopBar|null)=>hold(old=>{const next=new Map(old);if(bar)next.set(key,bar);else next.delete(key);return next})).current
+ const top:TopBar=Object.assign({},...bars.values()),step=useRef(top.back);step.current=top.locked?()=>{}:top.back
+ const inner=!!top.back,leave=back&&(()=>step.current?step.current():back())
+ const edge=useSafe(),wide=useWide(),arrow=inner||(alone||!wide)&&!!back
  useEffect(()=>{
    if(!back||Platform.OS!=='android')return
-   const press=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true})
+   const press=BackHandler.addEventListener('hardwareBackPress',()=>{if(step.current)step.current();else back();return true})
    return ()=>press.remove()
  },[back])
  return <View style={{flex:1,minWidth:0,backgroundColor:plain?color.white:color.page}}>
  <View style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:64+edge.top,paddingTop:edge.top,paddingLeft:arrow?8:wide?20:16,paddingRight:12,backgroundColor:color.white,borderBottomWidth:back?1:0,borderColor:color.line}}>
- {arrow&&<IconTap icon="back" label={backLabel} press={back!}/>}
- {hero??<View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:back?18:22,lineHeight:back?24:28,fontWeight:back?'500':'600',color:color.ink}}>{title}</Text>{!!note&&<Muted lines={1}>{note}</Muted>}</View>}
- {actions}</View>
- {fixed?children:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{width:'100%',paddingBottom:float?96:24},!plain&&{padding:16,gap:14,maxWidth:broad?undefined:760,alignSelf:'center'}]}>{children}</ScrollView>}
+ {arrow&&<IconTap icon="back" label={inner?top.backLabel??'Back':backLabel} disabled={inner&&!!top.locked} press={leave!}/>}
+ {hero??<View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:back?18:22,lineHeight:back?24:28,fontWeight:back?'500':'600',color:color.ink}}>{top.title??title}</Text>{!!note&&<Muted lines={1}>{note}</Muted>}</View>}
+ {actions}{top.actions}{top.refresh&&<IconTap icon="refresh" label={top.refreshLabel??'Refresh'} press={top.refresh}/>}</View>
+ <Held.Provider value={put}>{fixed?children:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{width:'100%',paddingBottom:float?96:24},!plain&&{padding:16,gap:14,maxWidth:broad?undefined:760,alignSelf:'center'}]}>{children}</ScrollView>}</Held.Provider>
  {float&&<View style={{position:'absolute',right:16,bottom:16}}>{float}</View>}
  {footer}</View>
 }

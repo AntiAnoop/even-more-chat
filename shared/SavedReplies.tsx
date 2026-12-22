@@ -4,7 +4,7 @@ import type {Scope} from './Leads'
 import {requestId} from './crm'
 import {useAction,useLoad} from './data'
 import {allowance} from './PickUp'
-import {Body,Card,Empty,Field,Heading,Muted,Notice,Row,Tap} from './ui'
+import {Body,Card,Empty,Field,Heading,Muted,Notice,Row,Switch,Tap} from './ui'
 
 export const savedReplies=z.array(z.object({id:z.uuid(),name:z.string(),body:z.string(),version:z.number()}))
 type Saved=z.infer<typeof savedReplies>[number]
@@ -44,7 +44,7 @@ function PickUpSetting({client,workspace,denied}:Scope){
  const {busy,problem,act}=useAction(denied)
  const now=useLoad(async()=>allowance.parse((await client.rpc('unassigned_chats',{workspace}).throwOnError()).data).allowed,workspace)
  const set=async(allowed:boolean)=>{await act(async()=>{await client.rpc('set_pick_up',{workspace,allowed}).throwOnError()});now.reload()}
- return <Card><Heading>Agents can pick up chats nobody has</Heading><Muted>Agents then see the name and time of each chat without an agent. They can read it only after they pick it up.</Muted>
+ return <Card>
  {!!problem&&<Notice>{problem}</Notice>}
- {now.failed?<Notice>Could not load this setting.</Notice>:now.data===null?<Muted>Loading…</Muted>:<Row>{([['On',true],['Off',false]] as const).map(([label,value])=><Tap key={label} label={label} hint={'Pick up chats: '+label} selected={now.data===value} disabled={busy||now.data===value} press={()=>void set(value)}/>)}</Row>}</Card>
+ {now.failed?<Notice>Could not load this setting.</Notice>:now.data===null?<Muted>Loading…</Muted>:<Switch label="Agents can pick up chats nobody has" help="Agents then see the name and time of each chat without an agent. They can read it only after they pick it up." on={now.data} disabled={busy} set={on=>void set(on)}/>}</Card>
 }

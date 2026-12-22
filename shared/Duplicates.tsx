@@ -3,7 +3,8 @@ import {View} from 'react-native'
 import {z} from 'zod'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
-import {IconTap,Body,Card,Empty,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
+import {useBar} from './Shell'
+import {Body,Card,Empty,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
 const groups=z.array(z.object({phone:z.string(),leads:z.array(z.object({id:z.uuid(),name:z.string(),stage:z.string(),source:z.string().nullable(),assigned:z.string().nullable(),created_at:z.string(),version:z.number()}))}))
 export default function Duplicates({client,workspace,denied}:Scope){
@@ -14,7 +15,8 @@ export default function Duplicates({client,workspace,denied}:Scope){
    await act(async()=>{await client.rpc('merge_leads',{workspace,keep,versions:Object.fromEntries(g.leads.map(l=>[l.id,l.version]))}).throwOnError()})
    choose('');list.reload()
  }
- return <><Row><IconTap icon="refresh" label="Refresh Duplicate leads" press={list.reload}/></Row>
+ useBar({refresh:list.reload,refreshLabel:'Refresh Duplicate leads'})
+ return <>
  <Muted>Leads with exactly the same phone number. Family members can share a number, so check before you merge.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {list.failed?<Notice>Could not load duplicates. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty icon="merge" title="No duplicates found"/>:

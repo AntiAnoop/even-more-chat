@@ -16,7 +16,7 @@ export default function ApiKeys({client,workspace,denied}:Scope){
    const done=await act(async()=>{reveal(z.string().parse((await client.rpc('create_api_key',{workspace,label:name.trim(),allow:scopes,valid_days:90}).throwOnError()).data))})
    if(done)edit('');list.reload()
  }
- return <><Muted>Connect your website form or tools like n8n. See docs/api.md in the project for how to call it.</Muted>
+ return <><Muted>Connect your website form or tools like n8n. Your developer needs the API guide that comes with this project.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {!!secret&&<Card><Notice tone="warn">Copy this key now. It is shown only once. Never put it in a public web page.</Notice><Text selectable style={{fontSize:15,fontWeight:'600',color:color.ink}}>{secret}</Text><Tap label="I have copied it" press={()=>reveal('')}/></Card>}
  <Card><Heading>New key</Heading><Field label="Key name" placeholder="Website form" maxLength={60} editable={!busy} value={name} onChangeText={edit}/>

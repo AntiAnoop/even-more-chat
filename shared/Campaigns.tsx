@@ -6,7 +6,8 @@ import {Buttons} from './Templates'
 import {Framed} from './TemplateHeader'
 import Variables from './Variables'
 import {campaigns,preview as previewShape,templates,whyNot,type Campaign,type Preview,type Rule,type Template} from './marketing'
-import {IconTap,Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title} from './ui'
+import {useBar} from './Shell'
+import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
 const status={draft:['Draft','warn'],scheduled:['Scheduled','warn'],running:['Sending','good'],paused:['Paused','warn'],completed:['Finished','good'],cancelled:['Cancelled','bad']} as const
 const results:[string,string][]=[['pending','Waiting'],['sending','Sending'],['sent','Accepted by simulator'],['rejected','Rejected'],['unknown','Not confirmed, will not be repeated'],['skipped','Skipped'],['cancelled','Cancelled before sending']]
@@ -26,15 +27,16 @@ export default function Campaigns({client,workspace,denied}:Scope){
    await act(async()=>{result=previewShape.parse((await client.rpc('preview_campaign',{workspace,campaign:id}).throwOnError()).data)})
    return result as Preview|null
  }
+ const item=list.data?.campaigns.find(c=>c.id===open?.id),editing=!!list.data&&!!open&&(!item||item.state==='draft')
+ useBar(editing?{title:item?item.name:'New campaign',back:()=>show(null),backLabel:'Back to Campaigns',locked:busy}:{refresh:list.reload,refreshLabel:'Refresh Campaigns'})
  if(list.failed)return <><Notice>Could not load campaigns. Refresh to check your access.</Notice><Tap label="Try again" press={list.reload}/></>
  if(!list.data)return <><Muted>Loading…</Muted></>
- const data=list.data,item=data.campaigns.find(c=>c.id===open?.id)
- if(open&&(!item||item.state==='draft'))return <>
- <Row><Tap label="Back to Campaigns" disabled={busy} press={()=>show(null)}/></Row><Title>{item?item.name:'New campaign'}</Title>
+ const data=list.data
+ if(open&&editing)return <>
  {!!problem&&<Notice>{problem}</Notice>}
  {item&&open.saved?<Review scope={{client,workspace}} template={data.templates.find(t=>t.id===item.template_id)} key={item.version} item={item} busy={busy} check={check} edit={()=>show({...open,saved:false})} send={send}/>:
  <Setup scope={{client,workspace}} key={open.id+(item?.version??'')} item={item} templates={data.templates} config={data.config} busy={busy} save={async args=>{if(await send('save_campaign',{campaign:open.id,expected:item?.version??null,...args}))show({...open,saved:true})}}/>}</>
- return <><Row between><Tap label="New campaign" tone="primary" disabled={!data.templates.length} press={()=>show({id:requestId(),saved:false})}/><IconTap icon="refresh" label="Refresh Campaigns" press={list.reload}/></Row>
+ return <><Row><Tap label="New campaign" tone="primary" disabled={!data.templates.length} press={()=>show({id:requestId(),saved:false})}/></Row>
  <Muted>Only leads with recorded marketing permission receive a message. Sending is simulated.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {!data.templates.length&&<Notice tone="warn">You need an approved template first. Create one in Templates.</Notice>}

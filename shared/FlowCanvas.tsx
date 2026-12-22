@@ -91,13 +91,13 @@ export default function FlowCanvas({graph,set,picked,pick,about,starts,types,bus
      <span style={{width:on?16:12,height:on?16:12,borderRadius:9,background:on?color.accent:color.card,border:'2px solid '+color.accent,boxSizing:'border-box'}}/></button>
  }
  const small={...font,minWidth:32,height:32,borderRadius:16,border:'1px solid '+color.outline,background:color.card,color:color.ink,fontSize:14,cursor:'pointer'}
- return <div style={{display:'flex',flexDirection:'column',gap:10,minWidth:0,flex:1,fontFamily:face}}>
- <div role="group" aria-label="Steps to add" style={{display:'flex',flexWrap:'wrap',gap:8}}>{types.map(type=><button key={type} type="button" aria-label={'Add step '+stepNames[type]} title="Drag onto the page, or click to add" disabled={busy||steps.length>=30} onPointerDown={begin({kind:'new',type})}
+ return <div style={{display:'flex',gap:12,minWidth:0,flex:1,fontFamily:face}}>
+ <div role="group" aria-label="Steps to add" style={{width:164,flexShrink:0,alignSelf:'flex-start',boxSizing:'border-box',padding:'8px 0',borderRadius:16,background:color.card}}><div style={{padding:'4px 16px 8px',fontSize:14,fontWeight:500,color:color.muted}}>Add a step</div>{types.map(type=><button key={type} type="button" aria-label={'Add step '+stepNames[type]} title="Drag onto the page, or click to add" disabled={busy||steps.length>=30} onPointerDown={begin({kind:'new',type})}
    onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();append(type)}}}
-   style={{...font,display:'flex',alignItems:'center',gap:6,height:36,padding:'0 12px 0 10px',borderRadius:18,border:'1px solid '+color.outline,background:color.card,color:color.ink,fontSize:14,cursor:'grab',touchAction:'none'}}><Icon name={stepIcons[type]} size={18} tint={color.green}/>{stepNames[type]}</button>)}</div>
- <div style={{position:'relative'}}>
- <div data-canvas style={{overflow:'auto',height:'calc(100vh - 290px)',minHeight:420,borderRadius:16,border:'1px solid '+color.line,background:color.wall}}>
- <div ref={area} onPointerDown={e=>{if(e.target===e.currentTarget){join(null);pick('start')}}} style={{position:'relative',width:wide,height:tall,transform:`scale(${zoom})`,transformOrigin:'0 0',backgroundImage:`radial-gradient(${color.outline} 1px, transparent 1px)`,backgroundSize:'20px 20px',userSelect:'none'}}>
+   style={{...font,display:'flex',alignItems:'center',gap:12,width:'100%',height:44,padding:'0 16px',border:0,background:'transparent',color:color.ink,fontSize:14,textAlign:'left',cursor:'grab',touchAction:'none'}}><Icon name={stepIcons[type]} size={20} tint={color.muted}/>{stepNames[type]}</button>)}</div>
+ <div style={{position:'relative',flex:1,minWidth:0}}>
+ <div data-canvas style={{overflow:'auto',height:'calc(100vh - 98px)',minHeight:420,borderRadius:16,border:'1px solid '+color.line,background:color.wall}}>
+ <div ref={area} onPointerDown={e=>{if(e.target===e.currentTarget){join(null);pick('start')}}} style={{position:'relative',width:wide,minWidth:`${100/zoom}%`,height:tall,minHeight:`${100/zoom}%`,transform:`scale(${zoom})`,transformOrigin:'0 0',backgroundImage:`radial-gradient(${color.outline} 1px, transparent 1px)`,backgroundSize:'20px 20px',userSelect:'none'}}>
  <svg aria-hidden width={wide} height={tall} style={{position:'absolute',inset:0,pointerEvents:'none'}}>
  {all.filter(l=>!(pulling&&pulling.id===l.from&&pulling.key===l.key)).map(l=>{const hot=(l.from==='start'||visited.has(l.from))&&visited.has(l.to);return <path key={l.from+l.key} data-line={l.from+' '+l.to} d={curve(outOf(l.from,l.key),into(l.to))} fill="none" stroke={hot?color.accent:color.field} strokeWidth={hot?3:2}/>})}
  {pulling&&at&&<path d={curve(outOf(pulling.id,pulling.key),over&&canConnect(graph,pulling.id,over.id)?into(over.id):at)} fill="none" stroke={over&&!canConnect(graph,pulling.id,over.id)?color.red:color.accent} strokeWidth={2} strokeDasharray="6 5"/>}</svg>
@@ -114,7 +114,7 @@ export default function FlowCanvas({graph,set,picked,pick,about,starts,types,bus
      {!(at&&d?.kind==='step'&&d.id===s.id)&&list.map(p=>dot(s.id,p.key,`Connect step ${i+1}${list.length>1?', '+p.label:''}`,outOf(s.id,p.key)))}</React.Fragment>
  })}
  {at&&d?.kind==='new'&&<div style={{position:'absolute',left:at.x-box.width/2,top:at.y-30,width:box.width,padding:14,boxSizing:'border-box',borderRadius:16,background:color.card,color:color.ink,border:'2px solid '+color.accent,fontSize:14,fontWeight:600,pointerEvents:'none',zIndex:4,opacity:.9}}>{stepNames[d.type]}</div>}
- {!steps.length&&<div style={{position:'absolute',left:300,top:60,width:340,color:color.muted,fontSize:15,lineHeight:'21px',pointerEvents:'none'}}>Drag a step from the row above and drop it here. The first one runs when the automation starts.</div>}
+ {!steps.length&&<div style={{position:'absolute',left:300,top:60,width:340,color:color.muted,fontSize:15,lineHeight:'21px',pointerEvents:'none'}}>Drag a step from the left and drop it here. The first one runs when the automation starts.</div>}
  </div></div>
  <div style={{position:'absolute',right:20,bottom:20,display:'flex',gap:6}}><button type="button" aria-label="Zoom out" style={small} onClick={()=>scale(z=>Math.max(.5,+(z-.25).toFixed(2)))}>−</button><button type="button" aria-label="Zoom in" style={small} onClick={()=>scale(z=>Math.min(1.25,+(z+.25).toFixed(2)))}>+</button></div>
  {joining&&<div role="status" style={{position:'absolute',left:20,bottom:20,padding:'8px 14px',borderRadius:18,background:color.on,color:color.onInk,fontSize:14}}>Now choose the step it leads to</div>}</div></div>

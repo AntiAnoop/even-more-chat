@@ -4,7 +4,8 @@ import {z} from 'zod'
 import {useLoad,type Session} from './data'
 import {endings} from './automation'
 import {DealReport} from './Deals'
-import {IconTap,Body,Card,Heading,Muted,Notice,Row,Tap,color} from './ui'
+import {useBar} from './Shell'
+import {Body,Card,Heading,Muted,Notice,Row,Tap,color} from './ui'
 
 const tally=z.record(z.string(),z.number())
 const report=z.object({zone:z.string(),added:z.number(),won:z.number(),total:z.number(),daily:z.array(z.object({day:z.string(),n:z.number()})),stages:z.array(z.object({name:z.string(),n:z.number()})),
@@ -36,7 +37,8 @@ export default function Reports({client,workspace,role}:Session){
  const [days,choose]=useState(30),[round,again]=useState(0)
  const list=useLoad(async()=>report.parse((await client.rpc('workspace_report',{workspace,days}).throwOnError()).data),workspace+days)
  const r=list.data
- return <><Row between><Row>{[7,30,90].map(d=><Tap key={d} label={`${d} days`} selected={days===d} press={()=>choose(d)}/>)}</Row><IconTap icon="refresh" label="Refresh Reports" press={()=>{list.reload();again(n=>n+1)}}/></Row>
+ useBar({refresh:()=>{list.reload();again(n=>n+1)},refreshLabel:'Refresh Reports'})
+ return <><Row>{[7,30,90].map(d=><Tap key={d} label={`${d} days`} selected={days===d} press={()=>choose(d)}/>)}</Row>
  <Muted>{role==='owner'?'All leads in this workspace.':'Only leads you can open.'}{r?` Days follow ${r.zone.split('/').at(-1)?.replace(/_/g,' ')} time.`:''}</Muted>
  {list.failed?<Notice>Could not load reports. Refresh to check your access.</Notice>:!r?<Muted>Loading…</Muted>:<>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}><Stat label="New leads" value={r.added}/><Stat label="Won from these" value={r.won} help={r.added?Math.round(r.won/r.added*100)+'% of new leads':undefined}/>

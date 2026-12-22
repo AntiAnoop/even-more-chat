@@ -3,7 +3,8 @@ import {Text,View} from 'react-native'
 import {z} from 'zod'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
-import {IconTap,Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
+import {useBar} from './Shell'
+import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
 
 const hooks=z.array(z.object({id:z.uuid(),url:z.string(),events:z.array(z.string()),enabled:z.boolean(),
  recent:z.array(z.object({id:z.uuid(),event:z.string(),state:z.string(),attempts:z.number(),status:z.number().nullable(),created_at:z.string()}))}))
@@ -18,7 +19,8 @@ export default function Webhooks({client,workspace,denied}:Scope){
    const done=await act(async()=>{const {data}=await client.rpc(fn,{workspace,...args}).throwOnError();if(shows)reveal(z.string().parse(data))})
    ask('');list.reload();return done
  }
- return <><Row><IconTap icon="refresh" label="Refresh Webhooks" press={list.reload}/></Row>
+ useBar({refresh:list.reload,refreshLabel:'Refresh Webhooks'})
+ return <>
  <Muted>Tell another tool when something happens to a lead. In practice mode nothing leaves this app.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {!!secret&&<Card><Notice tone="warn">Copy this signing secret now. It is shown only once.</Notice><Text selectable style={{fontSize:15,fontWeight:'600',color:color.ink}}>{secret}</Text><Tap label="I have copied it" press={()=>reveal('')}/></Card>}
