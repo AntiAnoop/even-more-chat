@@ -35,3 +35,4 @@ P1B session safety implemented. See HANDOFF.md and PR checks for verification li
 P1B native session restore tests passed locally for rate limits, network errors, locked storage, rotation and expired credentials. Proceed to safe P1C work after CI.
 P1C fake inbound receipt and durable queue insertion implemented locally. Processing, quota, restore and authenticated inbox integration remain pending.
 P1C local worker passed lease recovery, stale token denial, transaction rollback and out-of-order opt-out tests.
+P1C local worker now isolates processing errors, limits retries and reports unresolved opt-outs. See tests/retry.test.ts.
