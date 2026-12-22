@@ -1,7 +1,8 @@
 import React,{useState} from 'react'
 import {z} from 'zod'
 import type {Scope} from './Leads'
-import {saveFile,useLoad,useAction} from './data'
+import {useLoad,useAction} from './data'
+import {saveFile} from './files'
 import {Card,Field,Heading,Muted,Notice,Row,Tap,Title} from './ui'
 
 const settings=z.object({name:z.string(),time_zone:z.string(),keep_days:z.number(),closed_at:z.string().nullable(),delete_at:z.string().nullable()})

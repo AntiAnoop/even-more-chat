@@ -1,4 +1,3 @@
-import {Platform,Share} from 'react-native'
 import {useState,useEffect,useCallback} from 'react'
 import type {SupabaseClient} from '@supabase/supabase-js'
 
@@ -37,11 +36,4 @@ export function useAction(denied:()=>void){
    }finally{lock(false)}
  }
  return {busy,problem,act,warn}
-}
-// Downloads in a browser and opens the share sheet on a phone.
-export async function saveFile(name:string,type:string,text:string){
- if(Platform.OS!=='web'){await Share.share({message:text.replace(/^\uFEFF/,'')});return}
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([text],{type}));link.download=name;link.click()
- setTimeout(()=>URL.revokeObjectURL(link.href),10000)
 }

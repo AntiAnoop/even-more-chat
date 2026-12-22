@@ -68,8 +68,12 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await owner.fits();await shot(owner.page,'lead-desktop')
  // Import explains every skipped row, then exports what was added.
  await owner.click('More');await owner.click('Import and export')
- await owner.page.getByLabel('Or paste CSV text').fill('Name,Mobile,Course,City\nTara Example,98111 11111,MBA,Pune\nCopy Example,98000 00001,,\nWrong Example,123,,')
- await owner.click('Continue with pasted text')
+ const sheet='Name,Mobile,Course,City\nTara Example,98111 11111,MBA,Pune\nCopy Example,98000 00001,,\nWrong Example,123,,'
+ await owner.page.getByLabel('Or paste CSV text').fill(sheet)
+ await owner.click('Continue with pasted text');await owner.page.getByText('3 rows found. Match each column.').waitFor();await owner.click('Start again')
+ const choose=async(name,text)=>{const [chooser]=await Promise.all([owner.page.waitForEvent('filechooser'),owner.click('Choose CSV file')]);await chooser.setFiles({name,mimeType:'text/csv',buffer:Buffer.from(text)})}
+ await choose('huge.csv','x'.repeat(1_500_001));await owner.page.getByText('Choose a file smaller than 1.5 MB.').waitFor()
+ await choose('leads.csv',sheet)
  await owner.click('Assign import to '+people.agent);await owner.click('Check rows')
  await owner.page.getByText('1 ready to import. 2 will be skipped.').waitFor()
  await owner.page.getByText('Row 3: Phone number already belongs to a lead').waitFor()
