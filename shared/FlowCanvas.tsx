@@ -7,13 +7,13 @@ import {color} from './ui'
 
 // The drag-and-drop page, for browsers on wide screens. Phones use the list of steps.
 export const drawable=true
-export const stepIcons:Record<Step['type'],IconName>={message:'send',template:'templates',ask:'chats',condition:'fields',wait:'clock',tag:'note',stage:'leads',task:'tasks',handoff:'person'}
-type Props={graph:Graph,set:(g:Graph)=>void,picked:string,pick:(id:string)=>void,about:(s:Step)=>string,starts:string,busy:boolean,visited:Set<string>}
+export const stepIcons:Record<Step['type'],IconName>={message:'send',template:'templates',ask:'chats',condition:'fields',wait:'clock',tag:'note',stage:'leads',task:'tasks',assign:'team',handoff:'person'}
+type Props={graph:Graph,set:(g:Graph)=>void,picked:string,pick:(id:string)=>void,about:(s:Step)=>string,starts:string,types:Step['type'][],busy:boolean,visited:Set<string>}
 type Drag={kind:'step',id:string,dx:number,dy:number}|{kind:'line',id:string,key:string}|{kind:'new',type:Step['type']}
 type Spot={x:number,y:number}
 const start={x:20,y:40}
 const face='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',font={fontFamily:face,margin:0}
-export default function FlowCanvas({graph,set,picked,pick,about,starts,busy,visited}:Props){
+export default function FlowCanvas({graph,set,picked,pick,about,starts,types,busy,visited}:Props){
  const area=useRef<HTMLDivElement>(null),drag=useRef<Drag|null>(null),from=useRef<Spot>({x:0,y:0}),moved=useRef(false),stop=useRef<(()=>void)|null>(null)
  const [at,follow]=useState<Spot|null>(null),[zoom,scale]=useState(1),[joining,join]=useState<{id:string,key:string}|null>(null)
  // The pointer handlers below outlive one drawing of the page, so they read the newest values here.
@@ -92,7 +92,7 @@ export default function FlowCanvas({graph,set,picked,pick,about,starts,busy,visi
  }
  const small={...font,minWidth:32,height:32,borderRadius:16,border:'1px solid '+color.outline,background:color.card,color:color.ink,fontSize:14,cursor:'pointer'}
  return <div style={{display:'flex',flexDirection:'column',gap:10,minWidth:0,flex:1,fontFamily:face}}>
- <div role="group" aria-label="Steps to add" style={{display:'flex',flexWrap:'wrap',gap:8}}>{(Object.keys(stepNames) as Step['type'][]).map(type=><button key={type} type="button" aria-label={'Add step '+stepNames[type]} title="Drag onto the page, or click to add" disabled={busy||steps.length>=30} onPointerDown={begin({kind:'new',type})}
+ <div role="group" aria-label="Steps to add" style={{display:'flex',flexWrap:'wrap',gap:8}}>{types.map(type=><button key={type} type="button" aria-label={'Add step '+stepNames[type]} title="Drag onto the page, or click to add" disabled={busy||steps.length>=30} onPointerDown={begin({kind:'new',type})}
    onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();append(type)}}}
    style={{...font,display:'flex',alignItems:'center',gap:6,height:36,padding:'0 12px 0 10px',borderRadius:18,border:'1px solid '+color.outline,background:color.card,color:color.ink,fontSize:14,cursor:'grab',touchAction:'none'}}><Icon name={stepIcons[type]} size={18} tint={color.green}/>{stepNames[type]}</button>)}</div>
  <div style={{position:'relative'}}>

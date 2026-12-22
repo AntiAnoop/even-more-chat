@@ -8,26 +8,28 @@ export const step=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('message'),text:z.string()}),
  z.object({...base,type:z.literal('template'),template:z.string(),mapping:z.record(z.string(),rule)}),
  z.object({...base,type:z.literal('ask'),text:z.string(),options:z.array(z.object({label:z.string(),go:target}))}),
- z.object({...base,type:z.literal('condition'),test:z.enum(['stage','tag','hours']),value:z.string(),yes:target,no:target}),
+ z.object({...base,type:z.literal('condition'),test:z.enum(['stage','tag','hours','field']),value:z.string(),field:z.string().optional(),yes:target,no:target}),
  z.object({...base,type:z.literal('wait'),minutes:z.number()}),
  z.object({...base,type:z.literal('tag'),tag:z.string()}),
  z.object({...base,type:z.literal('stage'),stage:z.string()}),
  z.object({...base,type:z.literal('task'),title:z.string(),days:z.number()}),
+ // agent: a person, or 'least' for whoever has the fewest open leads. free: only when nobody has the lead yet.
+ z.object({...base,type:z.literal('assign'),agent:z.string(),free:z.boolean()}),
  z.object({...base,type:z.literal('handoff')})])
 export type Step=z.infer<typeof step>
-export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created']),keyword:z.string().optional(),stage:z.string().optional()}),steps:z.array(step)})
+export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag']),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional()}),steps:z.array(step)})
 export type Graph=z.infer<typeof graph>
 export const workflows=z.array(z.object({id:z.uuid(),name:z.string(),draft:graph,enabled:z.boolean(),published:z.number(),version:z.number(),mine:z.boolean(),changed:z.boolean(),counts:z.record(z.string(),z.number()),
  recent:z.array(z.object({id:z.uuid(),state:z.string(),reason:z.string().nullable(),started_at:z.string(),lead_name:z.string().nullable(),log:z.array(z.string())}))}))
 export type Workflow=z.infer<typeof workflows>[number]
 export const trial=z.object({end:z.string(),trace:z.array(z.object({step:z.number(),type:z.string(),text:z.string().nullable()}))})
-export const stepNames:Record<Step['type'],string>={message:'Send message',template:'Send template',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',handoff:'Hand to a person'}
+export const stepNames:Record<Step['type'],string>={message:'Send message',template:'Send template',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',assign:'Give to agent',handoff:'Hand to a person'}
 export const endings:Record<string,string>={ready:'Starting',waiting:'Waiting',asking:'Waiting for an answer',done:'Finished',handed_off:'Handed to a person',stopped:'Stopped'}
 export const reasons:Record<string,string>={human_replied:'A person replied',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed',workspace_restricted:'Sending was paused for this workspace',
  no_lead:'Not linked to a lead',no_phone:'No phone number',no_consent:'No marketing permission recorded',template_unavailable:'Template is no longer approved',template_changed:'Template changed after publishing',
  missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat'}
 export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='template'?{id,type,template:'',mapping:{}}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
- type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:{id,type}
+ type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:type==='assign'?{id,type,agent:'least',free:true}:{id,type}
 // IDs are kept when steps move, so jumps keep pointing at the same step.
 export const stepId=(steps:Step[])=>{let n=steps.length+1;while(steps.some(s=>s.id==='s'+n))n++;return 's'+n}
 const targets=(s:Step)=>s.type==='ask'?s.options.map(o=>o.go):s.type==='condition'?[s.yes,s.no]:s.type==='handoff'?[]:[s.go??'next']
@@ -35,6 +37,7 @@ export function problems(g:Graph,approved:Template[]=[]){
  const found:string[]=[],seen=reached(g.steps)
  if(!g.steps.length)found.push('Add at least one step.')
  if(g.trigger.type==='stage'&&!g.trigger.stage)found.push('Choose the stage that starts this.')
+ if(g.trigger.type==='tag'&&!g.trigger.tag?.trim())found.push('Write the tag that starts this.')
  g.steps.forEach((s,i)=>{
    const say=(text:string)=>found.push(`Step ${i+1}: ${text}`)
    if((s.type==='message'||s.type==='ask')&&!s.text.trim())say('write the message.')
@@ -48,7 +51,8 @@ export function problems(g:Graph,approved:Template[]=[]){
      const labels=s.options.map(o=>o.label.trim().toLowerCase())
      if(!labels.length||labels.some(l=>!l)||new Set(labels).size<labels.length)say('give every answer a different name.')
    }
-   if(s.type==='condition'&&(!s.value||s.test==='hours'&&!/^([01]?\d|2[0-3])-([01]?\d|2[0-4])$/.test(s.value)))say('complete the check.')
+   if(s.type==='condition'&&(s.test==='field'?!s.field:!s.value.trim()||s.test==='hours'&&!/^([01]?\d|2[0-3])-([01]?\d|2[0-4])$/.test(s.value)))say('complete the check.')
+   if(s.type==='assign'&&!s.agent)say('choose an agent.')
    if(s.type==='wait'&&!(s.minutes>=1&&s.minutes<=43200))say('choose how long to wait.')
    if(s.type==='tag'&&!s.tag.trim())say('write the tag.')
    if(s.type==='stage'&&!s.stage)say('choose a stage.')

@@ -8,19 +8,20 @@ import {edit as redraw,placed,reached,remove,tidy} from './canvas'
 import FlowCanvas,{drawable} from './FlowCanvas'
 import {useWide} from './Shell'
 import StepForm,{TriggerForm} from './StepForm'
+import {staff,type Member} from './Team'
 import {endings,fresh,problems,reasons,recipes,stepId,stepNames,trial,without,workflows,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {IconTap,Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title} from './ui'
 
 type Editing={id:string,version:number|null,name:string,graph:Graph}
-export default function Automations({client,workspace,denied,full}:Scope & {full:(on:boolean)=>void}){
+export default function Automations({client,workspace,role,denied,full}:Scope & {full:(on:boolean)=>void}){
  const {busy,problem,act}=useAction(denied)
  const [editing,edit]=useState<Editing|null>(null),[watching,watch]=useState('')
  const list=useLoad(async()=>{
-   const [w,t,config]=await Promise.all([client.rpc('list_workflows',{workspace}).throwOnError(),client.rpc('list_templates',{workspace}).throwOnError(),loadConfig(client,workspace)])
-   return {workflows:workflows.parse(w.data),templates:templateList.parse(t.data).filter(x=>x.state==='approved'),config}
- },workspace)
+   const [w,t,config,team]=await Promise.all([client.rpc('list_workflows',{workspace}).throwOnError(),client.rpc('list_templates',{workspace}).throwOnError(),loadConfig(client,workspace),role==='owner'?client.rpc('member_scopes',{workspace}).throwOnError():null])
+   return {workflows:workflows.parse(w.data),templates:templateList.parse(t.data).filter(x=>x.state==='approved'),config,agents:team?staff.parse(team.data):null}
+ },workspace+role)
  const send=async(fn:string,args:Record<string,unknown>)=>{
    const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()})
    list.reload();return done
@@ -28,9 +29,9 @@ export default function Automations({client,workspace,denied,full}:Scope & {full
  if(list.failed)return <><Notice>Could not load automations. Refresh to check your access.</Notice><Tap label="Try again" press={list.reload}/></>
  if(!list.data)return <><Muted>Loading…</Muted></>
  const {config}=list.data
- if(editing)return <Editor full={full} scope={{client,workspace}} key={editing.id} start={editing} config={config} templates={list.data.templates} busy={busy} problem={problem} close={()=>edit(null)}
+ if(editing)return <Editor full={full} scope={{client,workspace}} key={editing.id} start={editing} config={config} templates={list.data.templates} agents={list.data.agents} busy={busy} problem={problem} close={()=>edit(null)}
    save={async(title,graph)=>{if(await send('save_workflow',{workflow:editing.id,expected:editing.version,title,graph}))edit(null)}}
-   test={async(graph,answers)=>{let result:z.infer<typeof trial>|null=null;await act(async()=>{result=trial.parse((await client.rpc('simulate_workflow',{workspace,graph,stage:config.stages[0]?.id??null,tags:[],hour:new Date().getHours(),answers}).throwOnError()).data)});return result}}/>
+   test={async(graph,answers,sample)=>{let result:z.infer<typeof trial>|null=null;await act(async()=>{result=trial.parse((await client.rpc('simulate_workflow',{workspace,graph,stage:config.stages[0]?.id??null,tags:[],hour:new Date().getHours(),answers,sample_details:sample}).throwOnError()).data)});return result}}/>
  const open=(name:string,graph:Graph)=>edit({id:requestId(),version:null,name,graph})
  return <><Row between><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/><IconTap icon="refresh" label="Refresh Automations" press={list.reload}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
@@ -46,25 +47,29 @@ export default function Automations({client,workspace,denied,full}:Scope & {full
  {!!w.recent.length&&<Tap tone="quiet" label={watching===w.id?'Hide activity':'Show activity'} hint={'Activity of '+w.name} press={()=>watch(watching===w.id?'':w.id)}/>}</Row>
  {watching===w.id&&w.recent.map(r=><View key={r.id} style={{gap:2}}><Body strong>{(r.lead_name??'Unlinked conversation')+' · '+(endings[r.state]??r.state)+(r.reason?' · '+(reasons[r.reason]??r.reason):'')}</Body>{r.log.map((l,i)=><Muted key={i}>{`${i+1}. ${l}`}</Muted>)}</View>)}</Card>)}</>
 }
-const about=(s:Step,config:Config,templates:Template[])=>{
+const about=(s:Step,config:Config,templates:Template[],agents:Member[]|null)=>{
  const stage=(id:string)=>config.stages.find(x=>x.id===id)?.name??'Choose a stage'
  switch(s.type){
    case 'message':case 'ask':return s.text||'Write the message'
    case 'template':return templates.find(t=>t.id===s.template)?.name??'Choose a template'
-   case 'condition':return s.test==='hours'?'Open from '+s.value.replace('-',' to ')+'?':s.test==='stage'?`Stage is ${stage(s.value)}?`:`Has the tag ${s.value||'…'}?`
+   case 'condition':return s.test==='hours'?'Open from '+s.value.replace('-',' to ')+'?':s.test==='field'?(f=>f?s.value?`${f.label} is ${s.value==='true'&&f.kind==='checkbox'?'ticked':s.value}?`:f.label+' is filled in?':'Choose a field')(config.fields.find(f=>f.id===s.field)):s.test==='stage'?`Stage is ${stage(s.value)}?`:`Has the tag ${s.value||'…'}?`
    case 'wait':return s.minutes%1440===0?`${s.minutes/1440} day${s.minutes===1440?'':'s'}`:s.minutes%60===0?`${s.minutes/60} hour${s.minutes===60?'':'s'}`:s.minutes+' minutes'
    case 'tag':return s.tag||'Write the tag'
    case 'stage':return stage(s.stage)
    case 'task':return s.title||'Write the follow-up'
+   case 'assign':return s.agent==='least'?'Whoever has the fewest open leads':agents?.find(a=>a.member_id===s.agent)?.address??'Choose an agent'
    default:return 'The bot stops here'
  }
 }
-type EditorProps={full:(on:boolean)=>void,scope:Place,start:Editing,config:Config,templates:Template[],busy:boolean,problem:string,close:()=>void,save:(name:string,graph:Graph)=>Promise<void>,test:(graph:Graph,answers:string[])=>Promise<z.infer<typeof trial>|null>}
-function Editor({full,scope,start,config,templates,busy,problem,close,save,test}:EditorProps){
+type EditorProps={full:(on:boolean)=>void,scope:Place,start:Editing,config:Config,templates:Template[],agents:Member[]|null,busy:boolean,problem:string,close:()=>void,save:(name:string,graph:Graph)=>Promise<void>,test:(graph:Graph,answers:string[],sample:Record<string,string>)=>Promise<z.infer<typeof trial>|null>}
+function Editor({full,scope,start,config,templates,agents,busy,problem,close,save,test}:EditorProps){
  const [name,rename]=useState(start.name),[graph,set]=useState(start.graph),[answers,reply]=useState<string[]>([]),[result,show]=useState<z.infer<typeof trial>|null>(null)
  const [listed,list]=useState(false),[picked,pick]=useState('start'),[past,keep]=useState<Graph[]>([])
  const wide=useWide(),drawing=drawable&&wide&&!listed
  useEffect(()=>{full(drawing);return ()=>full(false)},[drawing,full])
+ const [fits,fit]=useState<Record<string,boolean>>({})
+ // Only owners give leads to agents, by hand or by automation.
+ const types=(Object.keys(stepNames) as Step['type'][]).filter(t=>t!=='assign'||!!agents)
  const {steps,trigger}=graph,issues=problems(graph,templates),seen=reached(steps)
  const change=(next:Graph)=>{keep([...past.slice(-49),graph]);set(next);show(null);reply([])}
  // Moving a box changes nothing about the path, so a test result stays on screen.
@@ -72,24 +77,27 @@ function Editor({full,scope,start,config,templates,busy,problem,close,save,test}
  const undo=()=>{const last=past.at(-1);if(last){set(last);keep(past.slice(0,-1));show(null);reply([])}}
  const put=(i:number,s:Step)=>change(drawing?redraw(graph,s):{...graph,steps:steps.map((old,n)=>n===i?s:old)})
  const swap=(i:number,j:number)=>{const next=[...steps];[next[i],next[j]]=[next[j],next[i]];change({...graph,steps:next})}
- const run=async(said:string[])=>{const r=await test(graph,said);if(r){reply(said);show(r)}}
+ // Each check on a lead field can be tried both ways.
+ const checks=steps.flatMap(s=>s.type==='condition'&&s.test==='field'&&s.field?[{key:s.field+':'+s.value,field:s.field,value:s.value}]:[]).filter((c,i,all)=>all.findIndex(x=>x.field===c.field)===i)
+ const run=async(said:string[])=>{const r=await test(graph,said,Object.fromEntries(checks.filter(c=>fits[c.key]!==false).map(c=>[c.field!,c.value||'Example'])));if(r){reply(said);show(r)}}
  const asked=result?.end==='asking'?steps[(result.trace.at(-1)?.step??1)-1]:undefined
- const starts=trigger.type==='created'?'A lead is added':trigger.type==='stage'?'A lead reaches '+(config.stages.find(s=>s.id===trigger.stage)?.name??'a stage'):trigger.keyword?.trim()?`A customer writes “${trigger.keyword.trim()}”`:'A customer writes'
+ const starts=trigger.type==='created'?'A lead is added':trigger.type==='tag'?`The tag “${trigger.tag||'…'}” is added`:trigger.type==='stage'?'A lead reaches '+(config.stages.find(s=>s.id===trigger.stage)?.name??'a stage'):trigger.keyword?.trim()?`A customer writes “${trigger.keyword.trim()}”`:'A customer writes'
  const title=<Field label="Automation name" maxLength={80} editable={!busy} value={name} onChangeText={rename}/>
  const notes=issues.slice(0,5).map(p=><Muted key={p}>{p}</Muted>)
  const trying=<Card><Heading>Try it</Heading><Muted>This shows the path with a sample customer. Nothing is sent or saved.</Muted>
+ {checks.map(c=>{const f=config.fields.find(x=>x.id===c.field),name=`${f?.label??'Field'} ${c.value?'is '+(c.value==='true'&&f?.kind==='checkbox'?'ticked':c.value):'is filled in'}`;return <Row key={c.key}><Muted>{name}</Muted>{([['Yes',true],['No',false]] as const).map(([label,on])=><Tap key={label} label={label} hint={`Try with ${name}: ${label}`} selected={(fits[c.key]!==false)===on} disabled={busy} press={()=>{fit({...fits,[c.key]:on});show(null);reply([])}}/>)}</Row>})}
  <Row><Tap label={result?'Start over':'Run test'} disabled={busy||!!issues.length} press={()=>void run([])}/></Row>
  {result?.trace.map((t,i)=><Body key={i}>{t.type==='answer'?'Customer: '+t.text:t.type==='retry'?'Asks again':`${t.step}. ${stepNames[t.type as Step['type']]??t.type}${t.text?': '+t.text:''}`}</Body>)}
  {result&&<Pill label={endings[result.end]??result.end}/>}
  {asked?.type==='ask'&&<Row>{asked.options.map(o=><Tap key={o.label} label={o.label} hint={'Test answer '+o.label} disabled={busy} press={()=>void run([...answers,o.label])}/>)}<Tap tone="quiet" label="Something else" disabled={busy} press={()=>void run([...answers,'?'])}/></Row>}</Card>
  const saving=<Tap tone="primary" label="Save automation" disabled={busy||!name.trim()||!!issues.length} press={()=>void save(name.trim(),graph)}/>
- const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} busy={busy} drawn={drawing} put={s=>put(i,s)}/>
+ const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} agents={agents??[]} busy={busy} drawn={drawing} put={s=>put(i,s)}/>
  const heading=<Title>{start.version===null?'New automation':'Edit automation'}</Title>
  if(drawing){
    const drawn=placed(graph)?graph:tidy(graph),i=steps.findIndex(s=>s.id===picked)
    return <><Row between><Row><Tap label="Back to Automations" disabled={busy} press={close}/>{heading}</Row><Row><Tap tone="quiet" label="Undo" disabled={busy||!past.length} press={undo}/><Tap tone="quiet" label="Tidy up" disabled={busy||!steps.length} press={()=>draw(tidy(graph))}/><Tap tone="quiet" label="Show as list" press={()=>list(true)}/>{saving}</Row></Row>
    {!!problem&&<Notice>{problem}</Notice>}
-   <View style={{flexDirection:'row',gap:16,alignItems:'flex-start'}}><FlowCanvas graph={drawn} set={draw} picked={picked} pick={pick} about={s=>about(s,config,templates)} starts={starts} busy={busy} visited={new Set((result?.trace??[]).map(t=>steps[t.step-1]?.id).filter(Boolean))}/>
+   <View style={{flexDirection:'row',gap:16,alignItems:'flex-start'}}><FlowCanvas graph={drawn} set={draw} picked={picked} pick={pick} about={s=>about(s,config,templates,agents)} starts={starts} types={types} busy={busy} visited={new Set((result?.trace??[]).map(t=>steps[t.step-1]?.id).filter(Boolean))}/>
    <View style={{width:340,gap:14}}>{i<0?<Card><Heading>Start</Heading>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>:
      <Card key={picked}><Row between><Heading>{`Step ${i+1} · ${stepNames[steps[i].type]}`}</Heading><Tap tone="danger" label="Remove" hint={`Remove step ${i+1}`} disabled={busy} press={()=>{draw(remove(graph,picked));pick('start')}}/></Row>{!seen.has(picked)&&<Notice tone="warn">Nothing leads to this step yet. Drag from the dot of another step to this one.</Notice>}{form(i)}</Card>}
    {notes}{trying}</View></View></>
@@ -99,6 +107,6 @@ function Editor({full,scope,start,config,templates,busy,problem,close,save,test}
  <Card>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>
  {steps.map((s,i)=><Card key={s.id}><Row between><Heading>{`Step ${i+1} · ${stepNames[s.type]}`}</Heading><Row><Tap tone="quiet" label="Up" hint={`Move step ${i+1} up`} disabled={busy||!i} press={()=>swap(i,i-1)}/><Tap tone="quiet" label="Down" hint={`Move step ${i+1} down`} disabled={busy||i===steps.length-1} press={()=>swap(i,i+1)}/><Tap tone="danger" label="Remove" hint={`Remove step ${i+1}`} disabled={busy} press={()=>change({...graph,steps:without(steps,s.id)})}/></Row></Row>
  {!seen.has(s.id)&&<Muted>Nothing leads to this step, so it never runs.</Muted>}{form(i)}</Card>)}
- {steps.length<30&&<Card><Heading>Add a step</Heading><Row>{(Object.keys(stepNames) as Step['type'][]).map(t=><Tap key={t} label={stepNames[t]} hint={'Add step '+stepNames[t]} disabled={busy} press={()=>change({...graph,steps:[...steps,fresh(t,stepId(steps))]})}/>)}</Row></Card>}
+ {steps.length<30&&<Card><Heading>Add a step</Heading><Row>{types.map(t=><Tap key={t} label={stepNames[t]} hint={'Add step '+stepNames[t]} disabled={busy} press={()=>change({...graph,steps:[...steps,fresh(t,stepId(steps))]})}/>)}</Row></Card>}
  {notes}{trying}{saving}</>
 }
