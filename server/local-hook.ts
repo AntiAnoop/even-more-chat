@@ -1,3 +1,4 @@
+import {drainInbound} from './drain.ts'
 import {PGlite} from '@electric-sql/pglite'
 import {readFileSync,mkdirSync} from 'node:fs'
 import {createHmac,randomBytes,randomUUID} from 'node:crypto'
@@ -29,6 +30,9 @@ try{
      insert into crm_fake.numbers(tenant_id,phone) values ('${tenant}','${phone}');
      commit;`)
  }
+ if(process.argv.includes('--drain')){
+   console.log('Synthetic inbound batch',await drainInbound(db))
+ }else{
  const raw=Buffer.from(JSON.stringify({phone,event:randomUUID(),contact:randomUUID(),kind:'text',body:'Synthetic enquiry',occurredAt:new Date().toISOString()}))
  const signature='sha256='+createHmac('sha256',key).update(raw).digest('hex')
  for(let i=0;i<10;i++){
@@ -38,6 +42,7 @@ try{
  }
  const counts=await db.query('select (select count(*) from crm_fake.inbound) as events,count(*) as jobs from crm_fake.jobs')
  console.log('Synthetic loopback fixture replayed ten times. Cumulative database counts',counts.rows[0])
+ }
 }finally{
  server.close()
  await once(server,'close')
