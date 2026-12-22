@@ -4,6 +4,8 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {stages} from './model'
 
+const inbox=z.array(z.object({thread_id:z.uuid(),lead_name:z.string().nullable(),last_inbound:z.iso.datetime({offset:true}),preview:z.string().nullable(),opted_out:z.boolean()}))
+const usage=z.array(z.object({resource:z.enum(['outbound','automation']),committed:z.number().int().nonnegative(),held:z.number().int().nonnegative()}))
 const roles=['agent','manager','analyst'] as const
 const staff=z.array(z.object({member_id:z.uuid(),address:z.string(),member_role:z.enum(roles),team_name:z.string().nullable()}))
 const leads=z.array(z.object({id:z.uuid(),name:z.string(),stage:z.enum(stages),version:z.number(),assigned:z.uuid().nullable().optional()}))
@@ -49,6 +51,9 @@ function Assignment({item,members,busy,send}:{item:z.infer<typeof leads>[number]
 type Props={client:SupabaseClient,workspace:string,role:string,busy:boolean,run:(task:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>}
 export default function Access({client,workspace,role,busy,run,refresh}:Props){
  const owner=role==='owner'
+ const pages=owner?['Leads','Inbox','Usage','Team','History']:role==='agent'||role==='manager'?['Leads','Inbox']:['Leads']
+ const [threads,setThreads]=useState<z.infer<typeof inbox>>([])
+ const [units,setUnits]=useState<z.infer<typeof usage>>([])
  const [page,setPage]=useState('Leads')
  const [members,setMembers]=useState<z.infer<typeof staff>>([])
  const [items,setItems]=useState<z.infer<typeof leads>>([])
@@ -61,7 +66,13 @@ export default function Access({client,workspace,role,busy,run,refresh}:Props){
    let active=true
    status('Loading…')
    async function load(){
-     if(page==='History'){
+     if(page==='Inbox'){
+       const {data}=await client.rpc('demo_inbox',{workspace}).throwOnError()
+       if(active)setThreads(inbox.parse(data))
+     }else if(page==='Usage'){
+       const {data}=await client.rpc('demo_usage',{workspace}).throwOnError()
+       if(active)setUnits(usage.parse(data))
+     }else if(page==='History'){
        const {data}=await client.from('access_history').select('id,event,occurred_at,actor,subject,assigned_role,assigned_team').eq('tenant_id',workspace).order('occurred_at',{ascending:false}).order('id').range(offset,offset+20).throwOnError()
        if(active){const list=history.parse(data);setEvents(list.slice(0,20));next(list.length>20)}
      }else{
@@ -84,10 +95,28 @@ export default function Access({client,workspace,role,busy,run,refresh}:Props){
    await refresh()
  })
  return <View style={{gap:12}}>
- {owner&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>
- {['Leads','Team','History'].map(label=><Choice key={label} active={page===label} label={label} disabled={busy} press={()=>{if(label!==page){status('Loading…');skip(0);setPage(label)}}}/>)}
+ {pages.length>1&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>
+ {pages.map(label=><Choice key={label} active={page===label} label={label} disabled={busy} press={()=>{if(label!==page){status('Loading…');skip(0);setPage(label)}}}/>)}
  </View>}
- {loading?<Text>{loading}</Text>:page==='Team'?<>
+ {loading?<Text>{loading}</Text>:page==='Inbox'?<>
+ <Text style={heading}>Recent conversations</Text>
+ <Text>Latest 50 synthetic conversations in your scope</Text>
+ {!threads.length&&<Text>No conversations in your scope.</Text>}
+ {threads.map(t=><View key={t.thread_id} style={card}>
+ <Text style={heading}>{t.lead_name??'Unlinked conversation'}</Text>
+ {t.opted_out&&<Text style={{color:'#942d20'}}>Opted out</Text>}
+ <Text>{t.preview??'No message preview'}</Text>
+ <Text>{new Date(t.last_inbound).toLocaleString()}</Text>
+ </View>)}
+ </>:page==='Usage'?<>
+ <Text style={heading}>Workspace usage</Text>
+ <Text>Simulated units used today (UTC) and outstanding holds across all days</Text>
+ {!units.length&&<Text>No usage recorded.</Text>}
+ {units.map(u=><View key={u.resource} style={card}>
+ <Text style={heading}>{u.resource==='outbound'?'Outbound replies':'Automation'}</Text>
+ <Text>{u.committed} used today · {u.held} on hold</Text>
+ </View>)}
+ </>:page==='Team'?<>
  <Text style={heading}>Member access</Text>
  <Text>Use the same team name to group members. Managers can update team leads. Analysts can only read them. Agents see their assigned leads.</Text>
  {!members.length&&<Text>No members yet. Invite an agent below.</Text>}
@@ -113,7 +142,7 @@ export default function Access({client,workspace,role,busy,run,refresh}:Props){
  {stages.map(s=><Choice key={s} active={item.stage===s} label={s} disabled={busy||s===item.stage} press={()=>send('move_lead',{lead_id:item.id,expected:item.version,next_stage:s})}/>)}
  </View>}</View>)}
  </>}
- {!loading&&page!=='Team'&&<View style={{flexDirection:'row',justifyContent:'space-between'}}>
+ {!loading&&(page==='Leads'||page==='History')&&<View style={{flexDirection:'row',justifyContent:'space-between'}}>
  {offset>0&&<Button title="Previous" onPress={()=>skip(offset-20)}/>}
  {more&&<Button title="Next" onPress={()=>skip(offset+20)}/>}
  </View>}

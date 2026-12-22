@@ -39,6 +39,37 @@ test('role boundaries, team moves, concurrent versions, audit visibility and inv
  await assert.rejects(query(scope(agent,'owner')),{code:'22023'})
  const create=(id:string)=>`create_lead('${w}','Enquiry','${id}')`
  const lead=(await db.query<{id:string}>('select '+create(agent)+' id')).rows[0].id
+ const outsider=randomUUID()
+ await db.exec(`reset role; insert into auth.users values ('${outsider}','outside@example.com',now())`)
+ await login(outsider)
+ await query("create_workspace('Separate tenant')")
+ const phone=randomUUID(),contact=randomUUID()
+ await db.exec(`reset role;
+ insert into crm_fake.numbers(tenant_id,phone) values('${w}','${phone}');
+ select crm_fake.ingest('${phone}',gen_random_uuid(),'${contact}','text','Synthetic enquiry',now());
+ select crm_fake.finish(workspace,job,token) from crm_fake.claim_next();
+ update crm_fake.threads set lead_id='${lead}' where tenant_id='${w}';
+ select crm_fake.ingest('${phone}',gen_random_uuid(),'${contact}','opt_out','Stop',now());
+ insert into crm_fake.capacity_policy values('outbound',now(),10,10);
+ select crm_fake.reserve('${w}','outbound',gen_random_uuid(),2);`)
+ const inbox=()=>query(`lead_name,preview,opted_out from demo_inbox('${w}')`)
+ const usage=`* from demo_usage('${w}')`
+ const expected=[{lead_name:'Enquiry',preview:'Synthetic enquiry',opted_out:true}]
+ await login(owner)
+ assert.deepEqual(await inbox(),expected)
+ assert.deepEqual(await query(usage),[{resource:'outbound',committed:0,held:2}])
+ await db.exec("set app.aal='aal1'")
+ assert.deepEqual(await inbox(),[])
+ await deny(usage)
+ await db.exec("set app.aal='aal2'")
+ for(const user of [agent,manager,analyst,other,outsider]){
+   await login(user)
+   assert.deepEqual(await inbox(),user===agent||user===manager?expected:[])
+   await deny(usage)
+   await deny('* from crm_fake.threads')
+ }
+ await login(owner)
+
  await query(create(other))
  assert.equal((await query('* from leads')).length,2)
  const move=`move_lead('${w}','${lead}',0,'Qualified')`
@@ -61,6 +92,13 @@ test('role boundaries, team moves, concurrent versions, audit visibility and inv
  await deny(transfer(other,1))
  await login(owner)
  await query(transfer(other,1))
+ await login(agent)
+ assert.deepEqual(await inbox(),[])
+ await login(manager)
+ assert.deepEqual(await inbox(),[])
+ await login(other)
+ assert.deepEqual(await inbox(),expected)
+ await login(owner)
  await assert.rejects(query(transfer(agent,1)),/refresh_required/)
  await login(agent)
  assert.deepEqual(await query('* from leads'),[])
@@ -69,6 +107,9 @@ test('role boundaries, team moves, concurrent versions, audit visibility and inv
  await login(owner)
  await query(`remove_agent('${w}','${other}',false)`)
  assert.deepEqual(await query(`assigned,version from leads where id='${lead}'`),[{assigned:null,version:3}])
+ await login(other)
+ assert.deepEqual(await inbox(),[])
+ await login(owner)
  await deny(transfer(other,3))
  await query(transfer(agent,3))
  assert.deepEqual(await query(`from_member,to_member from access_history where subject='${lead}' and event='lead unassigned'`),[{from_member:other,to_member:null}])
