@@ -114,7 +114,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,paddingTop:70,width:'100%',maxWidth:540,alignSelf:'center',gap:16}}>
  <Text style={{fontWeight:'700',color:'#086653'}}>LOCAL SUPABASE · TEST ACCOUNTS ONLY</Text>
  <Text style={{fontSize:28,fontWeight:'700',color:'#153631'}}>{current?.name??(user?'Your workspaces':'Sign in')}</Text>
- {message&&<Text accessibilityRole="alert">{message}</Text>}
+ {!!message&&<Text accessibilityRole="alert">{message}</Text>}
  {!user?<><TextInput editable={!busy} accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address" style={field} placeholder="Test email" value={email} onChangeText={setEmail}/>
  <TextInput editable={!busy} accessibilityLabel="Password" secureTextEntry style={field} placeholder="Password" value={password} onChangeText={setPassword}/>
  {action('Sign in',()=>login(false),!email.trim()||!password)}
@@ -143,7 +143,7 @@ function Workspace({publicKey,vault,demo}:Props & {publicKey:string,demo:()=>voi
    await refresh()
    if(generation.current===ticket+1)display(z.uuid().parse(result.data))
  },!recipient.trim())}
- {invite&&<View style={field}><Text>Copy before leaving. Only the invited account can use this code within 24 hours. No email was sent.</Text>
+ {!!invite&&<View style={field}><Text>Copy before leaving. Only the invited account can use this code within 24 hours. No email was sent.</Text>
  <Text selectable style={{fontWeight:'600'}}>{invite}</Text></View>}
  </>}</>:<>
  {!busy&&!rows.length&&!message&&<Text>No active workspaces.</Text>}

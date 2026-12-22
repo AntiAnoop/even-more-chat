@@ -1,4 +1,4 @@
-﻿import React,{useState,useEffect} from 'react'
+import React,{useState,useEffect} from 'react'
 import {View,Text,Pressable,ScrollView,TextInput,SafeAreaView,KeyboardAvoidingView,Platform} from 'react-native'
 import {inbox,stages,type Command,type Inbox} from './model'
 const green='#086653',ink='#153631'
@@ -27,7 +27,7 @@ export default function App(){
  <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
  <Text style={{color:green,fontWeight:'700',letterSpacing:1}}>ADMISSIONS  /  DEMO</Text>{button('Refresh',()=>sync(),false,busy)}</View>
  <Text style={{color:'#765009'}}>Synthetic data only · No WhatsApp delivery</Text>
- {error&&<Text accessibilityRole="alert" style={{color:'#a22'}}>{error}</Text>}
+ {!!error&&<Text accessibilityRole="alert" style={{color:'#a22'}}>{error}</Text>}
  {row?<>{button('‹  Inbox',()=>{select(0);edit('')},false,busy)}
  <Text style={{fontSize:25,fontWeight:'700',color:ink}}>{row.name}</Text>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{stages.map(s=>button(s,()=>sync('stage',s),row.stage===s,busy))}</View>
@@ -43,5 +43,3 @@ export default function App(){
  <Text numberOfLines={1} style={{fontSize:16,color:'#47625d'}}>{r.events.at(-1)?.value}</Text></Pressable>)}</ScrollView>}
  </KeyboardAvoidingView></SafeAreaView>
 }
-
-

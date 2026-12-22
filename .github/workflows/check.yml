@@ -24,6 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm audit --audit-level high
       - run: pnpm check
+      - run: node tests/browser.cjs
       - run: pnpm exec expo export --platform android --platform ios
         env:
           EXPO_NO_TELEMETRY: '1'

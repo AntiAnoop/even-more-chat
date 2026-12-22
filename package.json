@@ -26,6 +26,7 @@
     "@types/node": "24.10.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.1.11",
+    "playwright-core": "1.66.1",
     "typescript": "5.9.3",
     "vite": "8.4.5"
   }
