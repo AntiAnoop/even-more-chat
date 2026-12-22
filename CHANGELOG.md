@@ -11,3 +11,4 @@ P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox co
 P1B adds optional Supabase local sign-in, workspace creation, review requests, isolated CI tests and Expo SDK 58.
 P1B team controls, local confirmation links, workspace switching, session renewal and agent revocation.
 Added team-scoped leads, role management and access history.
+Signed-in members can open a conversation and queue a synthetic reply with visible status.

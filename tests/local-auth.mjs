@@ -96,6 +96,20 @@ if(populated){
  seedInbox(id,created.data)
  assert.deepEqual(await previews(),['Synthetic appointment request'])
  assert.deepEqual((await owner.rpc('demo_usage',{workspace:id})).data,[{resource:'outbound',committed:0,held:1}])
+ // The assigned agent replies through PostgREST. The simulator settles it once.
+ const {connectLocal}=await import('../server/dispatch.ts')
+ const {dispatchReplies}=await import('../server/fake-provider.ts')
+ const thread=(await outsider.rpc('demo_inbox',{workspace:id})).data[0].thread_id
+ const request=crypto.randomUUID()
+ const reply=()=>outsider.rpc('demo_reply',{workspace:id,thread,request,message:'Synthetic answer'})
+ const sent=await Promise.all([reply(),reply()])
+ assert.deepEqual(sent.map(r=>[r.error,r.data]),[[null,'queued'],[null,'queued']])
+ const local=await connectLocal()
+ try{assert.deepEqual((await dispatchReplies(local.db)).outcomes,{sent:1})}finally{await local.close()}
+ const view=await outsider.rpc('demo_thread',{workspace:id,thread})
+ assert.ifError(view.error)
+ assert.deepEqual(view.data.items.map(i=>[i.body,i.state]),[['Synthetic appointment request',null],['Synthetic answer','sent']])
+ assert.deepEqual((await owner.rpc('demo_usage',{workspace:id})).data,[{resource:'outbound',committed:1,held:1}])
 }
 const list=async()=>{const r=await outsider.from('leads').select('stage,version').eq('tenant_id',id);assert.ifError(r.error);return r.data}
 assert.deepEqual(await list(),[{stage:'New',version:0}])

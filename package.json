@@ -10,7 +10,8 @@
     "mobile": "expo start",
     "fake:ingest": "node server/local-hook.ts",
     "fake:worker": "node server/local-hook.ts --drain",
-    "fake:reply": "node server/local-hook.ts --reply"
+    "fake:reply": "node server/local-hook.ts --reply",
+    "fake:dispatch": "node server/dispatch.ts"
   },
   "main": "mobile/index.tsx",
   "dependencies": {
@@ -27,9 +28,11 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
     "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.1.11",
     "otpauth": "9.6.0",
+    "pg": "8.23.1",
     "playwright-core": "1.66.1",
     "typescript": "5.9.3",
     "vite": "8.4.5"
