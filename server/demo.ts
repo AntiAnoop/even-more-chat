@@ -29,7 +29,11 @@ export async function demoDatabase(){
    await tx.exec('set local role authenticated')
    return work(tx)
  }) as Promise<T>
- const call=<T=string>(who:string,sql:string,args:unknown[]=[])=>as(ids[who],async tx=>(await tx.query<{v:T}>('select '+sql+' v',args)).rows[0].v)
+ const call=<T=string>(who:string,sql:string,args:unknown[]=[])=>as(ids[who],async tx=>{
+   const name=/^([a-z_]+)\(/.exec(sql)?.[1]
+   if(name)await asPostgrest(tx,name)
+   return (await tx.query<{v:T}>('select '+sql+' v',args)).rows[0].v
+ })
  const w=await call(people.owner,"create_workspace('Demo Academy')")
  for(const [role,team] of [['manager','north'],['agent','north'],['analyst','north']] as const){
    const code=await call(people.owner,'invite_agent($1,$2)',[w,people[role]])
@@ -94,7 +98,13 @@ async function table(tx:Transaction,name:string,url:URL){
  }
  return (await tx.query(`select ${columns.join(',')} from public.${name}${where.length?' where '+where.join(' and '):''}${order} limit ${limit|0} offset ${offset|0}`,args)).rows
 }
+// PostgREST runs functions that are not volatile in a read-only transaction. One that locks or writes fails there.
+async function asPostgrest(tx:Transaction,name:string){
+ const {rows}=await tx.query("select from pg_catalog.pg_proc where pronamespace='public'::regnamespace and proname=$1 and provolatile<>'v'",[name])
+ if(rows.length)await tx.exec('set transaction read only')
+}
 async function rpc(tx:Transaction,name:string,body:Record<string,unknown>){
+ await asPostgrest(tx,name)
  const keys=Object.keys(body)
  if(!ident.test(name)||keys.some(k=>!ident.test(k)))throw Error('Unsupported call')
  const kind=(await tx.query<{proretset:boolean,args:string[],types:string[]}>(`select p.proretset,p.proargnames args,
