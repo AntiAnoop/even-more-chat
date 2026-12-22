@@ -11,7 +11,7 @@ Edit this table in place after each task. Per-change detail is in Git history an
 | P1C mock messaging and usage | In progress | PRs 10 to 19. Inbound queue, quota, restore drill, simulated provider, Usage, and replies from the signed-in Inbox (PR 22, tested local and CI), mobile-first app shell with Inbox, Leads and More (tested local). Missing: delivery states, operator review of uncertain replies |
 | P2 live connection | Not started | Blocked by P0 and owner approval |
 | P3 CRM and team | Tested local | Pipelines, custom fields, search, notes, follow-ups, activity (PR 24), consent records, CSV import and export. Missing: merge review for duplicate leads, conversation notes and resolve, file picker on phones (paste works), physical-device check |
-| P4 Campaigns and bots | In progress | Templates with simulated review, campaigns with preview, snapshot, schedule, pause, cancel and quota (tested local). Missing: automation and chatbot builder, media and buttons in templates |
+| P4 Campaigns and bots | Tested local | Templates with simulated review; campaigns with preview, snapshot, schedule, pause, cancel and quota; automation and chatbot builder with test runs, versions and human takeover. Missing: media and buttons in templates, template steps in automations, drag-and-drop canvas, workspace time zone |
 | P5 to P8 | Not started | See ROADMAP.md |
 
 Statuses: not started / in progress / implemented-unverified / tested-local / verified-staging / approved-live / blocked. A mock UI is not a production feature.

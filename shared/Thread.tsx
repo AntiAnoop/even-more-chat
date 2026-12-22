@@ -6,7 +6,7 @@ import {z} from 'zod'
 
 const thread=z.object({
  reply:z.enum(['open','opted_out','disabled','window_closed']),
- items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),at:z.iso.datetime({offset:true}),
+ items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),bot:z.boolean().default(false),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
 })
 const outcomes=z.enum(['queued','sending','unknown','sent','cancelled','blocked','conflict','disabled','tenant_limit','global_limit'])
@@ -100,7 +100,7 @@ export default function Thread({client,workspace,id,title,back}:Props){
    const mine=m.direction==='out'
    return <View key={m.direction+m.id} style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:'86%',padding:12,borderRadius:16,borderBottomRightRadius:mine?4:16,borderBottomLeftRadius:mine?16:4,gap:4,backgroundColor:mine?color.mine:color.white,borderWidth:1,borderColor:color.line}}>
    <Body>{m.body}</Body>
-   <Text style={{fontSize:12,color:color.muted}}>{(mine?'Team':title)+' · '+new Date(m.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Text>
+   <Text style={{fontSize:12,color:color.muted}}>{(m.bot?'Bot':mine?'Team':title)+' · '+new Date(m.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Text>
    {m.state&&<Text style={{fontSize:13,fontWeight:'600',color:m.state==='unknown'||m.state==='cancelled'?color.red:color.green}}>{labels[m.state]}</Text>}
    </View>
  })}
