@@ -2,7 +2,9 @@
 export function parseCsv(text:string){
  const rows:string[][]=[]
  let row:string[]=[],cell='',quoted=false
- const input=text.replace(/^\uFEFF/,'')
+ const input=text.replace(/^\uFEFF/,''),top=input.split(/[\r\n]/,1)[0]
+ // Some spreadsheets separate cells with semicolons or tabs. The heading row decides.
+ const mark=top.includes(',')?',':top.includes('\t')?'\t':top.includes(';')?';':','
  for(let i=0;i<input.length;i++){
    const c=input[i]
    if(quoted){
@@ -10,7 +12,7 @@ export function parseCsv(text:string){
      else if(input[i+1]==='"'){cell+='"';i++}
      else quoted=false
    }else if(c==='"'&&!cell)quoted=true
-   else if(c===',')row.push(cell),cell=''
+   else if(c===mark)row.push(cell),cell=''
    else if(c==='\n'||c==='\r'){
      if(c==='\r'&&input[i+1]==='\n')i++
      row.push(cell);rows.push(row);row=[];cell=''
