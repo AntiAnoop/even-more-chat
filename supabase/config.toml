@@ -12,6 +12,7 @@ enable_signup = true
 [auth.email]
 enabled = true
 enable_confirmations = true
-[inbucket]
+[local_smtp]
 enabled = true
 port = 54324
+
