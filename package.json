@@ -7,22 +7,33 @@
     "dev": "vite web --host 127.0.0.1",
     "api": "node server/api.ts",
     "check": "tsc && node --test tests/*.test.ts && vite build web",
-    "mobile": "expo start"
+    "mobile": "expo start",
+    "fake:ingest": "node server/local-hook.ts",
+    "fake:worker": "node server/local-hook.ts --drain",
+    "fake:reply": "node server/local-hook.ts --reply",
+    "fake:dispatch": "node server/dispatch.ts"
   },
   "main": "mobile/index.tsx",
   "dependencies": {
-    "expo": "54.0.33",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "react-native": "0.81.5",
-    "react-native-web": "0.21.2",
+    "@supabase/supabase-js": "2.121.0",
+    "expo": "58.1.4",
+    "expo-secure-store": "58.0.4",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-url-polyfill": "4.0.0",
+    "react-native-web": "0.21.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
     "@types/node": "24.10.1",
-    "@types/react": "19.1.17",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.1.11",
+    "otpauth": "9.6.0",
+    "pg": "8.23.1",
+    "playwright-core": "1.66.1",
     "typescript": "5.9.3",
     "vite": "8.4.5"
   }

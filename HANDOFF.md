@@ -1,8 +1,31 @@
-﻿# 22 Dec 2026 · P1 local checkpoint
+# Current handoff
 
-Git initialized on main. Verify synchronization with git status -sb and git remote -v. No deployment. See README for bootstrap and AUDIT for gates. shared/App.tsx and shared/model.ts serve web/main.tsx and mobile/index.tsx. server/api.ts and server/store.ts implement synthetic v1 inbox reads and commands. tests/core.test.ts exercises command behavior and supabase/migrations/001_demo.sql in PGlite. Stop processes and archive demo.sqlite to roll back. SQL never deployed.
+Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
-npm run check passed with React Native Web directive warnings. Four tests passed after removing a SQL BOM. Expo exported both Hermes bundles. Local GET health, inbox, web entry and shared module returned 200 after waiting for API startup and binding Vite to IPv4. No runtime device or visual checks. See AUDIT for remaining dependency issues.
+- **Updated:** 22 December 2026, Claude Code
+- **Based on:** develop e324f91 (PR 19 merged), then branch docs/p1c-clean-handoff, then branch feature/p1c-member-replies
+- **Phase:** P1C, durable mock messaging. P1A and P1B are usable locally. Nothing is live.
 
-Next P1B task: set up isolated Supabase locally, replace the simulated auth fixture with two verified identities, prove agent, owner and revocation scope on both clients and reject cross-tenant writes. Keep provider fake.
+## What works now
+- Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
+- Synthetic inbound messages: signed webhook, deduplication, leased queue with retries, opt-out priority and fair turns between workspaces.
+- Synthetic outbound SQL: atomic quota, 24-hour window and opt-out checks, one attempt per reply, uncertain results held.
+- Signed-in Inbox: owners, team managers and assigned agents open a conversation and reply. States shown: queued, sending, accepted by simulator, not confirmed, not sent. Owner Usage screen.
+- Migration 017 adds `demo_thread` and `demo_reply`. Access is checked when queueing and again at dispatch. `npm run fake:dispatch` simulates sending for the local Supabase stack.
 
+## Verified for this change
+- macOS: `npm run check` (22 tests), Android and iOS bundle export, package audit, and a manual 375px pass against the real SQL on embedded PostgreSQL.
+- Not yet run: `tests/browser.cjs` (no Chrome on that Mac) and the Supabase integration in `tests/local-auth.mjs` (needs Docker). Both were extended. Require green CI before merging.
+
+## Known limits
+- Accepted means the simulator took the reply. Delivered and read states do not exist yet.
+- A reply left uncertain stays held. There is no operator screen to resolve it.
+- A conversation shows its latest 50 messages. No paging.
+- No physical phone test. Mobile evidence is JavaScript export only.
+- No Meta connection, no hosted environment, no real customer data.
+
+## Next task
+Get CI green on both branches and merge them in order. Then give the signed-in app a proper mobile-first design (bottom navigation, Inbox and Leads screens) using one shared set of colours and components. Keep all current permissions and states.
+
+## Checks
+See TESTING.md.

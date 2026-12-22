@@ -1,26 +1,16 @@
-# Progress ledger — update after each work session
+# Progress ledger
 
-Baseline 22 Dec 2026. Documentation handoff pack created; repository code, provider setup, test infrastructure and production deployment not yet created/verified by this pack.
+Edit this table in place after each task. Per-change detail is in Git history and pull requests.
 
-| Phase/task | State | Evidence / blocker |
+| Phase/task | State | Evidence / what is missing |
 |---|---|---|
-| Product decisions v1.4 | Documented | docs/BUILD_BRIEF.md consolidates superseding decisions |
-| Responsive demo v1.3 | Prototype only | docs/historical/v1.3-demo.html; prior mock DOM tests/syntax passed; visual/browser and physical native not verified |
-| P0 external feasibility | Not verified | actual permission/account proof, UPI/INR status, VPS inventory/store tests missing |
-| P1A | Not started | Next safe task; inspect actual Git repo and version/tool compatibility |
-| P1B, P1C | Not started | Blocked on local foundation |
-| P2–P8 | Not started | See ROADMAP; no real sends, native builds, provider payments or launch |
+| Product decisions v1.4 | Documented | docs/BUILD_BRIEF.md |
+| P0 external feasibility | Not verified | Needs Meta permission and billing evidence, UPI/INR status, VPS inventory, store rules |
+| P1A repository foundation | Tested local | PR 1. Checks also ran on macOS from a source ZIP. Real-device check missing |
+| P1B accounts and tenancy | Tested local and CI | PRs 1 to 9. Missing: account recovery, physical-device session test, operator approval screen |
+| P1C mock messaging and usage | In progress | PRs 10 to 19. Inbound queue, quota, restore drill, simulated provider, Usage, and replies from the signed-in Inbox (tested local, CI pending). Missing: delivery states, operator review of uncertain replies |
+| P2 live connection | Not started | Blocked by P0 and owner approval |
+| P3 CRM and team | Not started | Leads have fixed stages and assignment only |
+| P4 to P8 | Not started | See ROADMAP.md |
 
-Statuses: not started / in progress / implemented-unverified / tested-local / verified-staging / approved-live / blocked. A mock UI is not a production feature. Record actual validation.
-
-## Append after each session
-
-Date / agent / task / branch:
-- Changes and requirement:
-- Actual validation command + outcome, evidence path:
-- Failed/not run and why:
-- Remaining risk / needed approval:
-- Next task:
-
-## Current checkpoint supersedes baseline
-P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
+Statuses: not started / in progress / implemented-unverified / tested-local / verified-staging / approved-live / blocked. A mock UI is not a production feature.

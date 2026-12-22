@@ -1,4 +1,4 @@
-﻿import React,{useState,useEffect} from 'react'
+import React,{useState,useEffect} from 'react'
 import {View,Text,Pressable,ScrollView,TextInput,SafeAreaView,KeyboardAvoidingView,Platform} from 'react-native'
 import {inbox,stages,type Command,type Inbox} from './model'
 const green='#086653',ink='#153631'
@@ -8,6 +8,7 @@ function button(label:string,action:()=>void,on=false,disabled=false){
 // Local correlation only, never a credential.
 function key(){return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16))}
 export default function App(){
+ const scroll=React.useRef<React.ComponentRef<typeof ScrollView>>(null)
  const [rows,set]=useState<Inbox>([]),[id,select]=useState(0),[draft,edit]=useState(''),[error,warn]=useState(''),[busy,lock]=useState(false)
  const row=rows.find(r=>r.id===id)
  async function sync(kind?:Command['kind'],value=draft){
@@ -26,11 +27,11 @@ export default function App(){
  <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
  <Text style={{color:green,fontWeight:'700',letterSpacing:1}}>ADMISSIONS  /  DEMO</Text>{button('Refresh',()=>sync(),false,busy)}</View>
  <Text style={{color:'#765009'}}>Synthetic data only · No WhatsApp delivery</Text>
- {error&&<Text accessibilityRole="alert" style={{color:'#a22'}}>{error}</Text>}
+ {!!error&&<Text accessibilityRole="alert" style={{color:'#a22'}}>{error}</Text>}
  {row?<>{button('‹  Inbox',()=>{select(0);edit('')},false,busy)}
  <Text style={{fontSize:25,fontWeight:'700',color:ink}}>{row.name}</Text>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{stages.map(s=>button(s,()=>sync('stage',s),row.stage===s,busy))}</View>
- <ScrollView ref={r=>{if(r)scroll=r}} onContentSizeChange={()=>scroll?.scrollToEnd()} contentContainerStyle={{gap:12}}>
+ <ScrollView ref={scroll} onContentSizeChange={()=>scroll.current?.scrollToEnd()} contentContainerStyle={{gap:12}}>
  {row.events.map((e,i)=><View key={i} style={{alignSelf:e.kind==='Inbound'?'flex-start':'flex-end',backgroundColor:e.kind==='note'?'#fff2c9':e.kind==='Inbound'?'#f1f4f8':'#def5eb',borderRadius:14,padding:15,maxWidth:'90%'}}>
  <Text style={{fontWeight:'600',color:green}}>{e.kind}</Text><Text style={{fontSize:17,color:ink,marginTop:5}}>{e.value}</Text></View>)}</ScrollView>
  <TextInput editable={!busy} maxLength={500} value={draft} onChangeText={edit} accessibilityLabel="Message or note" placeholder="Write a reply or private note" style={{padding:14,borderWidth:1,borderColor:'#a4bdb5',borderRadius:12}}/>
@@ -42,4 +43,3 @@ export default function App(){
  <Text numberOfLines={1} style={{fontSize:16,color:'#47625d'}}>{r.events.at(-1)?.value}</Text></Pressable>)}</ScrollView>}
  </KeyboardAvoidingView></SafeAreaView>
 }
-let scroll:ScrollView|null=null

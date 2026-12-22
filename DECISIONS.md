@@ -13,8 +13,11 @@ Canonical summary and decision meaning in docs/BUILD_BRIEF.md. Decisions are fou
 | 007 | Confirmed direction | Public demo/manual live business approval, official Meta connection, templates eligible approved/import or custom review |
 | 008 | Confirmed direction | Deterministic automation launch, optional protected business FAQ AI later, no general-purpose AI |
 | 009 | Recommended process | GitHub private durable memory, AGENTS/CLAUDE shared instructions, local mocks + proven gates before live |
+| 010 | As built, owner review pending | Single root package instead of the apps/ and packages/ workspace. See docs/adr/010-single-package.md |
 
 For a new ADR create docs/adr/NNN-short-title.md from template.md, state supersession and update canonical spec if necessary. No unreviewed business-model/ownership/security/cost change; implementation defaults can adapt based on tests.
 
-## Current checkpoint supersedes baseline
-P1A local checks passed. P1B and P1C partial. SQLite supports synthetic inbox commands and PGlite tests separate Postgres policies without Docker. See HANDOFF.md and AUDIT.md for evidence and release blockers.
+## Working defaults
+- Local confirmations use Mailpit. Agent codes are bound to the confirmed address. Web sessions stay in memory and native refresh tokens use SecureStore.
+- One team identifier per membership. 20 invitations per issuer per rolling ten minutes, including cancelled ones. This is abuse protection, not a commercial limit.
+- Re-check the plist, esbuild and minimatch overrides on every upgrade.
