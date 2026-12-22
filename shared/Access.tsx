@@ -10,12 +10,13 @@ import Campaigns from './Campaigns'
 import Automations from './Automations'
 import Reports from './Reports'
 import ApiKeys from './ApiKeys'
+import Webhooks from './Webhooks'
 import Team,{History,Usage} from './Team'
 import type {Session} from './data'
 import {Row,Tap,Title} from './ui'
 
 type Props=Session & {name:string,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
-const extras:Record<string,string[]>={owner:['Reports','Campaigns','Templates','Automations','Team','Pipeline and fields','Import and export','API keys','Usage','History'],manager:['Reports','Campaigns','Templates','Automations','Import and export'],agent:['Reports','Import and export'],analyst:['Reports']}
+const extras:Record<string,string[]>={owner:['Reports','Campaigns','Templates','Automations','Team','Pipeline and fields','Import and export','API keys','Webhooks','Usage','History'],manager:['Reports','Campaigns','Templates','Automations','Import and export'],agent:['Reports','Import and export'],analyst:['Reports']}
 export default function Access({client,workspace,role,name,page,go,busy,refresh,invites,account}:Props){
  const [open,show]=useState(''),[lead,view]=useState('')
  const extra=extras[role]??[]
@@ -36,6 +37,7 @@ export default function Access({client,workspace,role,name,page,go,busy,refresh,
  current==='Automations'?<Automations {...session} denied={refresh}/>:
  current==='Reports'?<Reports {...session}/>:
  current==='API keys'?<ApiKeys {...session} denied={refresh}/>:
+ current==='Webhooks'?<Webhooks {...session} denied={refresh}/>:
  current==='History'?<History {...session}/>:
  current==='Usage'?<Usage {...session}/>:<>
  <Title>More</Title>

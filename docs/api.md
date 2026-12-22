@@ -26,3 +26,21 @@ New leads are unassigned and have no marketing consent.
 ## Errors
 
 Errors come back with HTTP 200 as `{"error":"..."}`: `invalid_key`, `not_allowed`, `rate_limited` (wait for the next minute) or `invalid_input`.
+
+## Webhooks
+
+Status: practice mode only. Events are recorded and signed, but no network request is made. `sendHttps` in `server/webhooks.ts` is the real sender. It is not connected, and its live request has not been tested.
+
+An owner adds a public `https` address in More, Webhooks. Events: `lead.created` and `lead.stage_changed`.
+
+```json
+{"type":"lead.created","timestamp":"2026-12-22T18:00:00+00:00","data":{"lead_id":"...","stage":"New"}}
+```
+
+Only IDs and the stage are sent. Read the lead through the API when you need more.
+
+- Headers: `webhook-id`, `webhook-timestamp`, `webhook-signature`.
+- To verify: HMAC-SHA256 over `id.timestamp.body`, using the base64-decoded secret after `whsec_`. Compare with the value after `v1,`. There can be two signatures, separated by a space, for 24 hours after the secret changes. Reject old timestamps.
+- Reply with any 2xx status within 10 seconds. Otherwise it is tried up to six times over about 15 hours.
+- An event can arrive twice or out of order. Ignore a `webhook-id` you have already handled.
+- Status 410, or 20 failures in a row, turns the webhook off.

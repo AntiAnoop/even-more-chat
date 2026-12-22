@@ -97,7 +97,7 @@ test('campaigns reach only consenting leads, once, and stop when told to',async(
  assert.deepEqual(await dispatchCampaigns(db),{sent:3,limit:2})
  const thread=await call(owner,`(select thread_id from demo_inbox($1) where lead_name='Mira Example')`,[w])
  await call(agent,'demo_reply($1,$2,$3,$4)',[w,thread,randomUUID(),'Hello'])
- assert.deepEqual(await simulatorRound(db),{reconciled:0,outcomes:{sent:1},automations:{events:{},advanced:0},campaigns:{limit:2}})
+ assert.deepEqual(await simulatorRound(db),{reconciled:0,outcomes:{sent:1},automations:{events:{},advanced:0},campaigns:{limit:2},webhooks:{delivered:0,failed:0}})
  assert.equal((await get(full)).state,'running')
  // An interrupted send becomes unknown, never a second attempt.
  await db.exec("insert into crm_fake.capacity_policy values('outbound',clock_timestamp(),100,50)")
