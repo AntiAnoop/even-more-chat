@@ -26,6 +26,8 @@ export function useAction(denied:()=>void){
      const code=error instanceof Object&&'code' in error?String(error.code):''
      if(code==='42501'){denied();return false}
      warn(code==='P0001'?'Someone else changed this first. The latest version is shown. Check it and try again.':
+       code==='23503'?'Some leads still use a stage you removed. Choose where they should go.':
+       code==='23505'?'Two items have the same name. Use different names.':
        code==='22023'||code==='23514'?'Some details are not valid. Check them and try again.':
        'Could not confirm the change. Check the latest version before trying again.')
      return false

@@ -10,7 +10,7 @@ Edit this table in place after each task. Per-change detail is in Git history an
 | P1B accounts and tenancy | Tested local and CI | PRs 1 to 9. Missing: account recovery, physical-device session test, operator approval screen |
 | P1C mock messaging and usage | In progress | PRs 10 to 19. Inbound queue, quota, restore drill, simulated provider, Usage, and replies from the signed-in Inbox (PR 22, tested local and CI), mobile-first app shell with Inbox, Leads and More (tested local). Missing: delivery states, operator review of uncertain replies |
 | P2 live connection | Not started | Blocked by P0 and owner approval |
-| P3 CRM and team | Not started | Leads have fixed stages and assignment only |
+| P3 CRM and team | In progress | Pipelines, custom fields, lead details, search, notes, follow-ups and activity (tested local). Missing: consent records, CSV import/export |
 | P4 to P8 | Not started | See ROADMAP.md |
 
 Statuses: not started / in progress / implemented-unverified / tested-local / verified-staging / approved-live / blocked. A mock UI is not a production feature.
