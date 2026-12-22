@@ -55,3 +55,9 @@ Membership changes and lead transfers update a private access revision. The app 
 ### Local session safety
 
 Inactive workspaces clear from view after 15 minutes. Reload the list to check current permissions. On shared devices sign out explicitly because the idle screen keeps the session. Browser offline mode hides the workspace and reconnect reloads it without resending commands. The authenticator setup key disappears after two minutes or when the app leaves the foreground. Add it to the authenticator before switching away. If a code fails, check the device clock and enter the next code. If a disposable local account loses its authenticator, use a fresh synthetic test identity and workspace. Do not disable MFA or change stored assurance claims. Production recovery is unimplemented.
+
+## P1C local inbound smoke test
+
+Run `npm run fake:ingest` with port 4782 free. The command starts a temporary loopback listener, generates a process-only signing key, submits the same synthetic text ten times, then closes the listener. Each run uses a fresh event ID. Cumulative event and queue counts should each rise by one. Local PGlite state is under ignored local-data/fake-messages. Keep this database separate from Supabase and the demo inbox. No real WhatsApp accounts or credentials are needed.
+
+Only mapped synthetic numbers can enqueue events. The application rejects unsigned requests, browser origins, unexpected fields and bodies over 16 KiB. Repeated IDs with changed payloads fail. Opt-out jobs have priority but processing is still pending.
