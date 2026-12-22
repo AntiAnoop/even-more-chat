@@ -26,3 +26,4 @@ For a new ADR create docs/adr/NNN-short-title.md from template.md, state superse
 - Template pictures stay in a private Postgres table and can move to Supabase Storage later. Exports name them by ID.
 - Messages without a chat share the outbound queue. No conversation is invented for them.
 - Workspace data requires a password sign-in. Session level is read from Auth on every check.
+- The drag-and-drop page and the step list edit the same saved steps. No drawing library was added.

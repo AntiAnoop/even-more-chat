@@ -29,10 +29,10 @@ export default function Shell({tabs,active,go,busy,unread,inside,children}:Props
  {!side&&!inside&&<View style={{flexDirection:'row',paddingBottom:edge.bottom,backgroundColor:color.white,borderTopWidth:1,borderColor:color.line}}>{items}</View>}
  </KeyboardAvoidingView>
 }
-type ScreenProps={title:string,note?:string,hero?:React.ReactNode,back?:()=>void,backLabel?:string,actions?:React.ReactNode,footer?:React.ReactNode,float?:React.ReactNode,plain?:boolean,fixed?:boolean,alone?:boolean,children:React.ReactNode}
+type ScreenProps={title:string,note?:string,hero?:React.ReactNode,back?:()=>void,backLabel?:string,actions?:React.ReactNode,footer?:React.ReactNode,float?:React.ReactNode,plain?:boolean,fixed?:boolean,alone?:boolean,broad?:boolean,children:React.ReactNode}
 // One page: a bar on top, content that scrolls, and optionally a fixed footer or floating button.
 // plain: edge-to-edge list on white. fixed: the content scrolls itself.
-export function Screen({title,note,hero,back,backLabel='Back',actions,footer,float,plain=false,fixed=false,alone=false,children}:ScreenProps){
+export function Screen({title,note,hero,back,backLabel='Back',actions,footer,float,plain=false,fixed=false,alone=false,broad=false,children}:ScreenProps){
  // Wide screens keep the list beside the page, so there is nothing to go back to.
  const edge=useSafe(),wide=useWide(),arrow=(alone||!wide)&&!!back
  useEffect(()=>{
@@ -45,7 +45,7 @@ export function Screen({title,note,hero,back,backLabel='Back',actions,footer,flo
  {arrow&&<IconTap icon="back" label={backLabel} press={back!}/>}
  {hero??<View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:back?18:22,lineHeight:back?24:28,fontWeight:back?'500':'600',color:color.ink}}>{title}</Text>{!!note&&<Muted lines={1}>{note}</Muted>}</View>}
  {actions}</View>
- {fixed?children:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{width:'100%',paddingBottom:float?96:24},!plain&&{padding:16,gap:14,maxWidth:760,alignSelf:'center'}]}>{children}</ScrollView>}
+ {fixed?children:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{width:'100%',paddingBottom:float?96:24},!plain&&{padding:16,gap:14,maxWidth:broad?undefined:760,alignSelf:'center'}]}>{children}</ScrollView>}
  {float&&<View style={{position:'absolute',right:16,bottom:16}}>{float}</View>}
  {footer}</View>
 }
@@ -53,9 +53,10 @@ export function Fab({icon,label,press}:{icon:IconName,label:string,press:()=>voi
  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} android_ripple={ripple()} style={({pressed})=>({width:56,height:56,borderRadius:16,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:color.accent,opacity:pressed?.85:1,elevation:4,shadowColor:'#000',shadowOpacity:.2,shadowRadius:6,shadowOffset:{width:0,height:2}})}><Icon name={icon} tint={color.onGreen}/></Pressable>
 }
 // Phones show the list or the detail. Wide screens show both, side by side.
-export function Split({list,detail,empty}:{list:React.ReactNode,detail:React.ReactNode,empty:React.ReactNode}){
+// solo: the detail takes the whole width; the list stays alive behind it.
+export function Split({list,detail,empty,solo=false}:{solo?:boolean,list:React.ReactNode,detail:React.ReactNode,empty:React.ReactNode}){
  if(!useWide())return detail?<Enter key="detail" x={32} style={{flex:1}}>{detail}</Enter>:<>{list}</>
- return <View style={{flex:1,flexDirection:'row'}}><View style={{width:'32%',minWidth:360,maxWidth:480,borderRightWidth:1,borderColor:color.line}}>{list}</View>
+ return <View style={{flex:1,flexDirection:'row'}}><View style={{display:solo?'none':'flex',width:'32%',minWidth:360,maxWidth:480,borderRightWidth:1,borderColor:color.line}}>{list}</View>
  <View style={{flex:1,minWidth:0}}>{detail??<View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:color.page}}>{empty}</View>}</View></View>
 }
 export const chipSize={minHeight:32,paddingHorizontal:12}

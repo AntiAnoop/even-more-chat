@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useRef} from 'react'
 import {View,Text} from 'react-native'
+import Board from './Board'
 import Lead from './Lead'
 import {Chips,Fab,Screen,Split,chipSize} from './Shell'
 import {staff,type Member} from './Team'
@@ -12,7 +13,7 @@ export type Scope=Session & {denied:()=>void}
 export default function Leads({open,show,message,...scope}:Scope & {open:string,show:(id:string)=>void,message?:(lead:string)=>void}){
  const {client,workspace,role,denied}=scope
  const owner=role==='owner',staffed=owner||role==='manager'
- const [offset,skip]=useState(0),[stage,filter]=useState(''),[adding,add]=useState(false),[typed,type]=useState(''),[search,find]=useState('')
+ const [offset,skip]=useState(0),[stage,filter]=useState(''),[adding,add]=useState(false),[typed,type]=useState(''),[search,find]=useState(''),[boarded,board]=useState(false),[turn,again]=useState(0)
  const {busy,problem,act}=useAction(denied)
  useEffect(()=>{const timer=setTimeout(()=>{find(typed.trim());skip(0)},350);return ()=>clearTimeout(timer)},[typed])
  const setup=useLoad(async()=>{
@@ -20,19 +21,21 @@ export default function Leads({open,show,message,...scope}:Scope & {open:string,
    return {config,members:team?staff.parse(team.data):[]}
  },workspace+role)
  const list=useLoad(async()=>summary.parse((await client.rpc('find_leads',{workspace,search,in_stage:stage||null,skip:offset}).throwOnError()).data),[workspace,search,stage,offset,open].join('|'))
- const reload=()=>{setup.reload();list.reload()}
- const page=(children:React.ReactNode,float?:React.ReactNode)=><Screen plain title="Leads" actions={<IconTap icon="refresh" label="Refresh Leads" press={reload}/>} float={float}>{children}</Screen>
+ const reload=()=>{setup.reload();list.reload();again(n=>n+1)}
+ const page=(children:React.ReactNode,float?:React.ReactNode,fixed=false)=><Screen plain fixed={fixed} title="Leads" actions={<><IconTap icon={fixed?'leadsLine':'fields'} label={fixed?'Show as list':'Show as board'} press={()=>{show('');add(false);board(!fixed)}}/><IconTap icon="refresh" label="Refresh Leads" press={reload}/></>} float={float}>{children}</Screen>
  if(setup.failed||list.failed)return page(<View style={{padding:16,gap:12}}><Notice>Could not load leads. Refresh to check your access.</Notice><Tap label="Try again" press={reload}/></View>)
  if(!setup.data||!list.data)return page(<View style={{padding:16}}><Muted>Loading…</Muted></View>)
  const {config,members}=setup.data,items=list.data.slice(0,size)
  const address=(id:string|null)=>id?members.find(m=>m.member_id===id)?.address??'Needs review':'Unassigned'
+ const fab=role!=='analyst'&&role!=='manager'&&<Fab icon="add" label="Add lead" press={()=>{show('');add(true)}}/>
+ if(boarded&&!open&&!adding)return page(<><View style={{paddingHorizontal:16,paddingTop:4,paddingBottom:12,maxWidth:480}}><Search label="Search leads" placeholder="Name, phone or tag" maxLength={60} value={typed} onChangeText={type}/></View><Board {...scope} search={search} turn={turn} open={show} address={address}/></>,fab,true)
  const column=page(<><View style={{paddingHorizontal:16,paddingTop:4,gap:8}}>{!!problem&&<Notice>{problem}</Notice>}<Search label="Search leads" placeholder="Name, phone or tag" maxLength={60} value={typed} onChangeText={type}/></View>
  <Chips>{['',...config.stages.map(s=>s.name)].map(s=><Tap key={s} style={chipSize} label={s||'All'} hint={s?'Show '+s:'Show all stages'} selected={stage===s} press={()=>{filter(s);skip(0)}}/>)}</Chips>
  {!items.length&&<Empty icon="leadsLine" title={search||stage?'No matching leads':'No leads yet'} help={search||stage?'Try another search or stage.':role==='analyst'||staffed&&!owner?'Leads you can access appear here.':'Add a made-up lead to try the workspace.'}/>}
  {items.map(l=><Item key={l.id} avatar title={l.name} label={'Open lead '+l.name} selected={l.id===open} press={()=>show(l.id)} end={<Pill label={l.stage}/>}
    detail={<>{(owner||l.phone)&&<Muted lines={1}>{[l.phone,owner&&address(l.assigned)].filter(Boolean).join(' · ')}</Muted>}{l.next_due&&<Text style={{fontSize:13,color:late(l.next_due)?color.red:color.amber}}>{dueText(l.next_due)}</Text>}</>}/>)}
  <View style={{padding:16}}><Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-size)}/>:<View/>}{list.data.length>size&&<Tap label="Next" press={()=>skip(offset+size)}/>}</Row></View></>,
- role!=='analyst'&&role!=='manager'&&<Fab icon="add" label="Add lead" press={()=>{show('');add(true)}}/>)
+ fab)
  const detail=open?<Lead key={open} {...scope} id={open} config={config} members={members} back={()=>show('')} message={message}/>:adding?<Screen title="New lead" back={()=>add(false)} backLabel="Back to Leads"><NewLead choose={owner} agents={members.filter(m=>m.member_role==='agent')} busy={busy} create={async args=>{
    const done=await act(async()=>{await client.rpc('capture_lead',{workspace,...args}).throwOnError()})
    if(done){add(false);list.reload()}
