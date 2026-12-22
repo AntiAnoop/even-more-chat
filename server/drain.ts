@@ -6,7 +6,8 @@ export async function drainInbound(db:PGlite,limit=50){
  if(!Number.isInteger(limit)||limit<1||limit>100)throw RangeError('Invalid batch size')
  for(const [file,probe] of [
    ['009_fake_worker',"to_regclass('crm_fake.messages')"],
-   ['010_worker_retry',"to_regprocedure('crm_fake.fail_job(uuid,uuid,uuid)')"]
+   ['010_worker_retry',"to_regprocedure('crm_fake.fail_job(uuid,uuid,uuid)')"],
+   ['011_fair_queue',"to_regclass('crm_fake.queue_lanes')"]
  ]){
    const installed=await db.query<{ready:boolean}>(`select ${probe} is not null as ready`)
    if(!installed.rows[0].ready){
