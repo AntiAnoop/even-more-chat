@@ -6,11 +6,12 @@ import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {saveFile} from './files'
 import {detail,dueIn,dueText,late,phone,requestId,validPhone,type Config,type CustomField,type Detail} from './crm'
-import {Avatar,Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
+import {Screen} from './Shell'
+import {Avatar,Body,Card,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,Title,color} from './ui'
 
 type Send=(fn:string,args:Record<string,unknown>)=>Promise<boolean>
 const terse=(value:string|number|boolean|undefined)=>value===undefined?'Not set':value===true?'Yes':value===false?'No':String(value)
-export default function Lead({client,workspace,role,denied,id,config,members,back}:Scope & {id:string,config:Config,members:Member[],back:()=>void}){
+export default function Lead({client,workspace,role,denied,id,config,members,back,message}:Scope & {id:string,config:Config,members:Member[],back:()=>void,message?:(lead:string)=>void}){
  const {busy,problem,act}=useAction(denied)
  const [editing,edit]=useState(false)
  const item=useLoad(async()=>{
@@ -23,11 +24,11 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
    return done
  }
  const lead=item.data,writer=role!=='analyst'
- return <>
- <Row between><Tap label="Back to Leads" press={back}/><Tap label="Refresh" hint="Refresh lead" tone="quiet" press={item.reload}/></Row>
+ return <Screen title="Lead info" back={back} backLabel="Back to Leads" actions={<IconTap icon="refresh" label="Refresh lead" press={item.reload}/>}>
  {!!problem&&<Notice>{problem}</Notice>}
  {item.failed?<Notice>Could not load this lead. You may no longer have access.</Notice>:!lead?<Muted>Loading…</Muted>:<>
- <Card><Row><Avatar name={lead.name}/><View style={{gap:4,flexShrink:1}}><Title>{lead.name}</Title><Row><Pill label={lead.stage}/>{lead.tags.map(t=><Pill key={t} tone="warn" label={t}/>)}</Row></View></Row></Card>
+ <Card style={{alignItems:'center',paddingVertical:24}}><Avatar name={lead.name} size={96}/><Title>{lead.name}</Title><View style={{flexDirection:'row',flexWrap:'wrap',gap:8,justifyContent:'center'}}><Pill label={lead.stage}/>{lead.tags.map(t=><Pill key={t} tone="warn" label={t}/>)}</View>
+ {message&&<Tap tone="primary" label="Message" press={()=>message(id)}/>}</Card>
  <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
  <Tasks lead={lead} writer={writer} busy={busy} send={send}/>
  {editing?<Edit key={lead.version} lead={lead} fields={config.fields} busy={busy} close={()=>edit(false)} save={async args=>{if(await send('update_lead',{lead:id,expected:lead.version,...args}))edit(false)}}/>:
@@ -38,7 +39,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  <Timeline lead={lead} writer={writer} busy={busy} send={send}/>
  {role==='owner'&&<Privacy key={'p'+lead.version} lead={lead} busy={busy} save={()=>act(async()=>{const {data}=await client.rpc('export_lead',{workspace,lead:id}).throwOnError();await saveFile('lead-data.json','application/json',JSON.stringify(data,null,2))})}
   erase={async()=>{if(await act(async()=>{await client.rpc('erase_lead',{workspace,lead:id,expected:lead.version}).throwOnError()}))back();else item.reload()}}/>}
- </>}</>
+ </>}</Screen>
 }
 function Tasks({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boolean,send:Send}){
  const [title,edit]=useState(''),[days,pick]=useState(1)

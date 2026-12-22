@@ -5,7 +5,7 @@ import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {loadConfig,requestId,type Config} from './crm'
 import {endings,fresh,problems,reasons,recipes,stepId,stepNames,trial,without,workflows,type Graph,type Step} from './automation'
-import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title} from './ui'
+import {IconTap,Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title} from './ui'
 
 type Editing={id:string,version:number|null,name:string,graph:Graph}
 export default function Automations({client,workspace,denied}:Scope){
@@ -19,18 +19,18 @@ export default function Automations({client,workspace,denied}:Scope){
    const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()})
    list.reload();return done
  }
- if(list.failed)return <><Title>Automations</Title><Notice>Could not load automations. Refresh to check your access.</Notice><Tap label="Try again" press={list.reload}/></>
- if(!list.data)return <><Title>Automations</Title><Muted>Loading…</Muted></>
+ if(list.failed)return <><Notice>Could not load automations. Refresh to check your access.</Notice><Tap label="Try again" press={list.reload}/></>
+ if(!list.data)return <><Muted>Loading…</Muted></>
  const {config}=list.data
  if(editing)return <Editor key={editing.id} start={editing} config={config} busy={busy} problem={problem} close={()=>edit(null)}
    save={async(title,graph)=>{if(await send('save_workflow',{workflow:editing.id,expected:editing.version,title,graph}))edit(null)}}
    test={async(graph,answers)=>{let result:z.infer<typeof trial>|null=null;await act(async()=>{result=trial.parse((await client.rpc('simulate_workflow',{workspace,graph,stage:config.stages[0]?.id??null,tags:[],hour:new Date().getHours(),answers}).throwOnError()).data)});return result}}/>
  const open=(name:string,graph:Graph)=>edit({id:requestId(),version:null,name,graph})
- return <><Row between><Title>Automations</Title><Row><Tap label="Refresh" hint="Refresh Automations" tone="quiet" press={list.reload}/><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/></Row></Row>
+ return <><Row between><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/><IconTap icon="refresh" label="Refresh Automations" press={list.reload}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  <Card><Heading>Start from an example</Heading><Row>{Object.entries(recipes).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
- {!list.data.workflows.length&&<Empty title="No automations yet"/>}
+ {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
  {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}
  {Object.entries(w.counts).map(([k,n])=><Muted key={k}>{`${endings[k]??k}: ${n}`}</Muted>)}

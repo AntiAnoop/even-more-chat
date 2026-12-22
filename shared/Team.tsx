@@ -1,7 +1,7 @@
 import React,{useState} from 'react'
 import {z} from 'zod'
 import {useLoad,useAction,type Session} from './data'
-import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,Title} from './ui'
+import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
 const roles=['agent','manager','analyst'] as const
 export const staff=z.array(z.object({member_id:z.uuid(),address:z.string(),member_role:z.enum(roles),team_name:z.string().nullable()}))
@@ -11,7 +11,7 @@ export default function Team({client,workspace,denied,invites}:Props & {invites:
  const {busy,problem,act}=useAction(denied)
  const list=useLoad(async()=>staff.parse((await client.rpc('member_scopes',{workspace}).throwOnError()).data),workspace)
  const send=(fn:string,args:Record<string,unknown>)=>void act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()}).then(list.reload)
- return <><Title>Team</Title>
+ return <>
  <Muted>Agents see their own leads. Managers can update leads for their team. Analysts can only read them.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {list.failed?<Notice>Could not load members. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty title="No members yet" help="Invite an agent below."/>:
@@ -35,7 +35,7 @@ const events=z.array(z.object({id:z.uuid(),event:z.string(),occurred_at:z.string
 export function History({client,workspace}:Session){
  const [offset,skip]=useState(0)
  const list=useLoad(async()=>events.parse((await client.from('access_history').select('id,event,occurred_at,actor,subject,assigned_role,assigned_team').eq('tenant_id',workspace).order('occurred_at',{ascending:false}).order('id').range(offset,offset+20).throwOnError()).data),workspace+offset)
- return <><Title>Access history</Title>
+ return <>
  {list.failed?<Notice>Could not load history. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length&&<Empty title="No events recorded yet."/>}
  {list.data.slice(0,20).map(e=><Card key={e.id}><Heading>{e.event}</Heading><Muted>{new Date(e.occurred_at).toLocaleString()}</Muted>
@@ -45,7 +45,7 @@ export function History({client,workspace}:Session){
 const units=z.array(z.object({resource:z.enum(['outbound','automation']),committed:z.number().int().nonnegative(),held:z.number().int().nonnegative()}))
 export function Usage({client,workspace}:Session){
  const list=useLoad(async()=>units.parse((await client.rpc('demo_usage',{workspace}).throwOnError()).data),workspace)
- return <><Title>Usage</Title><Muted>Simulated units used today (UTC) and holds from all days. The CRM itself is free.</Muted>
+ return <><Muted>Simulated units used today (UTC) and holds from all days. The CRM itself is free.</Muted>
  {list.failed?<Notice>Could not load usage. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty title="No usage recorded"/>:
  list.data.map(u=><Card key={u.resource}><Heading>{u.resource==='outbound'?'Outbound replies':'Automation'}</Heading><Body>{u.committed+' used today · '+u.held+' on hold'}</Body></Card>)}</>
 }

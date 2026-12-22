@@ -1,30 +1,61 @@
-import React from 'react'
-import {View,Text,Pressable,ScrollView,KeyboardAvoidingView,Platform,SafeAreaView,useWindowDimensions} from 'react-native'
-import {color} from './ui'
+import React,{useEffect} from 'react'
+import {BackHandler,KeyboardAvoidingView,Platform,Pressable,ScrollView,Text,View,useWindowDimensions} from 'react-native'
+import Icon from './Icon'
+import {useSafe} from './safe'
+import type {IconName} from './icons'
+import {Badge,IconTap,Muted,color,ripple} from './ui'
 
 export const wide=900
-function Item({label,on,press,side,disabled}:{label:string,on:boolean,press:()=>void,side:boolean,disabled:boolean}){
- return <Pressable accessibilityRole="button" accessibilityState={{selected:on,disabled}} disabled={disabled} onPress={press}
-   style={side?{minHeight:48,justifyContent:'center',paddingHorizontal:16,borderRadius:12,backgroundColor:on?color.mine:'transparent'}
-   :{flex:1,minHeight:56,alignItems:'center',justifyContent:'center',borderTopWidth:3,borderColor:on?color.green:'transparent'}}>
- <Text style={{color:on?color.green:color.muted,fontWeight:on?'700':'500',fontSize:side?16:14}}>{label}</Text></Pressable>
+export const useWide=()=>useWindowDimensions().width>=wide
+const marks:Record<string,[IconName,IconName]>={Chats:['chats','chatsLine'],Leads:['leads','leadsLine'],Tasks:['tasks','tasksLine'],More:['more','moreLine']}
+function Tab({label,on,press,side,disabled,count}:{label:string,on:boolean,press:()=>void,side:boolean,disabled:boolean,count:number}){
+ const icon=marks[label]
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:on,disabled}} disabled={disabled} onPress={press} style={{flex:side?undefined:1,alignItems:'center',gap:4,paddingVertical:8}}>
+ <View style={{width:64,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?color.on:'transparent'}}><Icon name={icon[on?0:1]} tint={on?color.onInk:color.ink}/>
+ {count>0&&<View style={{position:'absolute',top:-4,right:6}}><Badge count={count}/></View>}</View>
+ <Text style={{color:color.ink,fontWeight:on?'700':'500',fontSize:12}}>{label}</Text></Pressable>
 }
-type Props={name:string,status:string,tabs:string[],active:string,go:(tab:string)=>void,busy:boolean,children:React.ReactNode}
-// Bottom tabs on phones, a sidebar from 900px. Same destinations on both.
-export default function Shell({name,status,tabs,active,go,busy,children}:Props){
- const side=useWindowDimensions().width>=wide
- const items=tabs.map(t=><Item key={t} label={t} on={t===active} side={side} disabled={busy} press={()=>go(t)}/>)
- return <SafeAreaView style={{flex:1,width:'100%',backgroundColor:color.page}}>
- <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,flexDirection:side?'row':'column'}}>
- {side&&<View style={{width:230,padding:16,gap:6,backgroundColor:color.white,borderRightWidth:1,borderColor:color.line}}>
- <Text numberOfLines={2} style={{fontSize:19,fontWeight:'700',color:color.ink,padding:8}}>{name}</Text>
- <Text style={{fontSize:13,color:color.amber,paddingHorizontal:8,paddingBottom:12}}>{status}</Text>{items}</View>}
- <View style={{flex:1}}>
- {!side&&<View style={{paddingHorizontal:20,paddingVertical:12,backgroundColor:color.white,borderBottomWidth:1,borderColor:color.line}}>
- <Text numberOfLines={1} style={{fontSize:18,fontWeight:'700',color:color.ink}}>{name}</Text>
- <Text numberOfLines={1} style={{fontSize:13,color:color.amber}}>{status}</Text></View>}
- <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:side?32:16,gap:14,width:'100%',maxWidth:1100,alignSelf:'center'}}>{children}</ScrollView>
- </View>
- {!side&&<View style={{flexDirection:'row',backgroundColor:color.white,borderTopWidth:1,borderColor:color.line}}>{items}</View>}
- </KeyboardAvoidingView></SafeAreaView>
+type Props={tabs:string[],active:string,go:(tab:string)=>void,busy:boolean,unread:number,inside:boolean,children:React.ReactNode}
+// Bottom tabs on phones, hidden inside a chat or page. A narrow rail from 900px.
+export default function Shell({tabs,active,go,busy,unread,inside,children}:Props){
+ const side=useWide(),edge=useSafe()
+ const items=tabs.map(t=><Tab key={t} label={t} on={t===active} side={side} disabled={busy} count={t==='Chats'?unread:0} press={()=>go(t)}/>)
+ return <KeyboardAvoidingView behavior={Platform.OS==='web'?undefined:'padding'} style={{flex:1,width:'100%',flexDirection:side?'row':'column',backgroundColor:color.white}}>
+ {side&&<View style={{width:76,paddingTop:edge.top+12,gap:6,backgroundColor:color.page,borderRightWidth:1,borderColor:color.line}}>{items}</View>}
+ <View style={{flex:1,minWidth:0}}>{children}</View>
+ {!side&&!inside&&<View style={{flexDirection:'row',paddingBottom:edge.bottom,backgroundColor:color.white,borderTopWidth:1,borderColor:color.line}}>{items}</View>}
+ </KeyboardAvoidingView>
+}
+type ScreenProps={title:string,note?:string,hero?:React.ReactNode,back?:()=>void,backLabel?:string,actions?:React.ReactNode,footer?:React.ReactNode,float?:React.ReactNode,plain?:boolean,fixed?:boolean,children:React.ReactNode}
+// One page: a bar on top, content that scrolls, and optionally a fixed footer or floating button.
+// plain: edge-to-edge list on white. fixed: the content scrolls itself.
+export function Screen({title,note,hero,back,backLabel='Back',actions,footer,float,plain=false,fixed=false,children}:ScreenProps){
+ // Wide screens keep the list beside the page, so there is nothing to go back to.
+ const edge=useSafe(),arrow=!useWide()&&!!back
+ useEffect(()=>{
+   if(!back||Platform.OS!=='android')return
+   const press=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true})
+   return ()=>press.remove()
+ },[back])
+ return <View style={{flex:1,minWidth:0,backgroundColor:plain?color.white:color.page}}>
+ <View style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:60+edge.top,paddingTop:edge.top,paddingLeft:arrow?6:16,paddingRight:8,backgroundColor:color.white,borderBottomWidth:back?1:0,borderColor:color.line}}>
+ {arrow&&<IconTap icon="back" label={backLabel} press={back!}/>}
+ {hero??<View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:back?19:23,fontWeight:back?'600':'700',color:color.ink}}>{title}</Text>{!!note&&<Muted lines={1}>{note}</Muted>}</View>}
+ {actions}</View>
+ {fixed?children:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{width:'100%',paddingBottom:float?96:24},!plain&&{padding:16,gap:14,maxWidth:760,alignSelf:'center'}]}>{children}</ScrollView>}
+ {float&&<View style={{position:'absolute',right:16,bottom:16}}>{float}</View>}
+ {footer}</View>
+}
+export function Fab({icon,label,press}:{icon:IconName,label:string,press:()=>void}){
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} android_ripple={ripple()} style={({pressed})=>({width:56,height:56,borderRadius:16,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:color.accent,opacity:pressed?.8:1,elevation:4,shadowColor:'#000',shadowOpacity:.2,shadowRadius:6,shadowOffset:{width:0,height:2}})}><Icon name={icon} tint={color.white}/></Pressable>
+}
+// Phones show the list or the detail. Wide screens show both, side by side.
+export function Split({list,detail,empty}:{list:React.ReactNode,detail:React.ReactNode,empty:React.ReactNode}){
+ if(!useWide())return <>{detail??list}</>
+ return <View style={{flex:1,flexDirection:'row'}}><View style={{width:380,borderRightWidth:1,borderColor:color.line}}>{list}</View>
+ <View style={{flex:1,minWidth:0}}>{detail??<View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:color.page}}>{empty}</View>}</View></View>
+}
+export const chipSize={minHeight:36,paddingHorizontal:14}
+export function Chips({children}:{children:React.ReactNode}){
+ return <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{flexGrow:0}} contentContainerStyle={{gap:8,paddingHorizontal:16,paddingVertical:8}}>{children}</ScrollView>
 }
