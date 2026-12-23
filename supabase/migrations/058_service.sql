@@ -20,7 +20,9 @@ language sql stable security definer set search_path='' as $$
   'worker',(select floor(extract(epoch from clock_timestamp()-s.at))::int from crm_fake.service s where s.what='worker'),
   'backup',(select floor(extract(epoch from clock_timestamp()-s.at))::int from crm_fake.service s where s.what='backup'),
   'waiting',(select floor(extract(epoch from clock_timestamp()-min(j.queued_at)))::int from crm_fake.jobs j where j.finished_at is null and j.failed_at is null),
-  'failed',(select count(*)::int from crm_fake.jobs j where j.finished_at is null and j.failed_at is not null))
+  'failed',(select count(*)::int from crm_fake.jobs j where j.finished_at is null and j.failed_at is not null),
+  -- Without a daily limit for messages and automations, every one of them is refused.
+  'limits',(select count(distinct p.resource)=2 from crm_fake.capacity_policy p where p.resource in ('outbound','automation') and p.effective_at<=clock_timestamp()))
 $$;
 -- As 056, with the state of the service.
 create or replace function public.operator_queue() returns jsonb

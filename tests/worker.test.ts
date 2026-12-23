@@ -14,9 +14,9 @@ test('the worker refuses unsafe or unclear settings and never repeats them',()=>
  for(const [env,message] of bad)assert.throws(()=>settings(env,files),(e:Error)=>message.test(e.message)&&!e.message.includes('secret-word'))
 })
 test('health names every kind of trouble',()=>{
- const good={waiting:null,failed:0,backup:10}
+ const good={waiting:null,failed:0,backup:10,limits:true}
  assert.deepEqual(troubles(good,1,13),[]);assert.deepEqual(troubles(null,1,13),['worker']);assert.deepEqual(troubles(good,61,13),['worker'])
- assert.deepEqual(troubles({waiting:61,failed:2,backup:null},1,13),['queue','failed-jobs','backup']);assert.deepEqual(troubles({...good,backup:null},1,0),[])
+ assert.deepEqual(troubles({waiting:61,failed:2,backup:null,limits:false},1,13),['queue','failed-jobs','limits','backup']);assert.deepEqual(troubles({...good,backup:null},1,0),[])
  assert.deepEqual(troubles({...good,backup:14*3600},1,13),['backup'])
 })
 test('without a database the worker keeps trying, reports it and stops when asked',async()=>{

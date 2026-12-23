@@ -28,7 +28,8 @@ Every step marked **Owner** costs money, accepts terms or handles a password. A 
 4. Under API: only the `public` schema is exposed. Never add `crm_fake`.
 5. In the SQL editor, give the two service accounts long random passwords. They already exist, but cannot sign in without one:
    `alter role crm_worker login password '…'; alter role crm_backup login password '…';`
-6. Create your own account in the app after step 3, turn on the authenticator, then make it the operator as docs/api.md describes.
+6. Still in the SQL editor, run `infra/limits.sql`. Without daily limits every message is refused.
+7. Create your own account in the app after step 3, turn on the authenticator, then make it the operator as docs/api.md describes.
 
 ## 2. Backup key
 On your **own computer**, not on the server: `age-keygen -o crm-backup-key.txt` ([age](https://github.com/FiloSottile/age)). Keep the file in two safe places, for example a password manager and a USB stick. **Without it no backup can ever be opened.** Only the line that starts with `age1` goes on the server.
@@ -61,6 +62,7 @@ After about two minutes `https://app.example.com/healthz` answers `ok`. Until th
 | `worker` | No finished round for a minute | Usually the database. The worker keeps trying by itself |
 | `queue` | A message has waited for over a minute | Look at the worker's log |
 | `failed-jobs` | A message failed several times | See docs/queue-recovery.md |
+| `limits` | No daily limits are set, so every message is refused | Run `infra/limits.sql` in Supabase's SQL editor |
 | `backup` | No backup for 13 hours | `docker compose logs --tail 50 backup` |
 
 Logs hold times and codes only, never customer data.

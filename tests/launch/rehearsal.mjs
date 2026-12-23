@@ -31,7 +31,7 @@ write('age1later');writeFileSync('infra/secrets/worker_database_url',`postgresql
 compose('build','--quiet');const secret=compose('run','--rm','--no-deps','-T','backup','age-keygen'),open=/age1\w+/.exec(secret)[0];write(open)
 const keys=mkdtempSync(join(tmpdir(),'crm-key-'));writeFileSync(join(keys,'key'),secret);chmodSync(keys,0o755);chmodSync(join(keys,'key'),0o644)
 step('Images built');compose('up','-d')
-await until('A healthy start with a first backup',()=>health()==='ok 200',90);step('Web, worker and first backup are healthy')
+await until('A warning about missing limits, after the first backup',()=>health()==='limits 503',90);db(readFileSync('infra/limits.sql','utf8'));await until('A healthy start',()=>health()==='ok 200');step('Web, worker and first backup are healthy')
 
 const headers=curl('app.localhost','/','-D','-','-o','/dev/null').toLowerCase()
 for(const line of ['strict-transport-security: max-age=31536000',"frame-ancestors 'none'",'x-content-type-options: nosniff','referrer-policy: no-referrer'])assert.ok(headers.includes(line),line)
@@ -67,7 +67,7 @@ const say=text=>db(`select crm_fake.ingest('${line}',gen_random_uuid(),'${contac
 const chats=async who=>(await ok(who.rpc('chat_list',{workspace,show:'open',words:'',amount:50,chosen:null,person:null}))).chats
 const talk=async(who,text)=>{
  const [chat]=await until('The chat',async()=>{const list=await chats(who);return list.length&&list}),thread=chat.thread_id,request=randomUUID()
- await ok(who.rpc('demo_reply',{workspace,thread,request,message:text}))
+ assert.equal(await ok(who.rpc('demo_reply',{workspace,thread,request,message:text})),'queued')
  await until('The practice reply',async()=>(await ok(who.rpc('demo_thread',{workspace,thread}))).items.find(i=>i.id===request)?.state==='sent')
 }
 say('Synthetic question');await talk(owner,'Synthetic answer');step('The worker delivered a practice reply')
