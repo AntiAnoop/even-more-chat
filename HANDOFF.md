@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop after PR 52, plus migration 054. The full story is in docs/BUILD_LOG.md.
+- **Based on:** develop after PR 56, plus the Android test app. The full story is in docs/BUILD_LOG.md.
 - **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -59,6 +59,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Automations on chosen days (migration 052): `crm_fake.schedule_events` runs in every `runAutomations` round. One event per lead, automation and day, in the workspace's time zone, at most 200 leads, up to three hours late.
 - Rights for one person (migration 053): `sees_all`, `may_export`, `may_campaign` on `memberships`, set only through `set_right`. Who sees a lead is decided in `visible_lead`, `full_workspaces`, `seen_assignees`, `sender_allowed` and `member_sees`: change them together. `require_marketer` means campaigns, templates and automations; other manager tools use `require_lead_manager`.
 - `npm run demo` adds phone numbers, permissions, a template, saved replies and a PDF through `showcase`. Browser tests start without them.
+- Android test app: `mobile/Connect.tsx` exists only when built with `EXPO_PUBLIC_PHONE_TEST=1`. It accepts private home-network addresses only (`mobile/address.ts`). `mobile/phone-test.mjs` allows plain http for that build alone, and it is signed with Expo's public debug key: never publish it. `npm run demo:phone` opens the demo, which accepts any password, to the whole Wi-Fi, so keep it to made-up data.
 - Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
 - Leaving the app: the open workspace stays in memory behind a cover (`Activity` in `shared/Root.tsx`), its timers stop, and access is checked again before it shows. So never write "is this still mounted" flags that an effect cleanup sets. Offline, 15 idle minutes, sign-out or lost access still remove everything, drafts included. `tests/demo-away.mjs` covers this.
 - Drafts (`shared/drafts.ts`): only the person's own unsent words, in memory. Dropped on sign-out, workspace switch, 15 idle minutes or losing the workspace. Never store customer data there or write it to disk.

@@ -4,6 +4,8 @@ Use synthetic data only. No Meta connection. Two local modes exist: a no-login d
 
 New here? [What was built, and how](docs/BUILD_LOG.md). To look around, run `npm run demo` and open http://127.0.0.1:5173.
 
+On an Android phone: put the app file from the latest "Android test app" run on GitHub at `local-data/crm-test.apk`, run `npm run demo:phone`, and follow the address it prints. Phone and computer must share the same Wi-Fi. Made-up data only.
+
 ## Run locally
 
 Use Node 26.13.1 as tested. In PowerShell from the extracted folder run
