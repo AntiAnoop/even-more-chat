@@ -130,9 +130,9 @@ end $function$;
 create trigger open_only_change before update of name,code,description,price,sale,link,shown,photo on public.products for each row execute function public.refuse_closed();
 create trigger open_only_change before update of title,shown on crm_fake.assistant_entries for each row execute function public.refuse_closed();
 create trigger open_only_change before update of brand on crm_fake.assistant_settings for each row execute function public.refuse_closed();
--- As 037, with what became of the answer about permission, so a person's file is complete.
+-- As 039, with what became of the answer about permission, so a person's file is complete.
 create or replace function crm_fake.ads_of(w uuid,lead uuid) returns jsonb language sql stable set search_path='' as $$
- select coalesce(jsonb_agg(jsonb_build_object('at',a.submitted_at,'form',f.name,'campaign',a.campaign,'adset',a.adset,'ad',a.ad,'permission',a.permission) order by a.submitted_at desc,a.leadgen),'[]')
- from crm_fake.ad_leads a join crm_fake.ad_forms f on f.tenant_id=a.tenant_id and f.id=a.form_id where a.tenant_id=w and a.lead_id=lead
+ select coalesce(jsonb_agg(jsonb_build_object('at',a.submitted_at,'form',coalesce(f.name,'WhatsApp chat'),'campaign',a.campaign,'adset',a.adset,'ad',a.ad,'permission',a.permission) order by a.submitted_at desc,a.leadgen),'[]')
+ from crm_fake.ad_leads a left join crm_fake.ad_forms f on f.tenant_id=a.tenant_id and f.id=a.form_id where a.tenant_id=w and a.lead_id=lead
 $$;
 revoke all on all functions in schema crm_fake from public,anon,authenticated;
