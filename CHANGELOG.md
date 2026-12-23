@@ -63,3 +63,4 @@ Fixed after an audit: STOP now follows the phone number everywhere, rights stay 
 Fixed: chatbots answer two quick messages correctly, turned-off chatbots no longer block the new one, merging keeps the agent, and wrong Indian phone numbers are refused.
 Delete your own account.
 Package for a real server with health checks, encrypted backups and a tested restore. Not deployed. Draft privacy, terms and delete-account pages.
+A lost connection no longer closes the workspace, a chat or a form. The app asks before you leave typed work unsaved, and the browser's Back button goes back one page.
