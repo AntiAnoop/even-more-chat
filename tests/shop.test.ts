@@ -132,7 +132,7 @@ test('orders add up, move only sensibly and take stock once',async()=>{
  const pay=async(to:string|null)=>call(agent,'mark_order_paid($1,$2,$3,$4)',[w,two,(await get(two)).version,to]);await pay('cod');await pay('cod');await pay('paid');await assert.rejects(pay('card'),invalid);await assert.rejects(pay(null),invalid)
  const send=async(tracking:string|null,courier='Post')=>call(agent,'save_delivery($1,$2,$3,$4,$5,$6,$7)',[w,two,(await get(two)).version,'New road','Ring twice',courier,tracking])
  for(const bad of ['http://x.example.com','https://example.com/'+'x'.repeat(200)])await assert.rejects(send(bad),invalid);await assert.rejects(send(null,'x'.repeat(61)),invalid);await send('https://example.com/t/1');await send('https://example.com/t/1')
- now=await get(two);assert.deepEqual(now.events.map(e=>[e.kind,e.detail,e.by]),[['delivery',null,agent],['paid','paid',agent],['paid','cod',agent],['made','new',owner]])
+ now=await get(two);assert.deepEqual(now.events.map(e=>[e.kind,e.detail,e.by]),[['delivery',null,agent],['paid','paid',agent],['paid','cod',agent],['made','new','You']])
  const activity=(await rows<{body:string}>("select body from public.lead_activity where lead_id=$1 and body like '%#%' order by at",[mira.id])).map(r=>r.body);assert.deepEqual(activity.slice(0,4),['Order added: #1001','Order confirmed: #1001','Order added: #1002','Order packed: #1001'])
  // An agent sees only orders of their own leads.
  await db.transaction(async tx=>{await tx.query("select set_config('app.uid',$1,true)",[ids[owner]]);await tx.query('update public.leads set assigned=null where id=$1',[mira.id])})

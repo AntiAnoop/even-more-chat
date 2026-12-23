@@ -15,7 +15,11 @@ create index ad_leads_refused on crm_fake.ad_leads(tenant_id,refused_by) where r
 create or replace function crm_fake.release_ad_leads() returns trigger language plpgsql security definer set search_path='' as $$
 declare kept uuid:=nullif(current_setting('crm.merging',true),'')::uuid;
 begin
- update crm_fake.ad_leads set lead_id=kept,refused_by=case when kept is not null then refused_by end where tenant_id=old.tenant_id and lead_id=old.id;
+ update crm_fake.ad_leads set lead_id=kept where tenant_id=old.tenant_id and lead_id=old.id;
+ -- A no belongs to the number. It stays while anybody else here has that number.
+ if kept is null and old.phone is not null and not exists(select from public.leads l where l.tenant_id=old.tenant_id and l.phone=old.phone and l.id<>old.id) then
+   update crm_fake.ad_leads set refused_by=null where tenant_id=old.tenant_id and refused_by=crm_fake.number_digest(old.tenant_id,old.phone);
+ end if;
  return old;
 end $$;
 
@@ -84,7 +88,7 @@ CREATE OR REPLACE FUNCTION crm_fake.receive_ad_lead(w uuid, form uuid, submissio
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-declare f crm_fake.ad_forms; target uuid; result text; why text; agent uuid; clean text:=btrim(person); dial text:=nullif(btrim(number),''); extra jsonb:='{}'; lost boolean:=false; verdict text;
+declare f crm_fake.ad_forms; target uuid; result text; why text; agent uuid; clean text:=btrim(person); dial text:=nullif(btrim(number),''); extra jsonb:='{}'; lost boolean:=false; verdict text; asked uuid;
 begin
  -- Shared with the lead API, so two arrivals cannot add the same phone twice.
  perform pg_advisory_xact_lock(hashtextextended(w::text,914));
@@ -113,7 +117,13 @@ begin
    end if;
  end if;
  if lost and why is null then why:='answers_skipped'; end if;
- if result<>'refused' then verdict:=crm_fake.form_consent(w,f,target,dial,submission,replies,at); end if;
+ if result<>'refused' then verdict:=crm_fake.form_consent(w,f,target,dial,submission,replies,at);
+ -- Nothing else of a refused submission counts, but a no for a real number always does. A yes never does.
+ elsif dial ~ '^[+][1-9][0-9]{7,14}$' and crm_fake.form_answer(f.permission,replies)='other' then
+   perform 1 from public.leads l where l.tenant_id=w and l.phone=dial order by l.id for update;
+   select l.id into asked from public.leads l where l.tenant_id=w and l.phone=dial order by l.created_at,l.id limit 1;
+   verdict:=case when found then crm_fake.form_consent(w,f,asked,dial,submission,replies,at) else 'declined' end;
+ end if;
  insert into crm_fake.ad_leads(tenant_id,leadgen,form_id,form_version,lead_id,campaign_id,campaign,adset_id,adset,ad_id,ad,state,reason,submitted_at,permission,refused_by)
  values(w,submission,form,f.version,target,origin->>'campaign_id',left(origin->>'campaign',200),origin->>'adset_id',left(origin->>'adset',200),origin->>'ad_id',left(origin->>'ad',200),result,why,at,verdict,
   case when verdict<>'given' and crm_fake.form_answer(f.permission,replies)='other' then crm_fake.number_digest(w,dial) end);

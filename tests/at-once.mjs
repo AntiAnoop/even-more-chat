@@ -185,6 +185,16 @@ test('one ad form submission counts once, and a decision made at the same moment
  }
  await sound(db)
 })
+test('changes to many leads at once and arrivals for the same people never block each other',async t=>{
+ const db=await fresh(t),ad=await adForm(db),phones=Array.from({length:12},(_,i)=>'+9198777'+String(10000+i))
+ for(let i=0;i<60;i++)await lead(db,'Many '+i,phones[i%12],i%2?agent:null)
+ const stages=async n=>{const now=(await db.query('select p.id,p.name,p.outcome from public.pipeline_stages p where p.tenant_id=$1 order by p.position',[w])).rows,first=now[0];return db.call(owner,'save_pipeline($1,$2,$3,$4)',[w,await db.one('select crm_version v from public.tenants where id=$1',[w]),JSON.stringify([...now.slice(1),{name:'Fresh '+n,outcome:first.outcome}]),now[1].name])}
+ for(let i=0;i<20;i++){
+  const r=await together(8,n=>n===0?stages(i):n===1?db.call(owner,'set_access($1,$2,$3,$4)',[w,ids[agent],'agent','north']):ad.arrive(`many-${i}-${n}`,phones[(i+n)%12],n%2?'Yes':'No',n))
+  assert.deepEqual(r.filter(x=>x.code==='40P01'||x.code&&!['P0001','22023','23503'].includes(x.code)),[])
+ }
+ await sound(db)
+})
 test('merging and erasing never lose or revive what others add at that moment',async t=>{
  const db=await fresh(t),lost=[]
  for(let i=0;i<20;i++){

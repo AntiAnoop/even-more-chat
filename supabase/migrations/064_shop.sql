@@ -379,7 +379,7 @@ begin
  return jsonb_build_object('id',o.id,'number',o.number,'version',o.version,'lead_id',o.lead_id,'lead_name',l.name,'state',o.state,'paid',o.paid,'delivery',o.delivery,'discount',o.discount,'subtotal',o.subtotal,'total',o.total,
   'address',o.address,'note',o.note,'courier',o.courier,'tracking',o.tracking,'external',o.external,'created_at',o.created_at,'moves',crm_fake.order_moves(o.state),
   'lines',(select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'product_id',x.product_id,'name',x.name,'code',x.code,'price',x.price,'quantity',x.quantity,'sum',x.price*x.quantity,'taken',x.taken>0) order by x.place),'[]') from public.order_lines x where x.tenant_id=workspace and x.order_id=o.id),
-  'events',(select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'at',e.at,'kind',e.kind,'detail',e.detail,'by',(select u.email from auth.users u where u.id=e.actor)) order by e.seq desc),'[]')
+  'events',(select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'at',e.at,'kind',e.kind,'detail',e.detail,'by',case when e.actor=auth.uid() then 'You' when e.actor is not null then coalesce((select u.email::text from auth.users u where u.id=e.actor and exists(select from public.memberships m where m.tenant_id=workspace and m.user_id=auth.uid() and m.active and m.role='owner')),'Teammate') end) order by e.seq desc),'[]')
     from (select * from public.order_events y where y.tenant_id=workspace and y.order_id=o.id order by y.seq desc limit 100) e));
 end $$;
 -- Whom an order from this chat is for.
@@ -483,9 +483,9 @@ begin
  perform 1 from public.leads l where l.tenant_id=w and l.phone=dial order by l.id for update;
  select l.id into target from public.leads l where l.tenant_id=w and l.phone=dial order by l.created_at,l.id limit 1;
  if not found then target:=public.stable_id(source::text||':person'); insert into public.leads(tenant_id,id,name,phone,source) values(w,target,btrim(person),dial,'Online shop'); end if;
- if updates and length(proof) between 3 and 300 and public.consent_state(w,target) not in ('stopped','granted')
-   and not exists(select from public.consent_events e where e.tenant_id=w and (e.phone=dial or (e.phone is null and e.lead_id=target)) and coalesce(e.said_at,e.at)>=least(shop_person.at,clock_timestamp()))
-   and not exists(select from crm_fake.ad_leads a where a.tenant_id=w and a.refused_by=crm_fake.number_digest(w,dial) and least(a.submitted_at,a.received_at)>=least(shop_person.at,clock_timestamp())) then
+ -- A shop repeats its old tick with every order, so it can only fill in what nobody has decided yet. It never undoes a no.
+ if updates and length(proof) between 3 and 300 and public.consent_state(w,target)='unknown'
+   and not exists(select from crm_fake.ad_leads a where a.tenant_id=w and a.refused_by=crm_fake.number_digest(w,dial)) then
    insert into public.consent_events(tenant_id,id,lead_id,phone,action,evidence,source,said_at) values(w,public.stable_id(source::text||':consent'),target,dial,'granted',proof,'shop',least(shop_person.at,clock_timestamp())) on conflict do nothing;
    if found then insert into public.lead_activity(tenant_id,lead_id,kind,body) values(w,target,'consent','Marketing consent recorded: '||proof); end if;
  end if;

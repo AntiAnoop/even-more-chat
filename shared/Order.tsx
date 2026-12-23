@@ -116,7 +116,7 @@ export function OrderView({client,workspace,id,writer,denied,changed}:Shop & {id
  <Card><Row between><Heading>Delivery</Heading>{writer&&<Tap tone="quiet" label="Edit" hint="Edit delivery" disabled={busy} press={()=>edit('delivery')}/>}</Row>
  {!o.address&&!o.courier&&!o.tracking&&!o.note&&<Muted>No address, courier or tracking link yet.</Muted>}
  {([['Address',o.address],['Courier',o.courier],['Tracking link',o.tracking],['Note for your team',o.note]] as const).map(([label,value])=>!!value&&<View key={label} style={{gap:2}}><Muted>{label}</Muted><Body raw>{value}</Body></View>)}</Card>}
- <Card><Heading>History</Heading>{o.events.map(e=><View key={e.id}><Body raw>{eventText(e)}</Body><Muted raw>{[day(e.at),e.by].filter(Boolean).join(' · ')}</Muted></View>)}</Card></>
+ <Card><Heading>History</Heading>{o.events.map(e=><View key={e.id}><Body raw>{eventText(e)}</Body><Muted raw>{[day(e.at),e.by==='You'||e.by==='Teammate'?say(e.by):e.by].filter(Boolean).join(' · ')}</Muted></View>)}</Card></>
 }
 function Delivery({o,busy,close,save}:{o:Order,busy:boolean,close:()=>void,save:(v:Record<string,unknown>)=>Promise<void>}){
  const [address,place]=useState(o.address),[courier,by]=useState(o.courier),[tracking,link]=useState(o.tracking??''),[note,write]=useState(o.note)

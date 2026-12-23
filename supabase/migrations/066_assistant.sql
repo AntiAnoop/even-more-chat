@@ -454,6 +454,8 @@ end $$;
 -- Questions, answers and summaries are about a person. They follow the chat when leads are merged, and go when the person is erased.
 create function crm_fake.forget_assistant() returns trigger language plpgsql security definer set search_path='' as $$
 begin
+ -- In the order of their IDs, as everywhere else, so two of these never block each other.
+ perform 1 from crm_fake.assistant_requests q where q.tenant_id=new.tenant_id and q.thread_id=new.id order by q.id for update;
  delete from crm_fake.assistant_requests where tenant_id=new.tenant_id and thread_id=new.id;
  return new;
 end $$;
@@ -466,7 +468,7 @@ create or replace function crm_fake.tidy_assistant() returns integer language pl
 declare n integer;
 begin
  delete from crm_fake.assistant_requests q where (q.tenant_id,q.id) in (select x.tenant_id,x.id from public.tenants t join crm_fake.assistant_requests x on x.tenant_id=t.id
-   where x.about_at<clock_timestamp()-make_interval(days=>t.keep_days) or x.kind='test' and x.created_at<clock_timestamp()-interval '1 day' limit 500);
+   where x.about_at<clock_timestamp()-make_interval(days=>t.keep_days) or x.kind='test' and x.created_at<clock_timestamp()-interval '1 day' order by x.id limit 500 for update of x skip locked);
  get diagnostics n=row_count;
  return n;
 end $$;
