@@ -17,10 +17,13 @@ export const step=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('assign'),agent:z.string(),free:z.boolean()}),
  z.object({...base,type:z.literal('handoff')})])
 export type Step=z.infer<typeof step>
-export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due']),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional()}),steps:z.array(step)})
+export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule']),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
 export type Graph=z.infer<typeof graph>
 export const workflows=z.array(z.object({id:z.uuid(),name:z.string(),draft:graph,enabled:z.boolean(),published:z.number(),version:z.number(),mine:z.boolean(),changed:z.boolean(),counts:z.record(z.string(),z.number()),
  recent:z.array(z.object({id:z.uuid(),state:z.string(),reason:z.string().nullable(),started_at:z.string(),lead_name:z.string().nullable(),log:z.array(z.string())}))}))
+// Monday is 1, as in the database.
+export const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] as const
+export const hourName=(h:number)=>`${h%12||12} ${h<12?'am':'pm'}`
 export type Workflow=z.infer<typeof workflows>[number]
 export const trial=z.object({end:z.string(),trace:z.array(z.object({step:z.number(),type:z.string(),text:z.string().nullable()}))})
 export const stepNames:Record<Step['type'],string>={message:'Send message',template:'Send template',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',assign:'Give to agent',handoff:'Hand to a person'}
@@ -38,6 +41,7 @@ export function problems(g:Graph,approved:Template[]=[]){
  if(!g.steps.length)found.push('Add at least one step.')
  if(g.trigger.type==='stage'&&!g.trigger.stage)found.push('Choose the stage that starts this.')
  if(g.trigger.type==='tag'&&!g.trigger.tag?.trim())found.push('Write the tag that starts this.')
+ if(g.trigger.type==='schedule'&&!g.trigger.days?.length)found.push('Choose at least one day.')
  g.steps.forEach((s,i)=>{
    const say=(text:string)=>found.push(`Step ${i+1}: ${text}`)
    if((s.type==='message'||s.type==='ask')&&!s.text.trim())say('write the message.')
@@ -72,4 +76,5 @@ export const recipes:Record<string,{name:string,graph:Graph}>={
    {id:'s4',type:'tag',tag:'visit'},{id:'s5',type:'message',text:'Please tell us a day that suits you and we will confirm.'},{id:'s6',type:'handoff'}]}},
  'After hours':{name:'After hours reply',graph:{trigger:{type:'inbound',keyword:''},steps:[
    {id:'s1',type:'condition',test:'hours',value:'9-18',yes:'end',no:'next'},{id:'s2',type:'message',text:'Hello {{name}}, our office is closed now. We will reply after 9 am.'},{id:'s3',type:'handoff'}]}},
- 'Follow up after 2 days':{name:'Two day follow-up',graph:{trigger:{type:'created'},steps:[{id:'s1',type:'wait',minutes:2880},{id:'s2',type:'task',title:'Check in with this lead',days:0}]}}}
+ 'Follow up after 2 days':{name:'Two day follow-up',graph:{trigger:{type:'created'},steps:[{id:'s1',type:'wait',minutes:2880},{id:'s2',type:'task',title:'Check in with this lead',days:0}]}},
+ 'Every Monday':{name:'Monday check-in',graph:{trigger:{type:'schedule',days:[1],hour:10,tag:'weekly'},steps:[{id:'s1',type:'task',title:'Check in with this lead',days:0}]}}}

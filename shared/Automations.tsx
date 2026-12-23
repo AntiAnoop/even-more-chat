@@ -9,7 +9,7 @@ import FlowCanvas,{drawable} from './FlowCanvas'
 import {useBar,useWide} from './Shell'
 import StepForm,{TriggerForm} from './StepForm'
 import {staff,type Member} from './Team'
-import {endings,fresh,problems,reasons,recipes,stepId,stepNames,trial,without,workflows,type Graph,type Step} from './automation'
+import {endings,fresh,hourName,weekdays,problems,reasons,recipes,stepId,stepNames,trial,without,workflows,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
@@ -83,7 +83,7 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  const checks=steps.flatMap(s=>s.type==='condition'&&s.test==='field'&&s.field?[{key:s.field+':'+s.value,field:s.field,value:s.value}]:[]).filter((c,i,all)=>all.findIndex(x=>x.field===c.field)===i)
  const run=async(said:string[])=>{const r=await test(graph,said,Object.fromEntries(checks.filter(c=>fits[c.key]!==false).map(c=>[c.field!,c.value||'Example'])));if(r){reply(said);show(r)}}
  const asked=result?.end==='asking'?steps[(result.trace.at(-1)?.step??1)-1]:undefined
- const starts=trigger.type==='created'?'A lead is added':trigger.type==='due'?'A follow-up is due':trigger.type==='tag'?`The tag “${trigger.tag||'…'}” is added`:trigger.type==='stage'?'A lead reaches '+(config.stages.find(s=>s.id===trigger.stage)?.name??'a stage'):trigger.keyword?.trim()?`A customer writes “${trigger.keyword.trim()}”`:'A customer writes'
+ const starts=trigger.type==='schedule'?`${trigger.days?.length===7?'Every day':'Every '+(trigger.days?.map(d=>weekdays[d-1]).join(', ')||'…')} at ${hourName(trigger.hour??0)}`:trigger.type==='created'?'A lead is added':trigger.type==='due'?'A follow-up is due':trigger.type==='tag'?`The tag “${trigger.tag||'…'}” is added`:trigger.type==='stage'?'A lead reaches '+(config.stages.find(s=>s.id===trigger.stage)?.name??'a stage'):trigger.keyword?.trim()?`A customer writes “${trigger.keyword.trim()}”`:'A customer writes'
  const title=<Field label="Automation name" maxLength={80} editable={!busy} value={name} onChangeText={rename}/>
  const notes=issues.slice(0,5).map(p=><Muted key={p}>{p}</Muted>)
  const trying=<Card><Heading>Try it</Heading><Muted>This shows the path with a sample customer. Nothing is sent or saved.</Muted>
