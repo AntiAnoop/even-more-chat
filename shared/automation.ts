@@ -19,6 +19,8 @@ export const step=z.discriminatedUnion('type',[
 export type Step=z.infer<typeof step>
 export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule','form','cart','order']),form:z.string().optional(),status:z.string().optional(),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
 export type Graph=z.infer<typeof graph>
+export const adForms=z.array(z.object({id:z.uuid(),name:z.string()}))
+export type AdForm=z.infer<typeof adForms>[number]
 export const workflows=z.array(z.object({id:z.uuid(),name:z.string(),draft:graph,enabled:z.boolean(),published:z.number(),version:z.number(),mine:z.boolean(),changed:z.boolean(),counts:z.record(z.string(),z.number()),
  recent:z.array(z.object({id:z.uuid(),state:z.string(),reason:z.string().nullable(),started_at:z.string(),lead_name:z.string().nullable(),log:z.array(z.string())}))}))
 // Monday is 1, as in the database.

@@ -24,6 +24,10 @@ test('an owner can export or erase one lead, and STOP survives',async()=>{
  await call(agent,'add_task($1,$2,$3,$4,$5)',[w,mira,randomUUID(),'zebra-task',new Date().toISOString()])
  await call(agent,'record_consent($1,$2,$3,true,$4)',[w,mira,randomUUID(),'zebra-proof'])
  await call(agent,'demo_reply($1,$2,$3,$4)',[w,thread,randomUUID(),'zebra-reply'])
+ // The same person fills in an ad form and gives an answer about permission.
+ const form=randomUUID();await call(owner,"save_ad_form($1,$2,'Form',null,true,null,null,$3)",[w,form,JSON.stringify({question:'Offers?',answers:['Yes']})])
+ for(const [submission,said] of [['ad-1','Yes'],['ad-2','zebra-answer']])await db.query("select crm_fake.receive_ad_lead($1,$2,$3,'Mira Example',$4,clock_timestamp(),'{}',$5)",[w,form,submission,number,JSON.stringify({'Offers?':said})])
+ assert.equal(await consent(mira),'withdrawn');const print=(await db.query<{v:string}>('select crm_fake.number_digest($1,$2)::text v',[w,number])).rows[0].v;assert.deepEqual(await holding(print),['crm_fake.ad_leads'])
  for(const who of [manager,agent]){
    await assert.rejects(call(who,'export_lead($1,$2)',[w,mira]),{code:'42501'})
    await assert.rejects(call(who,'erase_lead($1,$2,$3)',[w,mira,await version(mira)]),{code:'42501'})
@@ -33,13 +37,13 @@ test('an owner can export or erase one lead, and STOP survives',async()=>{
  await simulatorRound(db)
  await assert.rejects(call(owner,'erase_lead($1,$2,$3)',[w,mira,99]),{code:'P0001'})
  const file=JSON.stringify(await call(owner,'export_lead($1,$2)',[w,mira]))
- for(const part of [number,'Mira Example','zebra-note','zebra-task','zebra-proof','zebra-reply','BBA admissions'])assert.ok(file.includes(part),part)
+ for(const part of [number,'Mira Example','zebra-note','zebra-task','zebra-proof','zebra-answer','zebra-reply','BBA admissions'])assert.ok(file.includes(part),part)
  assert.ok(!file.includes('Arjun'))
  assert.ok((await holding('zebra-')).length>=4)
  const others=(await db.query<{n:number}>("select count(*)::int n from crm_fake.inbound where body<>'[erased]'")).rows[0].n
  const mine=(await db.query<{n:number}>('select count(*)::int n from crm_fake.messages where thread_id=$1',[thread])).rows[0].n
  await call(owner,'erase_lead($1,$2,$3)',[w,mira,await version(mira)])
- for(const part of ['zebra-',number,'Mira Example'])assert.deepEqual(await holding(part),[],part)
+ for(const part of ['zebra-',number,'Mira Example',print])assert.deepEqual(await holding(part),[],part)
  // Only IDs remain: the tombstone and the owner's history.
  assert.deepEqual(await holding(mira),['crm_fake.erased_leads','public.access_history'])
  assert.equal((await db.query<{n:number}>("select count(*)::int n from crm_fake.inbound where body<>'[erased]'")).rows[0].n,others-mine)
