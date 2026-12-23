@@ -107,6 +107,7 @@ AS $function$
 declare paused boolean;
 begin
  perform public.require_workspace_owner(workspace);
+ if not pending then perform 1 from crm_fake.numbers where tenant_id=workspace order by phone for update; end if;
  if pending then
    update public.agent_invites set cancelled_at=now() where tenant_id=workspace and id=target
     and cancelled_at is null and consumed_at is null;

@@ -7,4 +7,3 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
   backup:
     extra_hosts: ["host.docker.internal:host-gateway"]
-    environment: {PGSSLMODE: disable}

@@ -6,6 +6,8 @@ language plpgsql security definer set search_path='' as $$
 declare me uuid:=auth.uid(); address text; w uuid;
 begin
  if me is null or not public.verified_member() then raise insufficient_privilege; end if;
+ -- The usual order: an automation holds the phone line while it gives somebody a lead.
+ perform 1 from crm_fake.numbers n where n.tenant_id in (select m.tenant_id from public.memberships m where m.user_id=me) order by n.tenant_id,n.phone for update;
  select lower(u.email) into address from auth.users u where u.id=me for update;
  if address is null or lower(btrim(coalesce(typed,'')))<>address then raise invalid_parameter_value; end if;
  if exists(select from crm_fake.operators o where o.user_id=me) then raise exception 'operator_account'; end if;

@@ -21,6 +21,13 @@ export function site(env:Record<string,string|undefined>):Site|null{
  if(reviewed&&!/^\d{4}-\d\d-\d\d$/.test(reviewed))throw Error('VITE_LEGAL_REVIEWED_ON must be a date such as 2027-01-31')
  return {url:url.origin,key:publicKey(need(env.VITE_SUPABASE_PUBLISHABLE_KEY,'VITE_SUPABASE_PUBLISHABLE_KEY')),name,contact,business:need(env.VITE_BUSINESS_NAME,'VITE_BUSINESS_NAME'),address:env.VITE_BUSINESS_ADDRESS?.trim()??'',reviewed}
 }
+// The same checks for a store build of the phone app. Expo asks for them before it builds (app.config.js).
+export function app(env:Record<string,string|undefined>){
+ if(env.EXPO_PUBLIC_PHONE_TEST==='1'||!env.EXPO_PUBLIC_SUPABASE_URL&&!env.EXPO_PUBLIC_APP_NAME&&!env.EXPO_PUBLIC_SITE_URL)return
+ site({VITE_SUPABASE_URL:need(env.EXPO_PUBLIC_SUPABASE_URL,'EXPO_PUBLIC_SUPABASE_URL'),VITE_SUPABASE_PUBLISHABLE_KEY:env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  VITE_APP_NAME:env.EXPO_PUBLIC_APP_NAME,VITE_CONTACT_EMAIL:'not-used@example.com',VITE_BUSINESS_NAME:'not used'})
+ if(!/^https:\/\/[^\s/]+\/?$/.test(env.EXPO_PUBLIC_SITE_URL??''))throw Error('EXPO_PUBLIC_SITE_URL must look like https://app.example.com')
+}
 export const safe=(text:string)=>text.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`)
 // The page may only talk to the chosen server.
 export function lockTo(html:string,s:Site){

@@ -26,7 +26,7 @@ Every step marked **Owner** costs money, accepts terms or handles a password. A 
    - SMTP: your own service. Reset-password e-mail: paste `supabase/templates/recovery.html`, subject "Your password reset code"
    - Lower the rate limits for sign-in, codes and e-mails (K-020)
 4. Under API: only the `public` schema is exposed. Never add `crm_fake`.
-5. In the SQL editor, give the two service accounts long random passwords. They already exist, but cannot sign in without one:
+5. In the SQL editor, give the two service accounts long random passwords of **letters and digits only** (other characters can break the worker's address). They already exist, but cannot sign in without one:
    `alter role crm_worker login password '…'; alter role crm_backup login password '…';`
 6. Still in the SQL editor, run `infra/limits.sql`. Without daily limits every message is refused.
 7. Create your own account in the app after step 3, turn on the authenticator, then make it the operator as docs/api.md describes.
@@ -39,7 +39,7 @@ On your **own computer**, not on the server: `age-keygen -o crm-backup-key.txt` 
 2. `git clone` the repository, `git switch main`, `cd infra`
 3. `cp settings.example .env` and fill it in. Nothing in it is secret.
 4. `mkdir -m 700 secrets` and add three files, readable inside (`chmod 444 secrets/*`):
-   - `worker_database_url`: `postgresql://crm_worker:PASSWORD@HOST:5432/postgres`. Use the direct or the **session** connection, not the transaction pooler. With the pooler the user is `crm_worker.PROJECT`.
+   - `worker_database_url`: `postgresql://crm_worker:PASSWORD@HOST:5432/postgres`. Use the **session pooler** from Supabase's Connect page (port 5432), here and in `.env`. Its user names are `crm_worker.PROJECT` and `crm_backup.PROJECT`. The direct address usually needs IPv6, and the transaction pooler does not work.
    - `backup_database_password`: only the password of `crm_backup`
    - `database_ca`: the certificate from Supabase's database settings
 5. `sudo install -d -o 70 -g 70 -m 700 backups`
@@ -52,7 +52,7 @@ After about two minutes `https://app.example.com/healthz` answers `ok`. Until th
 - `/privacy`, `/terms` and `/delete-account` open, with the right name and address
 - Do one restore (below) into a second, empty project
 - Ask an uptime service to call `/healthz` every five minutes and alert you
-- Copy `infra/backups` to another place every day, not at the same company as the server. That copy is **not automatic yet**
+- Copy `infra/backups` to another place every day, not at the same company as the server. That copy is **not automatic yet**. Delete copies older than 35 days there too, because the privacy page promises it
 
 ## What `/healthz` means
 | Answer | Meaning | Do this |
@@ -78,10 +78,15 @@ Logs hold times and codes only, never customer data.
 ## Restore
 Only into a new, empty Supabase project. The script refuses any other.
 1. Create the project as in step 1, but **do not** push migrations. The backup brings them.
-2. On a computer you trust, in `infra`, with the backup, its `.sha256` file and the private key in one folder:
+2. On a computer you trust, with Docker and this repository, make a folder `work` that only you can open (`mkdir -m 700 work`). Put in it, owned by you: the backup, its `.sha256` file, `crm-backup-key.txt`, the new project's certificate as `ca.crt`, and its database password in a file `password`. Leave free space for the opened backup. Then:
    ```
-   docker compose run --rm --no-deps -e PGHOST=… -e PGUSER=postgres -e PGPASSWORD_FILE=/work/password -v "$PWD/work:/work:ro" backup sh /usr/local/bin/restore.sh /work/FILE.dump.age /work/crm-backup-key.txt
+   docker build -f infra/Dockerfile --target backup -t crm-backup .
+   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/work:/work" \
+     -e PGHOST=HOST -e PGPORT=5432 -e PGDATABASE=postgres -e PGUSER=postgres.NEWPROJECT \
+     -e PGPASSWORD_FILE=/work/password -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/work/ca.crt \
+     crm-backup sh /usr/local/bin/restore.sh /work/FILE.dump.age /work/crm-backup-key.txt
    ```
+   Delete the folder `work` afterwards.
 3. Give `crm_worker` and `crm_backup` new passwords, change `infra/.env` and the secrets to the new project, then `docker compose up -d --build`.
 4. Everybody signs in again. Passwords and authenticators stay the same.
 
@@ -93,4 +98,4 @@ Only into a new, empty Supabase project. The script refuses any other.
 - **Personal data may have been seen by others:** stop the worker, keep the logs, write down times, and ask a lawyer the same day about the duty to report.
 
 ## Android and iPhone
-A store build names the server while building: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_APP_NAME` and `EXPO_PUBLIC_SITE_URL`. The store also asks for the privacy and delete-account addresses above. The app name, icon, signing key and store account are still to be chosen by the owner. Never publish the test app.
+A store build names the server while building: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_APP_NAME` and `EXPO_PUBLIC_SITE_URL`. The build stops when one is missing or wrong. The store also asks for the privacy and delete-account addresses above. The app name, icon, signing key and store account are still to be chosen by the owner. Never publish the test app.

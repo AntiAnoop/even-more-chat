@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {demoDatabase,showcase,people} from '../server/demo.ts'
-import {lockTo,publicKey,site} from '../web/site.ts'
+import {app,lockTo,publicKey,site} from '../web/site.ts'
 import {pages} from '../web/pages.ts'
 import {readFileSync} from 'node:fs'
 
@@ -24,6 +24,10 @@ test('somebody can delete their own account, and nobody else is touched',async()
 const anon='x.'+btoa('{"role":"anon"}')+'.y',env={VITE_SUPABASE_URL:'https://crm.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:anon,VITE_APP_NAME:'Relay <b>',VITE_BUSINESS_NAME:'Demo & Co',VITE_CONTACT_EMAIL:'help@example.com'}
 test('a build for a real server refuses unclear settings and secret keys',()=>{
  assert.equal(site({}),null)
+ // The phone app follows the same rules.
+ const phone={EXPO_PUBLIC_SUPABASE_URL:'https://a.supabase.co',EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_x',EXPO_PUBLIC_APP_NAME:'My CRM',EXPO_PUBLIC_SITE_URL:'https://app.example.com'}
+ app({});app(phone)
+ for(const wrong of [{EXPO_PUBLIC_SUPABASE_URL:'http://a.co'},{EXPO_PUBLIC_SUPABASE_URL:undefined},{EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_secret_x'},{EXPO_PUBLIC_APP_NAME:undefined},{EXPO_PUBLIC_SITE_URL:'http://app.example.com'}])assert.throws(()=>app({...phone,...wrong}))
  for(const wrong of [{VITE_SUPABASE_URL:'http://crm.supabase.co'},{VITE_SUPABASE_URL:'https://a.co/path'},{VITE_SUPABASE_URL:'https://u:p@a.co'},{VITE_APP_NAME:'WhatsApp CRM'},{VITE_APP_NAME:' '},{VITE_CONTACT_EMAIL:'nobody'},{VITE_BUSINESS_NAME:''},{VITE_LEGAL_REVIEWED_ON:'soon'},{VITE_SUPABASE_PUBLISHABLE_KEY:''}])assert.throws(()=>site({...env,...wrong}))
  for(const secret of ['sb_secret_abc','x.'+btoa('{"role":"service_role"}')+'.y','anything'])assert.throws(()=>publicKey(secret),/never a secret/)
  assert.equal(publicKey('sb_publishable_abc'),'sb_publishable_abc')

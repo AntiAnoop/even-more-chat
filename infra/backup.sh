@@ -33,6 +33,7 @@ if [ "${1:-}" = once ]; then once; exit; fi
 if [ "${1:-}" = tidy ]; then tidy; exit; fi
 trap 'exit 0' TERM INT
 while :; do
-  if once; then tidy; rest=$every; else echo 'backup failed, trying again in ten minutes'; rest=600; fi
+  # A new shell, because inside an "if" a function would carry on after an error.
+  if sh "$0" once; then tidy; rest=$every; else echo 'backup failed, trying again in ten minutes'; rest=600; fi
   sleep "$rest" & wait $!
 done
