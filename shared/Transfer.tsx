@@ -8,6 +8,7 @@ import {TOO_BIG,pickFile,saveFile} from './files'
 import {leadCount,loadConfig,phone,requestId,type Config} from './crm'
 import {parseCsv,toCsv} from './csv'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap} from './ui'
+import {fill,say} from './say'
 
 const reasons:Record<string,string>={duplicate:'Phone number already belongs to a lead',repeated:'Same phone number appears earlier in the file',bad_name:'Name is missing or too long',bad_phone:'Phone number is not valid',bad_details:'A tag, source or custom field value is not valid'}
 const outcome=z.object({ready:z.number(),rows:z.array(z.string())})
@@ -79,8 +80,8 @@ function Import({client,workspace,denied,config,agents}:Scope & {config:Config,a
  <Field label="Or paste CSV text" placeholder={'Name,Phone\nMira Example,98765 43210'} multiline autoCapitalize="none" value={text} onChangeText={edit} style={{minHeight:120,textAlignVertical:'top'}}/>
  <Tap label="Continue" hint="Continue with pasted text" disabled={busy||!text.trim()} press={()=>read(text)}/></>:<>
  <Body>{`${table.length===2?'1 row':table.length-1+' rows'} found. Match each column.`}</Body>
- {table[0].map((header,i)=><View key={i} style={{gap:6}}><Body strong>{header||'Column '+(i+1)}</Body><Muted lines={1}>{'Example: '+(table[1][i]||'empty')}</Muted>
- <Row>{targets.map(([id,label])=><Tap key={id} label={label} hint={(header||'Column '+(i+1))+' is '+label} selected={map[i]===id} disabled={busy||(!!id&&map[i]!==id&&map.includes(id))} press={()=>{set(map.map((m,n)=>n===i?id:m));reset()}}/>)}</Row></View>)}
+ {table[0].map((header,i)=><View key={i} style={{gap:6}}><Body strong raw>{header||say('Column '+(i+1))}</Body><Muted lines={1}>{'Example: '+(table[1][i]||say('empty'))}</Muted>
+ <Row>{targets.map(([id,label])=><Tap key={id} label={label} hint={fill('* is *',header||say('Column '+(i+1)),say(label))} selected={map[i]===id} disabled={busy||(!!id&&map[i]!==id&&map.includes(id))} press={()=>{set(map.map((m,n)=>n===i?id:m));reset()}}/>)}</Row></View>)}
  <Body strong>Assign to</Body><Row>{agents.map(m=><Tap raw key={m.member_id} label={m.address} hint={'Assign import to '+m.address} selected={agent===m.member_id} disabled={busy} press={()=>{pick(m.member_id);reset()}}/>)}<Tap label="Nobody yet" selected={!agent} disabled={busy} press={()=>{pick('');reset()}}/></Row>
  {!map.includes('name')&&<Muted>Choose which column holds the name.</Muted>}
  {!!problem&&<Notice>{problem}</Notice>}{changed&&<Notice tone="warn">You changed something. Check the rows again to import.</Notice>}
@@ -88,7 +89,7 @@ function Import({client,workspace,denied,config,agents}:Scope & {config:Config,a
  <Row>{preview?<Tap tone="primary" label={preview.ready?'Import '+leadCount(preview.ready):'Nothing to import'} disabled={busy||!preview.ready} press={()=>void send(true)}/>:<Tap tone="primary" label={busy?'Checking…':'Check rows'} disabled={busy||!map.includes('name')} press={()=>void send(false)}/>}
  <Tap label="Start again" disabled={busy} press={()=>{load(null);show(null);note(false);request.current=requestId()}}/></Row>
  {preview&&<><Notice tone="warn">{`${preview.ready} ready to import. ${problems.length} will be skipped.${preview.ready?' Press Import to add them.':''}`}</Notice>
- {problems.slice(0,20).map(([i,r])=><Muted key={i}>{`Row ${i+2}: ${reasons[r]??'Not valid'}`}</Muted>)}{problems.length>20&&<Muted>{`And ${problems.length-20} more.`}</Muted>}</>}</>}
+ {problems.slice(0,20).map(([i,r])=><Muted key={i}>{`Row ${i+2}: ${say(reasons[r]??'Not valid')}`}</Muted>)}{problems.length>20&&<Muted>{`And ${problems.length-20} more.`}</Muted>}</>}</>}
  </Card>
 }
 function Export({client,workspace,role,denied,config}:Scope & {config:Config}){
@@ -100,7 +101,7 @@ function Export({client,workspace,role,denied,config}:Scope & {config:Config}){
    for(;;){
      const page=exported.parse((await client.rpc('export_leads',{workspace,after:rows.at(-1)?.id??null}).throwOnError()).data)
      rows.push(...page)
-     if(page.length<500||rows.length>=20000)break
+     if(page.length<500)break
    }
    const csv=toCsv([['Name','Phone','Stage','Source','Tags','Marketing consent','Created',...config.fields.map(f=>f.label)],
      ...rows.map(r=>[r.name,r.phone??'',r.stage,r.source??'',r.tags.join('; '),r.consent,r.created_at,...config.fields.map(f=>String(r.details[f.id]??''))])])

@@ -59,3 +59,8 @@ An Android test app that connects to the demo over home Wi-Fi.
 The Android test app also runs the whole demo by itself, without a computer or the internet.
 Large photos are made smaller before sending, instead of being refused.
 Replying, receiving messages, merging, erasing and closing no longer block each other when many people work at once.
+Fixed after an audit: STOP now follows the phone number everywhere, rights stay as set after reopening a workspace, files keep a safe name, and every export is recorded.
+Fixed: chatbots answer two quick messages correctly, turned-off chatbots no longer block the new one, merging keeps the agent, and wrong Indian phone numbers are refused.
+Delete your own account.
+Package for a real server with health checks, encrypted backups and a tested restore. Not deployed. Draft privacy, terms and delete-account pages.
+A lost connection no longer closes the workspace, a chat or a form. The app asks before you leave typed work unsaved, and the browser's Back button goes back one page.

@@ -8,6 +8,7 @@ import {requestId} from './crm'
 import {TOO_BIG,pickFile} from './files'
 import {picture,type Header} from './marketing'
 import {Body,Field,Muted,Notice,Row,Tap,color} from './ui'
+import {say} from './say'
 
 export type Place=Pick<Scope,'client'|'workspace'>
 const limit=1024*1024
@@ -68,9 +69,9 @@ export function HeaderChoice({client,workspace,denied,header,busy,change}:Place 
    change(saved?{type:'image',image:saved}:header)
  }
  return <View style={{gap:8}}><Body strong>Header (optional)</Body>
- <Row>{([['No header',{type:'none'}],['Text',{type:'text',text:''}],['Picture',{type:'image',image:''}]] as [string,Header][]).map(([label,next])=><Tap key={next.type} label={label} hint={'Header: '+label} selected={header.type===next.type} disabled={off} press={()=>{tell('');if(header.type!==next.type)change(next)}}/>)}</Row>
+ <Row>{([['No header',{type:'none'}],['Text',{type:'text',text:''}],['Picture',{type:'image',image:''}]] as [string,Header][]).map(([label,next])=><Tap key={next.type} label={label} hint={'Header: '+say(label)} selected={header.type===next.type} disabled={off} press={()=>{tell('');if(header.type!==next.type)change(next)}}/>)}</Row>
  {header.type==='text'&&<Field label="Header text" maxLength={60} editable={!busy} value={header.text} onChangeText={text=>change({type:'text',text})}/>}
- {header.type==='image'&&<><Row><Tap label={sending?'Saving picture…':header.image?'Change picture':'Choose picture'} disabled={off} press={()=>void choose()}/></Row><Muted>JPEG or PNG, up to 1 MB.</Muted></>}
+ {header.type==='image'&&<><Row><Tap label={sending?'Saving picture…':header.image?'Change picture':'Choose picture'} disabled={off} press={()=>void choose()}/></Row><Muted>JPEG or PNG. Large photos are made smaller.</Muted></>}
  {header.type==='text'&&/[{}]/.test(header.text)&&<Notice>The header cannot have changing words or braces.</Notice>}
  {!!(note||problem)&&<Notice>{note||problem}</Notice>}</View>
 }

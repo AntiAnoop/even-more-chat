@@ -9,7 +9,7 @@ export type Send=(message:Outgoing)=>Promise<number|null>
 
 // Header names and signing follow the Standard Webhooks layout: id.timestamp.body with HMAC-SHA256.
 export function sign(secret:string,id:string,timestamp:number,body:string){
- return 'v1,'+createHmac('sha256',Buffer.from(secret.replace(/^whsec_/,''),'base64')).update(`${id}.${timestamp}.${body}`).digest('base64')
+ return 'v1,'+createHmac('sha256',Uint8Array.from(atob(secret.replace(/^whsec_/,'')),c=>c.charCodeAt(0))).update(`${id}.${timestamp}.${body}`).digest('base64')
 }
 const blocked=new BlockList(),global6=new BlockList()
 for(const [net,bits] of [['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],['127.0.0.0',8],['169.254.0.0',16],['172.16.0.0',12],['192.0.0.0',24],['192.0.2.0',24],['192.88.99.0',24],

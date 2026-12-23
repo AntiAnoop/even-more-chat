@@ -28,7 +28,7 @@ export type Workflow=z.infer<typeof workflows>[number]
 export const trial=z.object({end:z.string(),trace:z.array(z.object({step:z.number(),type:z.string(),text:z.string().nullable()}))})
 export const stepNames:Record<Step['type'],string>={message:'Send message',template:'Send template',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',assign:'Give to agent',handoff:'Hand to a person'}
 export const endings:Record<string,string>={ready:'Starting',waiting:'Waiting',asking:'Waiting for an answer',done:'Finished',handed_off:'Handed to a person',stopped:'Stopped'}
-export const reasons:Record<string,string>={human_replied:'A person replied',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed',workspace_restricted:'Sending was paused for this workspace',
+export const reasons:Record<string,string>={human_replied:'A person replied',turned_off:'The automation was turned off',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed',workspace_restricted:'Sending was paused for this workspace',
  no_lead:'Not linked to a lead',no_phone:'No phone number',no_consent:'No marketing permission recorded',template_unavailable:'Template is no longer approved',template_changed:'Template changed after publishing',
  missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat'}
 export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='template'?{id,type,template:'',mapping:{}}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
@@ -64,10 +64,6 @@ export function problems(g:Graph,approved:Template[]=[]){
    if(targets(s).some(t=>t!=='next'&&t!=='end'&&g.steps.findIndex(x=>x.id===t)<=i))say(seen.has(s.id)?'jumps can only go to a later step.':'connect this step to the others, or remove it.')
  })
  return found
-}
-export function without(steps:Step[],id:string):Step[]{
- const fix=(go:string)=>go===id?'next':go
- return steps.filter(s=>s.id!==id).map(s=>s.type==='ask'?{...s,options:s.options.map(o=>({...o,go:fix(o.go)}))}:s.type==='condition'?{...s,yes:fix(s.yes),no:fix(s.no)}:s.go===id?{...s,go:'next'}:s)
 }
 export const recipes:Record<string,{name:string,graph:Graph}>={
  'Welcome menu':{name:'Welcome menu',graph:{trigger:{type:'inbound',keyword:''},steps:[

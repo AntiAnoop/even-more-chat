@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {withDemo} from './app.mjs'
+import {showcase} from '../server/demo.ts'
+import {recipes} from '../shared/automation.ts'
+import {presets} from '../shared/crm.ts'
+import {starters} from '../shared/marketing.ts'
+
+// Walks through the app in Hindi for every role, opens the forms, and fails on any English word left on the page or in a name read aloud.
+// What people wrote themselves (names, stages, tags, messages) is read from the database and left out, so only our own words are judged.
+const written=`select name from tenants union select unnest(array[name,phone,source]||tags) from leads union select name from pipeline_stages union select unnest(label||options) from lead_fields
+ union select body from lead_activity where kind in ('note','stage') union select evidence from consent_events union select title from deals union select title from tasks union select unnest(array[name,body]) from saved_replies
+ union select unnest(array[name,body,header_text,footer]) from templates union select value from templates,jsonb_each_text(samples) union select name from workflows union select unnest(array[name,tag]) from campaigns
+ union select v#>>'{}' from (select jsonb_path_query(draft,'$.steps[*].**.text') v from workflows union all select jsonb_path_query(draft,'$.steps[*].**.label') from workflows union all select jsonb_path_query(draft,'$.steps[*].title') from workflows) x
+ union select body from crm_fake.inbound union select body from crm_fake.outbound_intents union select body from crm_fake.thread_notes
+ union select name from crm_fake.chat_files union select name from crm_fake.ad_forms union select unnest(array[campaign,adset,ad]) from crm_fake.ad_leads union select url from crm_fake.webhooks union select name from api_keys union select hint from api_keys`
+// Allowed, with the reason: brands and technical terms Hindi speakers know by these letters, e-mail addresses, units and clock times.
+const allowed=[/\S+@\S+/g,/https?:\/\/\S*/g,/\{\{\w+\}\}/g,
+ /\b(whsec|crm)_\S+/g,/\b(https|WhatsApp|Meta|Facebook|Instagram|CRM|CSV|Excel|Google Sheets|API|STOP|PDF|JPEG|PNG|ID|UTC|KB|MB|n8n|am|pm)\b/g,
+ /Asia\/Kolkata|Kolkata/g,           // The time zone's own name.
+ /north/g,                           // The demo's team name.
+ /Name,Phone/g,                      // Column names the import understands.
+ /\b(name|course|date|project)\b/g,  // {{name}} and other gaps in a template, as the owner wrote them.
+ /fee_reminder/g,                    // How a template name is written: small letters, no spaces.
+ /XXXX(-XXXX)+/g]                    // The shape of a recovery code.
+// Examples to start from. Their stage names and messages become the owner's own words, so they stay as they are.
+const texts=x=>typeof x==='string'?/[A-Z]/.test(x)?[x]:[]:x&&typeof x==='object'?Object.values(x).flatMap(texts):[]
+const examples=[...Object.values(presets).flat().map(s=>s[0]),...texts(Object.values(recipes)),...texts(Object.values(starters))]
+const visible=page=>page.evaluate(()=>{
+ const found=new Set,shown=e=>e.checkVisibility()&&e.getClientRects().length,walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
+ for(let t;t=walk.nextNode();){const e=t.parentElement;if(!/^(SCRIPT|STYLE|NOSCRIPT)$/.test(e.tagName)&&shown(e))found.add(t.data.trim())}
+ for(const e of document.querySelectorAll('[aria-label],[placeholder],[title],[alt]'))if(shown(e))for(const a of ['aria-label','placeholder','title','alt'])found.add(e.getAttribute(a)??'')
+ return [...found]
+})
+// Not pressed: leaving the page or the workspace, changing the language, and what cannot be taken back.
+const never=/^(चैट|लीड|काम|और|साइन आउट|भाषा.*|वापस|.* पर वापस|वर्कस्पेस .*|हाँ, .*|.*एक्सपोर्ट करें|.*फ़ाइल.*|.*रीफ़्रेश.*|.*की बातचीत खोलें|.*की लीड खोलें.*|.*मिटाएँ|लीड देखें|.* के रूप में जुड़ें|संदेश|पूरी करें|बातचीत फिर खोलें|उनका डेटा निकालें|बंद करें|रद्द करें|फिर से|.*: \d+)$/
+await withDemo(async({demo,people,enter})=>{
+ await showcase(demo)
+ const {call,db,workspace:w,ids}=demo,{owner}=people,form=randomUUID(),flow=randomUUID(),plan=randomUUID()
+ // A little of everything, so that few pages are empty.
+ const {version}=await call(owner,'crm_config($1)',[w])
+ await call(owner,'save_fields($1,$2,$3)',[w,version,JSON.stringify([{label:'Batch',kind:'select',options:['Morning','Evening']},{label:'Hostel',kind:'checkbox',options:[]},{label:'Budget',kind:'number',options:[]}])])
+ const [batch,hostel]=(await call(owner,'crm_config($1)',[w])).fields
+ await call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Greeting',JSON.stringify({trigger:{type:'schedule',days:[1,3],hour:10},steps:[{id:'s1',type:'condition',test:'field',field:hostel.id,value:'true',yes:'next',no:'end'},{id:'s2',type:'condition',test:'field',field:batch.id,value:'Morning',yes:'next',no:'end'},
+  {id:'s3',type:'ask',text:'Shall we call?',options:[{label:'Call me',go:'next'},{label:'Not today',go:'end'}]},{id:'s4',type:'condition',test:'hours',value:'9-18',yes:'next',no:'end'},{id:'s5',type:'wait',minutes:120},{id:'s6',type:'assign',agent:'least',free:true},{id:'s7',type:'task',title:'Ring back',days:1},{id:'s8',type:'handoff'}]})])
+ await call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ const {rows:[template]}=await db.query("select id from templates where name='admission_reminder'")
+ await call(owner,'save_campaign($1,$2,null,$3,$4,null,null,$5,null,null)',[w,plan,'Open day',template.id,JSON.stringify({name:{from:'name'},course:{from:'text',text:'BBA'}})])
+ await call(owner,'save_ad_form($1,$2,$3,$4,true,null)',[w,form,'Spring form',ids[people.agent]]);await call(owner,'practice_ad_lead($1,$2,$3)',[w,form,randomUUID()]);await call(owner,'practice_ad_chat($1,$2)',[w,randomUUID()])
+ await call(owner,'create_webhook($1,$2,$3)',[w,'https://hooks.example.com/crm',['lead.created']]);await call(owner,'create_api_key($1,$2,$3,30)',[w,'Site',['leads:write']])
+ const left=new Map
+ const walk=async(who,width,most)=>{
+   const s=await enter(people[who],width),{page,click}=s;await click('More');await click('Language: English');await click('Language हिन्दी');await page.getByText('भाषा',{exact:true}).first().waitFor()
+   const check=async where=>{
+     await page.waitForTimeout(60)
+     const own=(await db.query(written)).rows.map(r=>Object.values(r)[0]).concat(examples).filter(x=>x?.length>1).flatMap(x=>[x,x.split('\n')[0],x.toLowerCase()]).sort((a,b)=>b.length-a.length)
+     for(const text of await visible(page)){
+       if(!/[A-Za-z]{2}/.test(text))continue
+       let rest=text;for(const x of own)rest=rest.replaceAll(x,' ');for(const x of allowed)rest=rest.replace(x,' ')
+       if(/[A-Za-z]{2}/.test(rest)&&!left.has(text))left.set(text,who+', '+where)
+     }
+   }
+   const names=()=>page.evaluate(()=>[...document.querySelectorAll('button,[role=button],[role=switch]')].filter(e=>e.checkVisibility()&&!e.disabled&&e.getAttribute('aria-disabled')!=='true').map(e=>e.getAttribute('aria-label')??e.textContent))
+   const button=name=>page.locator('button,[role=button],[role=switch]').and(page.getByLabel(name,{exact:true}).or(page.getByText(name,{exact:true}))).last()
+   // The question about unsaved work is part of the walk. The answer is always to leave.
+   const leave=async()=>{await page.waitForTimeout(80);const question=page.getByText('सेव किए बिना जाएँ?');if(await question.isVisible()){await check('leaving');await button('जाएँ').click();await question.waitFor({state:'hidden'})}}
+   const home=async()=>{if(width<900)for(let i=0;i<3;i++){const back=page.locator('[aria-label$="वापस"]').first();if(!await back.isVisible())break;await back.click();await leave();await page.waitForTimeout(100)}}
+   // Presses each button of the page once, newest first, so that a form is looked through before the next one opens.
+   const press=async(where,menu)=>{
+     const done=new Set(menu)
+     for(let n=0;n<most;n++){
+       const next=(await names()).filter(x=>x&&!done.has(x)&&!never.test(x)).at(n%2?-1:0);if(!next)break
+       done.add(next);await button(next).click({timeout:1500}).catch(()=>{});await check(where+' > '+next)
+     }
+   }
+   for(const [tab,all,first] of [...who==='analyst'?[]:[['चैट','खुली बातचीत दिखाएँ','Mira Example की बातचीत खोलें']],['लीड','सभी चरण दिखाएँ','Mira Example की लीड खोलें'],['काम']]){
+     await home();await click(tab);await leave();await page.waitForTimeout(250);await check(tab)
+     if(first){await click(all);await leave();const menu=await names();await click(first);await leave();await page.waitForTimeout(300);await check(first);await press(first,menu)}
+   }
+   await home();await click('और');await leave();await check('और')
+   const all=await names(),pages=all.slice(all.indexOf('होम'),all.findIndex(x=>x.startsWith('भाषा')))
+   assert.ok(pages.length>1,'pages for '+who)
+   for(const name of pages){await home();await click('और');await leave();await page.getByRole('button',{name,exact:true}).last().click();await leave();await page.waitForTimeout(250);await check(name);if(!['होम','सूचनाएँ'].includes(name))await press(name,all)}
+   await page.close()
+ }
+ await Promise.all([walk('manager',390,14),walk('agent',390,8),walk('analyst',1280,4)])
+ // Last, because the owner also changes roles on the team page.
+ await walk('owner',1280,14)
+ assert.deepEqual([...left].map(([text,where])=>`${text}   (${where})`),[],'English left in Hindi')
+ console.log('PASS no English left in Hindi, for every role')
+})

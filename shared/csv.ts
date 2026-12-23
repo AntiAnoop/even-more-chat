@@ -1,17 +1,19 @@
+// Takes off the mark that the export puts before a cell that looks like a formula.
+const plain=(cell:string)=>/^'\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(cell)?cell.slice(1).trim():cell
 // Small CSV reader and writer: quotes, commas and line breaks inside cells.
 export function parseCsv(text:string){
  const rows:string[][]=[]
  let row:string[]=[],cell='',quoted=false
- const input=text.replace(/^\uFEFF/,''),top=input.split(/[\r\n]/,1)[0]
+ const input=text.replace(/^\uFEFF/,''),top=input.split(/[\r\n]/,1)[0].replace(/"[^"]*"/g,''),count=(c:string)=>top.split(c).length
  // Some spreadsheets separate cells with semicolons or tabs. The heading row decides.
- const mark=top.includes(',')?',':top.includes('\t')?'\t':top.includes(';')?';':','
+ const mark=[',','\t',';'].reduce((best,c)=>count(c)>count(best)?c:best)
  for(let i=0;i<input.length;i++){
    const c=input[i]
    if(quoted){
      if(c!=='"')cell+=c
      else if(input[i+1]==='"'){cell+='"';i++}
      else quoted=false
-   }else if(c==='"'&&!cell)quoted=true
+   }else if(c==='"'&&!cell.trim()){quoted=true;cell=''}
    else if(c===mark)row.push(cell),cell=''
    else if(c==='\n'||c==='\r'){
      if(c==='\r'&&input[i+1]==='\n')i++
@@ -20,11 +22,12 @@ export function parseCsv(text:string){
  }
  if(quoted)throw Error('A quoted cell is not closed')
  row.push(cell);rows.push(row)
- return rows.map(r=>r.map(c=>c.trim())).filter(r=>r.some(Boolean))
+ return rows.map(r=>r.map(c=>plain(c.trim()))).filter(r=>r.some(Boolean))
 }
 // Spreadsheets run cells that start like a formula, so those are neutralised.
+// Also after spaces and as full-width signs. A cell with a separator of another country's spreadsheet is quoted, so it stays one cell.
 const cell=(value:string)=>{
- const safe=/^[=+\-@\t\r]/.test(value)&&!/^\+\d{8,15}$/.test(value)&&!/^-?\d+(\.\d+)?$/.test(value)?"'"+value:value
- return /[",\r\n]/.test(safe)?'"'+safe.replace(/"/g,'""')+'"':safe
+ const safe=/^\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20\t\r]/.test(value)&&!/^\+\d{8,15}$/.test(value)&&!/^-?\d+(\.\d+)?$/.test(value)?"'"+value:value
+ return /[",;\t\r\n]/.test(safe)?'"'+safe.replace(/"/g,'""')+'"':safe
 }
 export const toCsv=(rows:string[][])=>rows.map(r=>r.map(cell).join(',')).join('\r\n')

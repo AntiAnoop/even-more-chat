@@ -3,8 +3,8 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop after PR 61, plus the demo inside the Android test app. The full story is in docs/BUILD_LOG.md.
-- **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
+- **Based on:** develop after PR 62, plus the launch package and the audit fixes of PR 63. The full story is in docs/BUILD_LOG.md.
+- **Phase:** P6 preparation. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -68,6 +68,16 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Drafts (`shared/drafts.ts`): only the person's own unsent words, in memory. Dropped on sign-out, workspace switch, 15 idle minutes or losing the workspace. Never store customer data there or write it to disk.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
+- Server package (`infra/`, docs/LAUNCH.md): web pages behind Caddy, the worker (`server/worker.ts`) and encrypted backups, each in a container. The worker signs in as `crm_worker`, the backup as `crm_backup`; both roles come from migrations 058 and 061 and have no password. A new table or function gets its worker rights from the default privileges. `/healthz` reports trouble in one word. Nothing is deployed.
+- A build for a real server sets `VITE_SUPABASE_URL` (web/site.ts checks every setting, refuses secret keys and names with "WhatsApp"). Only such a build has the public pages of `web/pages.ts` and the wording through `about` in `shared/Root.tsx`.
+- `tests/launch/rehearsal.mjs` runs the whole package in CI: sign-up through HTTPS, worker and database outages, backup, and a restore into an empty project. A new schema or role must be added to `infra/backup.sh` and `infra/restore.sh`.
+- `crm_worker` runs `crm_fake` functions with its own rights. A function there that calls one in `public` needs that one granted (058). `tests/worker.test.ts` reads every function for this.
+- Screens: `run` in `shared/Root.tsx` keeps the workspace open when no answer came back (`lost` in `shared/data.ts`) and closes it on any other refusal. Results of an action go in `Told` (`shared/Shell.tsx`). A form with typed work calls `useUnsaved` (`shared/leave.tsx`), so leaving asks first. Browser Back closes one page at a time (`shared/back.ts`).
+- `tests/demo-hindi-words.mjs` opens pages and forms for all four roles in Hindi and fails on any English left. Names inside a phrase go through `fill` or `sayName`, a word that is also a stage name through `sayAs`, and history written by the database through `sayEvent`.
+- `app.config.js` stops a phone build whose server settings are incomplete or wrong.
+- Deleting an account (migration 061): `delete_my_account`. Refused for the owner of a workspace and for an operator.
+- Audit fixes (migrations 059 and 060, `tests/audit.test.ts`, `tests/audit-logic.test.ts`): `sender_allowed` and the STOP checks go by phone number, also after the number is changed or in a second chat. Rights survive closing and reopening. A stage event stores its stage in `body`.
+
 ## Verified for this change
 - macOS: types, all Node tests, web build, `tests/browser.cjs`, every `tests/demo-*.mjs` in headless Chromium, and Android and iOS bundle export.
 - Real Supabase Auth, including account recovery, runs only in CI. Require it to be green before merging.
@@ -76,12 +86,13 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Every tick is simulated. Nothing has been delivered to a real person.
 - The workspace export leaves out conversations that are not linked to a lead.
 - Daily limits still reset at midnight UTC, whatever the workspace time zone.
-- Deleting a closed workspace leaves sign-in accounts, because a person can belong to other workspaces.
+- Deleting a closed workspace leaves sign-in accounts. Each person deletes their own from the list of workspaces.
 - No physical phone test. The Android test app passed on a GitHub emulator (Android 14): connect, sign in, one reply sent once, leads, tasks, reports and returning from the background. iPhone evidence is JavaScript export only.
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
 The owner wants everything built and tested in practice mode first, without any Meta account. Do not ask for one. Practice gaps still open are in KNOWN_ISSUES.md and PROGRESS.md. iPhone-specific work waits, at the owner's request.
+To go online in practice mode, follow docs/LAUNCH.md with the owner: it needs a name, a domain, a server and a Supabase project, all chosen and paid by the owner.
 Live work needs P0. Follow docs/BUILD_BRIEF.md section 12.
 
 ## Checks

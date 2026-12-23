@@ -3,6 +3,7 @@ import {Platform,Text} from 'react-native'
 import {createClient,isAuthRetryableFetchError,type SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,color} from './ui'
+import {say} from './say'
 import {requestId} from './crm'
 import {useAction,useLoad} from './data'
 import {saveFile} from './files'
@@ -75,7 +76,7 @@ export function ResetPassword({server,carry,publicKey,start,back,done}:{server:s
  <Muted>At least 8 characters. You will be signed out on every device.</Muted>
  {!!factor&&<><Body>This account uses two-step verification. Enter the code from your authenticator app too.</Body>
  <Field label="Authenticator code" placeholder="Six-digit code" keyboardType="number-pad" secureTextEntry maxLength={6} editable={!busy} value={pin} onChangeText={setPin}/>
- <Muted>{'A recovery code does not work here, because it needs your password. '+byHand}</Muted></>}
+ <Muted>{say('A recovery code does not work here, because it needs your password.')+' '+say(byHand)}</Muted></>}
  <Tap tone="primary" label="Change password" disabled={busy||password.length<8||(!opened&&!SIX.test(code))||(!!factor&&!SIX.test(pin))} press={()=>void run(finish)}/>
  {!opened&&<Tap label="Send a new code" disabled={busy} press={()=>void run(send)}/>}</>}
  <Tap tone="quiet" label="Back to sign in" disabled={busy} press={back}/></Card>
