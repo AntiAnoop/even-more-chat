@@ -9,7 +9,9 @@ export async function buildInside(folder){
  await build({configFile:false,root:here('.'),logLevel:'error',publicDir:false,assetsInclude:['**/*.data','**/*.wasm'],
   plugins:[{name:'no-node',enforce:'pre',resolveId:id=>id.startsWith('node:')?here('node.ts'):null,
    // The engine would otherwise pack its own copies of the two files that main.ts already hands to it.
-   transform:(code,id)=>id.includes('/pglite/dist/')&&id.endsWith('.js')?code.replaceAll('import.meta.url','"file:///inside/"'):null}],
+   transform:(code,id)=>id.includes('/pglite/dist/')&&id.endsWith('.js')?code.replaceAll('import.meta.url','"file:///inside/"'):
+    // The PDF reader takes a worker for its own and would post to the page, which here belongs to the demo.
+    id.includes('/unpdf/dist/')?code.replace('this.initializeFromPort(self)','0'):null}],
   build:{outDir,emptyOutDir:true,target:'chrome100',chunkSizeWarningLimit:1e6,lib:{entry:here('main.ts'),formats:['iife'],name:'inside',fileName:()=>'inside.js'}}})
  // A page opened from a file may not start a worker from another file, so the script hands over its own text.
  const page=()=>{
