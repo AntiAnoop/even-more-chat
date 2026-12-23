@@ -14,7 +14,7 @@ function screen(){
  try{adb('shell','uiautomator','dump','/sdcard/ui.xml')}catch{return []}
  return [...adb('exec-out','cat','/sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map(([node])=>{
    const of=name=>plain(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1]??''),b=of('bounds').match(/\d+/g)?.map(Number)??[0,0,0,0]
-   return {text:of('text'),label:of('content-desc'),kind:of('class'),x:(b[0]+b[2])>>1,y:(b[1]+b[3])>>1,high:b[3]-b[1]}
+   return {text:of('text'),label:of('content-desc'),kind:of('class'),taps:of('clickable')==='true',x:(b[0]+b[2])>>1,y:(b[1]+b[3])>>1,high:b[3]-b[1]}
  })
 }
 async function find(match,what,tries=40){
@@ -22,8 +22,9 @@ async function find(match,what,tries=40){
  for(let i=0;i<tries;i++){nodes=screen();const hit=nodes.find(n=>n.high>0&&match(n));if(hit)return hit;await wait(700)}
  shot('failed');throw Error(`Not on screen: ${what}. Seen: ${nodes.map(n=>n.label||n.text).filter(Boolean).join(' | ').slice(0,900)}`)
 }
-const named=name=>find(n=>n.label===name||n.text===name,name),shows=text=>find(n=>n.text.includes(text)||n.label.includes(text),text)
-const tap=async name=>{const n=await named(name);adb('shell','input','tap',String(n.x),String(n.y));await wait(500)}
+// A heading can have the same words as its button.
+const button=name=>find(n=>n.taps&&(n.label===name||n.text===name),'button '+name),shows=text=>find(n=>n.text.includes(text)||n.label.includes(text),text)
+const tap=async name=>{const n=await button(name);adb('shell','input','tap',String(n.x),String(n.y));await wait(500)}
 const field=name=>find(n=>n.kind.endsWith('EditText')&&(n.label===name||n.text===name),'field '+name)
 const type=async(name,text)=>{const n=await field(name);adb('shell','input','tap',String(n.x),String(n.y));await wait(700);adb('shell','input','text',text.replaceAll(' ','%s'));await wait(400)}
 const back=async()=>{adb('shell','input','keyevent','4');await wait(700)}
