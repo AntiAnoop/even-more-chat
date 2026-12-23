@@ -4,7 +4,7 @@ Use synthetic data only. No Meta connection. Two local modes exist: a no-login d
 
 New here? [What was built, and how](docs/BUILD_LOG.md). To look around, run `npm run demo` and open http://127.0.0.1:5173.
 
-On an Android phone: copy `crm-test.apk` from the newest `phone-app/…` branch to `local-data/crm-test.apk`, run `npm run demo:phone`, and follow the address it prints. Phone and computer must share the same Wi-Fi. Made-up data only.
+On an Android phone: install `crm-test.apk` from the newest `phone-app/…` branch and tap Start. The whole demo runs on the phone, without a computer or the internet. To use the demo on your computer instead, run `npm run demo:phone` on the same Wi-Fi and type the address it prints. Made-up data only.
 
 ## Run locally
 
