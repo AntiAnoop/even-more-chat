@@ -20,6 +20,10 @@ test('the demo runs inside one page, without a server or the internet',async t=>
  let last=0;const ask=(url,body={},token='')=>new Promise(done=>{const id=++last;waiting.set(id,done);void page.evaluate(d=>document.dispatchEvent(new MessageEvent('message',{data:d})),JSON.stringify({id,method:'POST',url,token,body}))})
  assert.equal((await ask('/rest/v1/tenants')).status,401)
  const {access_token:token}=(await ask('/auth/v1/token?grant_type=password',{email:'owner@demo.test',password:'x'})).value
+ // A saved session continues once. After a restart the demo does not know it, and says so in the way the app expects.
+ const first=(await ask('/auth/v1/token?grant_type=password',{email:'agent@demo.test',password:'x'})).value,renew=()=>ask('/auth/v1/token?grant_type=refresh_token',{refresh_token:first.refresh_token})
+ assert.equal((await renew()).value.user.email,'agent@demo.test')
+ assert.equal((await renew()).value.error_code,'refresh_token_not_found')
  const [{id:workspace}]=(await ask('/rest/v1/tenants?select=id',{},token)).value,rpc=(name,body={})=>ask('/rest/v1/rpc/'+name,{workspace,...body},token)
  const list=async()=>(await rpc('chat_list',{show:'open',words:'',amount:50,chosen:null,person:null})).value
  const found=JSON.stringify(await list());assert.match(found,/Mira Example/)

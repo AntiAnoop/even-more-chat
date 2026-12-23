@@ -116,16 +116,19 @@ async function rpc(tx:Transaction,name:string,body:Record<string,unknown>){
 // Answers one request of the app, whatever carried it: a local web server, or a message inside the phone.
 export type Asked={method:string,url:string,token:string,body:Record<string,unknown>}
 export function responder(demo:Awaited<ReturnType<typeof buildDemo>>){
- const sessions=new Map<string,string>()
+ const sessions=new Map<string,string>(),resume=new Map<string,string>()
  const account=(email:string)=>({id:demo.ids[email],email,email_confirmed_at:new Date().toISOString(),aud:'authenticated',app_metadata:{},user_metadata:{}})
  return async({url:asked,token,body}:Asked):Promise<{status:number,value:unknown}>=>{
    const send=(status:number,value:unknown)=>({status,value}),url=new URL(asked,'http://127.0.0.1'),path=url.pathname
    try{
      if(path==='/auth/v1/token'){
-       const email=String(body.email??'').toLowerCase()
+       const again=url.searchParams.get('grant_type')==='refresh_token',saved=String(body.refresh_token??'')
+       const email=again?resume.get(saved)??'':String(body.email??'').toLowerCase()
+       // Known only until the demo restarts. The app then asks to sign in again, as with a real server.
+       if(again&&!email)return send(400,{code:400,error_code:'refresh_token_not_found',msg:'Sign in again'})
        if(!(email in demo.ids))return send(400,{code:'invalid_credentials',msg:'Unknown demo account'})
-       const made=randomUUID();sessions.set(made,email)
-       return send(200,{access_token:made,refresh_token:randomUUID(),token_type:'bearer',expires_in:43200,user:account(email)})
+       const made=randomUUID(),next=randomUUID();sessions.set(made,email);resume.delete(saved);resume.set(next,email)
+       return send(200,{access_token:made,refresh_token:next,token_type:'bearer',expires_in:43200,user:account(email)})
      }
      if(['/auth/v1/recover','/auth/v1/verify'].includes(path))return send(422,{code:422,error_code:'demo_only',msg:'Not available in the demo'})
      const email=sessions.get(token)
