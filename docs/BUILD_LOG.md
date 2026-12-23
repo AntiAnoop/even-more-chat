@@ -59,6 +59,7 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 58 | Waiting chats and Hindi dates | Migration 055 counts chats without a lead for people who see every lead, never erased ones. All dates go through `when` and `fill` in `shared/say.ts`; a test refuses direct formatting |
 | 59 | Lowering a raised limit | Migration 056, `lower_limit`, operators only, never below the standard limit, recorded in the workspace's history |
 | 60 | Android test app | `.github/workflows/phone.yml` builds it on branches named `phone/…` and tries it on an emulator (`tests/phone.mjs`). `npm run demo:phone` lets phones on the same Wi-Fi reach the demo |
+| 61 | Many people at once, attacks and a restore drill | `tests/at-once.mjs` runs the real migrations on a real PostgreSQL server with 16 people and 3 workers. It found that six functions locked records in different orders, so the database sometimes cancelled one: fixed in migration 057. It also cuts connections half way, closes a busy workspace, and in CI restores a backup taken meanwhile. `tests/isolation.test.ts` sends hostile input to every argument of every function |
 
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.

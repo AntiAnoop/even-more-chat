@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop after PR 56, plus the Android test app. The full story is in docs/BUILD_LOG.md.
+- **Based on:** develop after PR 58, plus the many-at-once tests (migration 057). The full story is in docs/BUILD_LOG.md.
 - **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -13,6 +13,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Signed-in Inbox: owners, team managers and assigned agents open a conversation and reply. States shown: queued, sending, accepted by simulator, not confirmed, not sent. Owner Usage screen.
 - Migration 017 adds `demo_thread` and `demo_reply`. Access is checked when queueing and again at dispatch. `npm run fake:dispatch` simulates sending for the local Supabase stack.
 
+- Lock order (migration 057): phone line (`crm_fake.numbers` of the workspace), then event or run, message, lead, chat. A function that changes chats, messages or runs must take the phone line first, or it can block others under load. `tests/at-once.mjs` finds mistakes.
 - Design (ADR 011): follows the look and habits of WhatsApp, in light and dark. Kit in `shared/ui.tsx` (colours, `Item`, `IconTap`, `Badge`, `Search`), layout in `shared/Shell.tsx` (`Screen`, `Split`, `Fab`, `Chips`), own icons in `shared/icons.ts`. Tabs hide inside a page on phones; wide screens show list and page side by side. Ticks: one accepted, two delivered, two blue read (`shared/receipts.ts`), all simulated. No Meta logo, artwork or icon files.
 - Colours and sizes match WhatsApp Web's published values. Change them only in `shared/ui.tsx`. Movement is in `shared/motion.tsx`, chat background drawings in `shared/doodles.ts`. A `Tap` with `selected` set is a filter chip, without it a button.
 - Chat list (migration 031): unread count per person, latest message from either side, filters.

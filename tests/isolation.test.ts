@@ -117,4 +117,25 @@ test('the same calls do change things for the owner, so the refusals above mean 
  assert.ok(worked.length>60,JSON.stringify(failed))
  }finally{await db.close()}
 })
+test('broken and hostile input is refused in a clean way',async()=>{
+ const {db,ids,as,w,fns,real,print}=await setup()
+ // Refusals a person can get. 23514 is a rule on the table itself. Anything else is a mistake inside a function.
+ const clean=['42501','22023','23514','P0001','55000','55006'],odd:Record<string,unknown[]>={
+  text:[null,'',' ',"' or 1=1; select 1; --",'%_\\','x'.repeat(20000),'\u202e\u0007','{{name}} {{other}}'],uuid:[null,randomUUID()],integer:[null,-1,0,2147483647],bigint:[null,-1,'9223372036854775807'],boolean:[null],
+  jsonb:[null,'null','[]','{}','"text"','7','[null]','[[]]','[7]','{"a":null}','{"trigger":null,"steps":{}}','{"steps":[null]}','{"name":7}','{"name":{"from":7}}','[{"label":null,"text":{}}]','[{"name":{},"phone":[]}]'],
+  'text[]':[null,[],[null],['x'.repeat(500)],Array(200).fill('a')],'timestamp with time zone':[null,'infinity','-infinity','0001-01-01','294276-12-31'],date:[null,'infinity','0001-01-01']}
+ try{
+ const before=await print(),found:string[]=[];let tried=0
+ for(const f of fns.filter(f=>f.name!=='lead_matches'))for(const [i,type] of f.types.entries()){
+  assert.ok(odd[type],'No odd values for '+type)
+  for(const value of odd[type]){
+   const args=f.args.map((a,j)=>{const v=j===i?value:a==='workspace'||a==='w'?w:a==='expected'?0:a==='request'?randomUUID():a==='seen'&&f.types[j].startsWith('timestamp')?new Date().toISOString():real[a]??null;return j!==i&&f.types[j]==='jsonb'&&v!==null?JSON.stringify(v):v});tried++
+   // Always undone, so each attempt meets the same data.
+   await as(ids[owner],async tx=>{await tx.query(`select * from public.${f.name}(${f.types.map((t,j)=>`$${j+1}::${t}`).join(',')})`,args);throw Object.assign(Error('undo'),{code:'undo'})})
+    .catch((e:{code:string,message:string})=>{if(e.code!=='undo'&&!clean.includes(e.code))found.push(`${f.name}(${f.args[i]}=${String(JSON.stringify(value)).slice(0,40)}) ${e.code} ${e.message.slice(0,90)}`)})
+  }
+ }
+ assert.ok(tried>1000,String(tried));assert.deepEqual(found,[]);assert.deepEqual(await print(),before)
+ }finally{await db.close()}
+})
 void manager

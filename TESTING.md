@@ -14,6 +14,7 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 | `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
 | `bash tests/phone.sh` | The Android test app on an emulator. GitHub runs it on `phone/…` branches | Android SDK on Linux and crm-test.apk |
 | `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox, revocation and account recovery | Docker and LOCAL_ANON_KEY; runs in CI |
+| `node --test tests/at-once.mjs` | Many people and workers at the same moment, connections cut half way, a workspace closing, and in CI a backup taken meanwhile and restored | A PostgreSQL 17 server on this computer (`AT_ONCE_URL`); runs in CI. It makes and removes its own databases |
 | `bash tests/capacity-ci.sh` | Quota under parallel PostgreSQL sessions | CI only |
 | `npm run fake:ingest`, `fake:worker`, `fake:reply` | Command-line simulator | Port 4782 free |
 | `npm run fake:dispatch` | Simulated sending for signed-in replies | Local Supabase stack running |
@@ -22,7 +23,9 @@ The CRM checks workflow runs these on every pull request, apart from the simulat
 
 Browser tests start through `tests/app.mjs`. They pick free ports, so they can run side by side and beside `npm run demo`. Add a new `tests/demo-<feature>.mjs` for each feature.
 
-`tests/isolation.test.ts` finds every function a signed-in person can call and tries it as another customer, a removed member and an analyst. A new argument name needs a value in its `real` list.
+`tests/isolation.test.ts` finds every function a signed-in person can call and tries it as another customer, a removed member and an analyst. A new argument name needs a value in its `real` list. It also sends broken and hostile input to every argument; a new argument type needs values in `odd`.
+
+The embedded database handles one request at a time. Anything about two people or workers at once belongs in `tests/at-once.mjs`.
 
 `tests/meta.test.ts` uses made-up answers. It proves the format code, not a connection to Meta.
 
