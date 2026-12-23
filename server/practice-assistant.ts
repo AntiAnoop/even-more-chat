@@ -80,6 +80,9 @@ function look(q:Question,part:Part):Fit|null|'unclear'{
  let found=all.map((s,i)=>i).filter(i=>hit(all[i]))
  if(!found.length)found=all.map((s,i)=>i).slice(0,-1).filter(i=>hit(all[i]+' '+all[i+1])&&touches(q,all[i])&&touches(q,all[i+1]))
  if(!found.length)return null
+ // The line with the most words of the question itself comes first.
+ const says=(i:number)=>{const w=new Set(wordsOf(whole(all[i])));return [...q.raw].filter(x=>w.has(x)).length},most=Math.max(...found.map(says))
+ found=found.filter(i=>says(i)===most)
  if(found.some(i=>differ(all[i],all[found[0]])))return 'unclear'
  return {part,words:out(found[0],2),rank:rank(heading)}
 }

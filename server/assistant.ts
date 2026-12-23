@@ -1,6 +1,6 @@
 import type {Db} from './fake-provider.ts'
 import {readDocument} from './pdf.ts'
-import {plain,practice,tokens,wordsOf} from './practice-assistant.ts'
+import {negates,plain,practice,sentences,tokens,wordsOf} from './practice-assistant.ts'
 
 // One round of the assistant. The provider gets a small piece of text to work with and gives text back.
 // It has no tools, no database and no way to send. Whatever it says is checked here before anything happens.
@@ -70,7 +70,9 @@ const unit=(before='',after='')=>{
  if(b||u==='/-'||/^(rup|r$|inr|₹|रु)/.test(u))return 'rs'
  return u
 }
-const risky=new Set('one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty hundred thousand lakh crore million free half double guarantee guaranteed discount today tomorrow tonight muft kal aaj monday tuesday wednesday thursday friday saturday sunday मुफ्त फ्री दो तीन चार पांच छह सात आठ नौ दस सौ हजार लाख करोड आधा छूट गारंटी आज कल सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार'.split(' '))
+const risky=new Set(('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fourty fifty sixty seventy eighty ninety hundred thousand lakh lac crore million billion dozen free half quarter double triple guarantee guaranteed discount today tomorrow tonight muft kal aaj monday tuesday wednesday thursday friday saturday sunday '
+ +'paanch panch chhah chhe saat aath nau das gyarah barah terah chaudah pandrah solah satrah atharah unnis bees ikkis pachees pachis tees paintis chalis chaalis paintalis pachas pachaas pachpan saath sattar pachhattar assi nabbe pachanve sau hazar hazaar hajar karod aadha adha dedh dhai savaa paune saade sadhe pratishat '
+ +'मुफ्त फ्री एक दो तीन चार पांच छह छः सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस पच्चीस तीस पैंतीस चालीस पैंतालीस पचास पचपन साठ सत्तर पचहत्तर अस्सी नब्बे सौ हजार लाख करोड आधा डेढ ढाई सवा पौने साढे छूट गारंटी आज कल सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार').split(' '))
 // Every amount, percentage, phone number, date, time, number word and link, each in one way of writing.
 export function facts(raw:string,source=false){
  const found=new Set<string>();let text=digits(raw)
@@ -92,9 +94,30 @@ export function facts(raw:string,source=false){
 }
 const badMarks=/\{\{|\}\}|(?!\n)[\p{Cc}\p{Co}\p{Cs}]|(?![\u200c\u200d])\p{Cf}/u
 const joined=(text:string)=>' '+tokens(text).join(' ')+' '
+// Figures of other scripts and links written out in words would slip past the checks above. They pass only if the source has the very same ones.
+const strange=/(?![0-9०-९])\p{N}+/gu
+const spelled=/[\[({<]\s*(?:\.|dot|डॉट)\s*[\])}>]|(?<![\p{L}\p{M}])(?:dot|डॉट)\s*(?:com|in|org|net|co|io|me|shop|store|xyz|info|biz|app|link|कॉम|इन)(?![\p{L}\p{M}])|[\p{L}\p{N}]\s*\.\s*(?:com|org|net|xyz|shop|biz)(?![\p{L}\p{M}])|(?<![\p{L}])(?:at the rate|hxxps?|h t t p)(?![\p{L}])/giu
+const dotted=(text:string)=>text.replace(/[。．｡․]/g,'.').normalize('NFKC').toLowerCase()
 const marks=(answer:string,sources:string)=>{
  const known=facts(sources,true)
- for(const f of facts(answer))if(!known.has(f))return f.startsWith('link')?'check_link':'check_numbers'
+ const added=new Set(sources.match(strange)??[]);for(const n of answer.match(strange)??[])if(!added.has(n))return 'check_numbers'
+ const was=dotted(sources).replace(/\s+/g,'');for(const l of dotted(answer).match(spelled)??[])if(!was.includes(l.replace(/\s+/g,'')))return 'check_link'
+ for(const f of facts(answer.replace(/[。．｡․]/g,'.')))if(!known.has(f))return f.startsWith('link')?'check_link':'check_numbers'
+ return null
+}
+// Nobody is ever asked for one of these, whatever a source says. A warning not to share them may be passed on as it is written.
+const secret=find('pass ?(?:word|code)','otp\\b','one[ -]?time (?:pass|code|pin)','(?:upi |atm |card |m)?pin\\b(?! ?code)','cvv','cvc\\b','(?:card|account|bank) (?:number|no\\b|details)','(?:credit|debit) card (?:number|no\\b|details)','net ?banking','पासवर्ड','ओटीपी','पिन(?! ?कोड)','सीवीवी','(?:कार्ड|खाता|अकाउंट) (?:नंबर|संख्या)')
+const units=new Set('rupee rupees rs inr percent per cent rupaye रुपये रुपए रुपया प्रतिशत'.split(' '))
+const own=(text:string)=>wordsOf(text).filter(w=>!/[\d०-९]/.test(w)&&!units.has(w)),line=(text:string)=>text.normalize('NFC').replace(/\s+/g,' ').trim()
+// Each sentence has to stand in one sentence of a source: the same subject, the same figures, and not turned into its opposite.
+function grounded(answer:string,used:Part[]):string|null{
+ const known=used.flatMap(p=>{const head=own(p.title+'\n'+(p.head??''));return [p.title,p.head??'',...sentences(p.text)].filter(Boolean).map(text=>({text:line(text),head,words:new Set([...head,...own(text)]),facts:facts(text,true),not:negates(text)}))})
+ for(const said of sentences(answer)){
+   const as=line(said),words=own(said.replace(link,' ')),figures=[...facts(said)],not=negates(said)
+   if(known.some(k=>k.text===as)){if(secret.test(plain(as))&&!not)return 'check_secret';continue}
+   if(secret.test(plain(as)))return 'check_secret'
+   if(words.length||figures.length){if(!known.some(k=>k.not===not&&words.every(w=>k.words.has(w))&&figures.every(f=>k.facts.has(f))))return 'check_grounds'}
+ }
  return null
 }
 // The reason why this answer may not be used, or null.
@@ -106,11 +129,9 @@ export function check(out:unknown,given:Part[],brand:Brand):string|null{
  if(!out.sources.length||new Set(out.sources).size!==out.sources.length||used.length!==out.sources.length)return 'check_sources'
  const said=joined(answer)
  for(const phrase of brand.never){const p=joined(phrase).trimEnd();if(p.trim()?said.includes(p):answer.includes(phrase.trim()))return 'check_words'}
- const text=used.map(p=>p.title+'\n'+p.text).join('\n\n'),wrong=marks(answer,text)
+ const text=used.map(p=>p.title+'\n'+(p.head?p.head+'\n':'')+p.text).join('\n\n'),wrong=marks(answer,text)
  if(wrong)return wrong
- // Without figures an invented sentence would still pass, so at least half of its own words must come from the source.
- const own=wordsOf(answer),there=new Set(wordsOf(text))
- return own.filter(w=>there.has(w)).length*2<own.length?'check_grounds':null
+ return grounded(answer,used)
 }
 export function checkSummary(out:unknown,input:Input):string|null{
  if(!shaped(out))return 'check_shape'
@@ -125,7 +146,7 @@ function shaped(x:unknown):x is Output{
 }
 
 // ---- The round.
-type Claim={token:string,kind:'suggest'|'summary'|'reply'|'test',lang:'en'|'hi',brand:Brand,question:string,recent:string[],messages:Input['messages'],parts:Part[],customer:string|null,file:boolean,before:string[]}
+type Claim={token:string,kind:'suggest'|'summary'|'reply'|'test',lang:'en'|'hi',brand:Brand,question:string,recent:string[],messages:Input['messages'],parts:Part[],customer:string|null,file:boolean,before:string[],earlier:{question:string,parts:Part[]}[]}
 type Result={state:'answer'|'handed',reason?:string,answer?:string,sources?:string[],other?:boolean,repeated?:boolean,provider:string,tokens_in:number,tokens_out:number}
 async function ask(provider:Provider,input:Input,limit:number):Promise<Output>{
  const stop=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined
@@ -146,6 +167,12 @@ async function decide(provider:Provider,c:Claim,limit:number):Promise<Result>{
  }
  const why=c.file?'file':leaveToPerson(c.recent)
  if(why)return handed(why)
+ // Everything the customer wrote since the last reply counts. What would not have been answered by itself is for a person.
+ for(const m of c.earlier){
+   const out=m.parts.length?await ask(provider,{...input,question:m.question,parts:m.parts},limit):null
+   if(shaped(out)){base.tokens_in+=out.tokens.in;base.tokens_out+=out.tokens.out}
+   if(!shaped(out)||!out.sure||check(out,m.parts,c.brand))return handed('earlier')
+ }
  if(!c.parts.length)return handed('no_source')
  let out=await work(c.parts),repeated=false,given=c.parts
  if(shaped(out)&&out.sure&&c.before.length&&out.sources.some(s=>c.before.includes(s))){

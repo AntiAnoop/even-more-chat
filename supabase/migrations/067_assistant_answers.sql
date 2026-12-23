@@ -4,6 +4,8 @@ create table crm_fake.assistant_chats(
  tenant_id uuid not null references public.tenants(id), thread_id uuid not null,
  -- Quiet from here on, until a person marks the chat done or switches the assistant on again.
  quiet_at timestamptz, quiet_why text check(length(quiet_why)<=40), misses integer not null default 0, last_sources uuid[] not null default '{}', last_at timestamptz, told_at timestamptz,
+ -- When a person switched it on again: what was written before is settled.
+ listen_at timestamptz,
  primary key(tenant_id,thread_id), foreign key(tenant_id,thread_id) references crm_fake.threads(tenant_id,id));
 alter table crm_fake.assistant_chats enable row level security;
 revoke all on crm_fake.assistant_chats from public,anon,authenticated;
@@ -25,14 +27,16 @@ create function crm_fake.reply_stop(w uuid,q crm_fake.assistant_requests) return
   when h.opted_out or exists(select from crm_fake.inbound i where i.tenant_id=w and i.phone=h.phone and i.contact=h.contact and i.kind='opt_out') or h.lead_id is not null and public.consent_state(w,h.lead_id)='stopped' then 'stopped'
   when h.human_at>q.created_at or exists(select from crm_fake.outbound_intents o where o.tenant_id=w and o.thread_id=h.id and o.created_by is not null and o.state<>'cancelled' and o.created_at>q.created_at) then 'person_replied'
   when exists(select from public.lead_activity a where a.tenant_id=w and a.lead_id=h.lead_id and a.kind='assignment' and a.actor is not null and a.at>q.created_at) and exists(select from public.leads l where l.tenant_id=w and l.id=h.lead_id and l.assigned is not null) then 'assigned'
-  when c.quiet_at is not null then 'by_hand' when crm_fake.newer_message(w,h.id,q.message_id) then 'newer_message' end
+  when c.quiet_at is not null then 'by_hand' when exists(select from crm_fake.runs r join public.workflows f on f.tenant_id=r.tenant_id and f.id=r.workflow_id where r.tenant_id=w and r.thread_id=h.id and r.state in ('ready','waiting','asking') and f.enabled) then 'automation' when crm_fake.newer_message(w,h.id,q.message_id) then 'newer_message' end
  from crm_fake.threads h left join crm_fake.assistant_chats c on c.tenant_id=h.tenant_id and c.thread_id=h.id where h.tenant_id=w and h.id=q.thread_id
 $$;
-create function crm_fake.reply_limit(w uuid,s crm_fake.assistant_settings) returns text language plpgsql stable set search_path='' as $$
+create function crm_fake.reply_limit(w uuid,s crm_fake.assistant_settings,chat uuid) returns text language plpgsql stable set search_path='' as $$
 declare zone text:=(select t.time_zone from public.tenants t where t.id=w); here timestamp:=clock_timestamp() at time zone zone; open boolean:=extract(hour from here) between s.opens and s.closes-1;
 begin
  if s.hours='open' and not open or s.hours='closed' and open then return 'hours'; end if;
  if (select count(*) from crm_fake.assistant_requests q where q.tenant_id=w and q.kind='reply' and q.state='done' and q.finished_at>=(date_trunc('day',here) at time zone zone))>=s.cap then return 'cap'; end if;
+ -- Nobody asks this much in an hour. Most likely another machine is answering.
+ if (select count(*) from crm_fake.assistant_requests q where q.tenant_id=w and q.thread_id=chat and q.kind='reply' and q.state='done' and q.finished_at>clock_timestamp()-interval '1 hour')>=5 then return 'chat_cap'; end if;
  return null;
 end $$;
 -- Sends one text of the assistant. created_by stays empty, so it never counts as a person's reply.
@@ -42,7 +46,7 @@ begin
  if result='queued' then update crm_fake.outbound_intents set assistant=true where tenant_id=w and id=message; end if;
  return result;
 end $$;
--- One follow-up, at most one fixed message a day, and then silence in this chat.
+-- One follow-up, at most one fixed message a day, and then silence in this chat. When only the hour or a limit was in the way, it listens again as soon as that has passed.
 create function crm_fake.hand_over(w uuid,q crm_fake.assistant_requests,why text) returns void language plpgsql set search_path='' as $$
 declare s crm_fake.assistant_settings:=crm_fake.assistant_set(w); person uuid; message uuid:=public.stable_id(w::text||':told:'||q.id::text); told timestamptz; sent boolean:=false;
 begin
@@ -56,8 +60,8 @@ begin
  if s.notice is not null and (told is null or told<clock_timestamp()-interval '24 hours') and crm_fake.assistant_send(w,q.thread_id,message,s.notice)='queued' then
    sent:=true; update crm_fake.assistant_requests x set told=message where x.tenant_id=w and x.id=q.id;
  end if;
- insert into crm_fake.assistant_chats as c(tenant_id,thread_id,quiet_at,quiet_why,told_at) values(w,q.thread_id,clock_timestamp(),why,case when sent then clock_timestamp() end)
- on conflict(tenant_id,thread_id) do update set quiet_at=excluded.quiet_at,quiet_why=excluded.quiet_why,misses=0,last_sources='{}',told_at=coalesce(excluded.told_at,c.told_at);
+ insert into crm_fake.assistant_chats as c(tenant_id,thread_id,quiet_at,quiet_why,told_at) values(w,q.thread_id,case when why not in ('hours','cap','limit') then clock_timestamp() end,case when why not in ('hours','cap','limit') then why end,case when sent then clock_timestamp() end)
+ on conflict(tenant_id,thread_id) do update set quiet_at=coalesce(excluded.quiet_at,c.quiet_at),quiet_why=coalesce(excluded.quiet_why,c.quiet_why),misses=0,last_sources='{}',told_at=coalesce(excluded.told_at,c.told_at);
 end $$;
 create function crm_fake.send_answer(w uuid,q crm_fake.assistant_requests,repeated boolean) returns text language plpgsql set search_path='' as $$
 declare message uuid:=public.stable_id(w::text||':answer:'||q.id::text); c crm_fake.assistant_chats; why text; result text; before uuid[]; again boolean;
@@ -65,7 +69,7 @@ begin
  select * into c from crm_fake.assistant_chats x where x.tenant_id=w and x.thread_id=q.thread_id;
  before:=array(select jsonb_array_elements_text(crm_fake.last_sources(w,q.thread_id))::uuid); again:=repeated and cardinality(before)>0;
  -- The same source twice running, or a second try that also missed: a person can do better.
- why:=coalesce(crm_fake.reply_limit(w,crm_fake.assistant_set(w)),case when q.used && before or again and c.misses>=1 then 'two_misses' end);
+ why:=coalesce(crm_fake.reply_limit(w,crm_fake.assistant_set(w),q.thread_id),case when q.used && before or again and c.misses>=1 then 'two_misses' end);
  if why is null then
    result:=crm_fake.assistant_send(w,q.thread_id,message,q.answer);
    why:=case when result='queued' then null when result in ('tenant_limit','global_limit','disabled') then 'limit' else 'cannot_send' end;
@@ -108,8 +112,9 @@ begin
  if not found then return 'gone'; end if;
  why:=crm_fake.reply_stop(w,q);
  if q.told=item.id then return case when why in ('switched_off','person_replied','assigned','stopped') then why end; end if;
- if why is null and exists(select from unnest(q.used) u where not exists(select from crm_fake.known_parts(w) k where k.id=u)) then why:='sources_changed'; end if;
- if why='sources_changed' then perform crm_fake.hand_over(w,q,why);
+ if why is null and exists(select from unnest(q.used) u where not exists(select from crm_fake.known_parts(w) k where k.id=u and k.digest=q.digests->>u::text)) then why:='sources_changed'; end if;
+ if why is null and crm_fake.says_never(w,item.body) then why:='check_words'; end if;
+ if why in ('sources_changed','check_words') then perform crm_fake.hand_over(w,q,why);
  elsif why is not null then update crm_fake.assistant_requests x set state='dropped',reason=why where x.tenant_id=w and x.id=q.id; end if;
  return why;
 end $$;
@@ -144,7 +149,7 @@ end $$;
 create trigger person_answers after update of created_by on crm_fake.outbound_intents for each row when (old.created_by is null and new.created_by is not null and new.thread_id is not null) execute function crm_fake.person_answers();
 create function crm_fake.assistant_listens() returns trigger language plpgsql security definer set search_path='' as $$
 begin
- update crm_fake.assistant_chats set quiet_at=null,quiet_why=null,misses=0,last_sources='{}' where tenant_id=new.tenant_id and thread_id=new.id;
+ update crm_fake.assistant_chats set quiet_at=null,quiet_why=null,misses=0,last_sources='{}',listen_at=clock_timestamp() where tenant_id=new.tenant_id and thread_id=new.id;
  return new;
 end $$;
 create trigger assistant_listens after update of done_at on crm_fake.threads for each row when (old.done_at is null and new.done_at is not null) execute function crm_fake.assistant_listens();
@@ -187,7 +192,8 @@ begin
    -- Writing to customers without a person looking is confirmed by typing the workspace's name.
    if s.mode<>'answer' and btrim(coalesce(typed,''))<>btrim(t.name) then raise invalid_parameter_value; end if;
  end if;
- update crm_fake.assistant_settings a set mode=save_assistant_settings.mode,person=chosen,cap=(setup->>'cap')::integer,hours=setup->>'hours',opens=(setup->>'opens')::integer,closes=(setup->>'closes')::integer,notice=btrim(setup->>'notice'),version=a.version+1 where a.tenant_id=workspace;
+ update crm_fake.assistant_settings a set mode=save_assistant_settings.mode,person=chosen,cap=(setup->>'cap')::integer,hours=setup->>'hours',opens=(setup->>'opens')::integer,closes=(setup->>'closes')::integer,notice=btrim(setup->>'notice'),
+  answers_at=case when save_assistant_settings.mode='answer' then case when s.mode='answer' then a.answers_at else clock_timestamp() end end,version=a.version+1 where a.tenant_id=workspace;
  if s.mode='answer' and save_assistant_settings.mode<>'answer' then perform crm_fake.drop_assistant(workspace,null,'switched_off'); end if;
  insert into public.access_history(tenant_id,actor,subject,event) values(workspace,auth.uid(),workspace,case when s.mode=save_assistant_settings.mode then 'assistant settings changed' when save_assistant_settings.mode='off' then 'assistant turned off'
   when save_assistant_settings.mode='suggest' then 'assistant only suggests' else 'assistant answers by itself' end);
@@ -206,7 +212,9 @@ end $$;
 create function public.chat_assistant(workspace uuid,thread uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if not public.verified_member() or not crm_fake.sender_allowed(workspace,thread,auth.uid()) then raise insufficient_privilege; end if;
- return jsonb_build_object('answers',crm_fake.assistant_answers(workspace),'quiet',(select c.quiet_why from crm_fake.assistant_chats c where c.tenant_id=workspace and c.thread_id=chat_assistant.thread and c.quiet_at is not null));
+ return jsonb_build_object('answers',crm_fake.assistant_answers(workspace),'quiet',(select c.quiet_why from crm_fake.assistant_chats c where c.tenant_id=workspace and c.thread_id=chat_assistant.thread and c.quiet_at is not null))
+  -- A person wrote, or an automation asked for one: next_event leaves the chat alone for 24 hours.
+  ||coalesce((select jsonb_build_object('until',h.human_at+interval '24 hours') from crm_fake.threads h where h.tenant_id=workspace and h.id=chat_assistant.thread and h.human_at>clock_timestamp()-interval '24 hours'),'{}');
 end $$;
 create function public.set_chat_assistant(workspace uuid,thread uuid,active boolean) returns void language plpgsql security definer set search_path='' as $$
 begin
@@ -214,8 +222,8 @@ begin
  if active is null then raise invalid_parameter_value; end if;
  perform 1 from crm_fake.numbers n where n.tenant_id=workspace order by n.phone for update;
  if not active then perform crm_fake.drop_assistant(workspace,thread,'by_hand'); end if;
- insert into crm_fake.assistant_chats(tenant_id,thread_id,quiet_at,quiet_why) values(workspace,thread,case when not active then clock_timestamp() end,case when not active then 'by_hand' end)
- on conflict(tenant_id,thread_id) do update set quiet_at=excluded.quiet_at,quiet_why=excluded.quiet_why,misses=0,last_sources='{}';
+ insert into crm_fake.assistant_chats(tenant_id,thread_id,quiet_at,quiet_why,listen_at) values(workspace,thread,case when not active then clock_timestamp() end,case when not active then 'by_hand' end,case when active then clock_timestamp() end)
+ on conflict(tenant_id,thread_id) do update set quiet_at=excluded.quiet_at,quiet_why=excluded.quiet_why,misses=0,last_sources='{}',listen_at=coalesce(excluded.listen_at,assistant_chats.listen_at);
 end $$;
 
 do $$ declare f text; begin
