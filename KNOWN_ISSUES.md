@@ -39,5 +39,13 @@
 | K-036 | High | Open | After a restore, messages that were waiting in the backup would be sent, although some may have left before. Harmless with the practice provider. A live connection needs a hold on every restored message, and a way to reapply later STOPs and erasures |
 | K-037 | Medium | Open | Backups stay on the server until somebody copies them. An automatic copy to an independent place needs the owner's choice of place |
 | K-038 | Low | Open | Webhook secrets are readable for whoever can read the private schema, so also in a backup. Move them to a vault before live use |
+| K-039 | Low | Open | If several automations start from one ad form, only the oldest runs. The page warns about it |
+| K-040 | Low | Open | Any answer on an ad form that is not listed as yes, even "maybe", takes earlier permission away. This is on purpose |
+| K-041 | Low | Open | After a lead is erased, an older ad submission that arrives late adds the person again, with the permission it holds |
+| K-042 | Medium | Open | The practice assistant matches words and quotes. It does not understand rephrased questions and hands most of them over: 31 answered rightly, 0 wrongly and 112 handed over out of 143 test messages |
+| K-043 | Medium | Open | Sensitive topics are recognised by word lists, which found only 22 to 26 of 100 newly written complaints and similar messages. The rest are still handed over, because nothing taught matches them, but without an urgent label |
+| K-044 | Low | Open | Documents for the assistant: the first 50 pages and 100,000 letters, no text from pictures. In the phone demo a very heavy PDF can hold up the demo |
+| K-045 | Low | Open | No online shop is connected. Later changes to an order in an outside shop are not copied. An order without its cart number does not stop a reminder for a cart that arrives after it |
+| K-046 | Low | Open | Shop limits: rupees only, one picture per product, 1,000 products and 60 MB of pictures per workspace. Tracking and cart links have at most 200 characters |
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.
