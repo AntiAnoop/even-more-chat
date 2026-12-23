@@ -49,6 +49,7 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 47 | Every screen tidied on phone and desktop | One header per page, a + menu in chats, grouped More menu, compact lists, chatbot steps in a toolbox. No database change |
 | 48 | Hindi for the daily screens | Exact phrases in `shared/hindi.ts`, English for anything missing. Names, messages, stages and tags are never translated |
 | 49 | Stage colours, business types, tags in chats, custom fields in search and campaigns, automations for due follow-ups | Migration 050. `start_workspace` creates the workspace, its stages and time zone in one step |
+| 51 | Security review and heavy-use check | Migration 051. Every callable function is attacked with another customer's real IDs, by a removed member and by an analyst: nothing leaked or changed. With 5,000 leads: Home 370 to 46 ms, board 389 to 5 ms, chat list 518 to 170 ms, one export page 274 to 21 ms. Web pages now have a content security policy |
 
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
