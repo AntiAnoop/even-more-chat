@@ -6,10 +6,17 @@ bin="$ANDROID_HOME/cmdline-tools/latest/bin"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$bin:$PATH" ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME" phone-shots
 sudo chmod 666 /dev/kvm
+# This machine is thrown away afterwards. The emulator needs the room these unused tools take.
+[ "${GITHUB_ACTIONS:-}" = true ] && sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$ANDROID_HOME/ndk"
+df -h /
 yes 2>/dev/null | sdkmanager --install emulator platform-tools "$image" > /dev/null || true
 echo no | avdmanager create avd -n test -k "$image" -d pixel_6 --force
+echo 'disk.dataPartition.size=2G' >> "$ANDROID_AVD_HOME/test.avd/config.ini"
 emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > phone-shots/emulator.txt 2>&1 &
-timeout 300 adb wait-for-device
+emulator=$!
+running() { kill -0 "$emulator" 2>/dev/null || { cat phone-shots/emulator.txt; exit 1; }; }
+sleep 10; running
+timeout 240 adb wait-for-device || { cat phone-shots/emulator.txt; exit 1; }
 timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
 adb install crm-test.apk
