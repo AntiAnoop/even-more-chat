@@ -1,4 +1,5 @@
 import {watchAccess} from './signals'
+import {dropDrafts} from './drafts'
 import StepUp from './StepUp'
 import {RecoveryCodes,ResetPassword} from './Recovery'
 import Access from './Access'
@@ -63,7 +64,7 @@ function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   go('');operate(false);setIdle(false);setIdentity('');requireStep(false);offerCodes(false);keep([]);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   dropDrafts();go('');operate(false);setIdle(false);setIdentity('');requireStep(false);offerCodes(false);keep([]);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
  // keep: the open workspace stays in memory, so unfinished work survives. Used only behind the cover.
  async function refresh(id=selected,keep=false){
@@ -77,6 +78,7 @@ function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()
    const {data,error}=await client.from('tenants').select('id,name,activation,memberships(role,sees_all,may_export,may_campaign)').order('name')
    if(error)throw error
    const list=schema.parse(data)
+   dropDrafts(list.map(r=>r.id))
    const active=list.find(r=>r.id===id)
    let team:z.infer<typeof roster>=[]
    if(active?.memberships[0]?.role==='owner'){
@@ -139,7 +141,7 @@ function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()
    }
    function expired(){
      if(Date.now()-lastActivity.current<ttl)return false
-     setIdle(true);clearTeam();setRows([]);select('');setMessage('')
+     setIdle(true);dropDrafts();clearTeam();setRows([]);select('');setMessage('')
      return true
    }
    function resume(){
@@ -240,7 +242,7 @@ function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()
      await client.rpc('request_activation',{workspace:selected}).throwOnError()
      await refresh()
    })}
-   {action('Switch workspace',()=>{go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>{role==='owner'&&<View style={{marginTop:14}}><RecoveryCodes client={client} codes={unsaved} show={keep}/></View>}</>
+   {action('Switch workspace',()=>{dropDrafts();go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>{role==='owner'&&<View style={{marginTop:14}}><RecoveryCodes client={client} codes={unsaved} show={keep}/></View>}</>
    // Hidden work stays in memory but is not drawn, and its timers stop.
    return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
    {covered&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:24,backgroundColor:color.page}}><Muted>{checking&&foreground?'Checking your access…':'Workspace hidden.'}</Muted></View>}

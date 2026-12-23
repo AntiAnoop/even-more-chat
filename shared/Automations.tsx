@@ -5,6 +5,7 @@ import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {loadConfig,requestId,type Config} from './crm'
 import {edit as redraw,placed,reached,remove,tidy} from './canvas'
+import {copyName} from './Campaigns'
 import FlowCanvas,{drawable} from './FlowCanvas'
 import {useBar,useWide} from './Shell'
 import StepForm,{TriggerForm} from './StepForm'
@@ -43,6 +44,7 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}
  {Object.entries(w.counts).map(([k,n])=><Muted key={k}>{`${endings[k]??k}: ${n}`}</Muted>)}
  <Row>{w.mine&&<Tap label="Edit" hint={'Edit '+w.name} disabled={busy} press={()=>edit({id:w.id,version:w.version,name:w.name,graph:w.draft})}/>}
+ <Tap label="Copy" hint={'Copy '+w.name} disabled={busy} press={()=>open(copyName(w.name),w.draft)}/>
  {(!w.published||w.changed)&&<Tap tone="primary" label={w.published?'Publish changes':'Publish and turn on'} hint={'Publish '+w.name} disabled={busy} press={()=>void send('publish_workflow',{workflow:w.id,expected:w.version})}/>}
  {!!w.published&&<Tap label={w.enabled?'Turn off':'Turn on'} hint={(w.enabled?'Turn off ':'Turn on ')+w.name} disabled={busy} press={()=>void send('switch_workflow',{workflow:w.id,expected:w.version,active:!w.enabled})}/>}
  {!!w.recent.length&&<Tap tone="quiet" label={watching===w.id?'Hide activity':'Show activity'} hint={'Activity of '+w.name} press={()=>watch(watching===w.id?'':w.id)}/>}</Row>
