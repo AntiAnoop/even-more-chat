@@ -35,3 +35,7 @@ local-data/
 CLAUDE.local.md
 *.sqlite*
 /whatsapp-crm.zip
+# Made by mobile/phone-test.mjs and tests/phone.sh
+/android/
+/phone-shots/
+*.apk

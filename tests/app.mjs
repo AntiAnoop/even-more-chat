@@ -34,7 +34,7 @@ export async function withDemo(work){
      if(port!==54321)await page.route('http://127.0.0.1:54321/**',route=>route.continue({url:route.request().url().replace(':54321/',`:${port}/`)}))
      const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(/Content Security Policy/.test(m.text()))errors.push(m.text())})
      const click=name=>page.getByRole('button',{name,exact:true}).click()
-     await page.goto(web.url+'/')
+     await page.goto(web.url+'/',{timeout:60000}) // The first start also prepares the site, which is slow on a busy machine.
      await page.getByLabel('Email',{exact:true}).fill(email)
      await page.getByLabel('Password').fill('anything')
      await click('Sign in')

@@ -12,7 +12,7 @@
 | K-008 | Medium | Open | Brand name Relay is placeholder; owner to decide public identity later |
 | K-009 | High | Deferred | AI provider actual account payment/UPI and WhatsApp/data terms; verify later; AI disabled |
 | K-010 | High | Closed | Repository, tooling, source and CI exist since PR 1 |
-| K-011 | High | Open | No physical Android or iOS test of login, secure storage, keyboard or reconnect |
+| K-011 | High | Open | No physical Android or iOS test of login, secure storage, keyboard or reconnect. Android sign-in, keyboard and returning to the app pass on an emulator (`tests/phone.mjs`) |
 | K-012 | High | Open | Lost authenticator: recovery codes work (migration 036). There is no manual identity check for someone without their password, or without both authenticator and recovery code |
 | K-013 | Medium | Open | GitHub returned 403 for branch protection on this private plan. Review and green CI before merge are manual rules |
 | K-014 | Medium | Open | The original demo inbox is a separate unauthenticated SQLite store. Never load personal data |

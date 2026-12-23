@@ -55,3 +55,4 @@ Reports can be narrowed to one person or source and saved as a file. Campaigns a
 Unsent replies and notes survive closing a chat or losing the connection, and the chat list shows Draft.
 Home and Reports count waiting chats from people who are not leads yet. Dates are in Hindi when the app is.
 An operator can lower a daily limit that was raised.
+An Android test app that connects to the demo over home Wi-Fi.
