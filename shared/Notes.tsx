@@ -1,5 +1,6 @@
 import React,{useRef,useState} from 'react'
 import {say} from './say'
+import {draftOf,keepDraft,place} from './drafts'
 import {View,Text} from 'react-native'
 import {z} from 'zod'
 import {requestId} from './crm'
@@ -33,19 +34,23 @@ export function NoteBubble({note,client,workspace,thread,changed,removed}:Place 
 // Stays mounted while the conversation reloads, so a draft or an unconfirmed note is not lost.
 export function NoteComposer({client,workspace,thread,changed,hidden,open,show}:Place & {hidden:boolean,open:boolean,show:(open:boolean)=>void}){
  const {busy,problem,act,warn}=useAction(changed)
- const [text,edit]=useState(''),[unconfirmed,hold]=useState(false)
+ const slot=place(workspace,thread,'note'),[saved]=useState(()=>draftOf(slot))
+ const [text,type]=useState(saved?.text??''),[unconfirmed,hold]=useState(!!saved?.pending)
  // Kept until the server gives a definite answer, so retrying cannot add the note twice.
- const pending=useRef<{request:string,note:string}|null>(null)
+ const pending=useRef(saved?.pending??null)
+ const edit=(text:string)=>{type(text);keepDraft(slot,{text,pending:pending.current})}
  const save=async()=>{
-   const attempt=pending.current??={request:requestId(),note:text.trim()}
+   const attempt=pending.current??={id:requestId(),body:text.trim()}
+   keepDraft(slot,{text:attempt.body,pending:attempt})
    let lost=false
    const done=await act(async()=>{
-     try{await client.rpc('add_conversation_note',{workspace,thread,...attempt}).throwOnError()}
+     try{await client.rpc('add_conversation_note',{workspace,thread,request:attempt.id,note:attempt.body}).throwOnError()}
      catch(error){lost=!(error instanceof Object&&'code' in error&&error.code);throw error}
    })
    hold(lost)
    if(lost)return warn('No confirmation received. Try again safely. The same note will not be saved twice.')
    pending.current=null
+   if(!done&&draftOf(slot))edit(attempt.body)
    if(done){edit('');show(false);changed()}
  }
  if(hidden||!open)return null

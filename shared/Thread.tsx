@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react'
+import {draftOf,keepDraft,place as slotOf} from './drafts'
 import {say} from './say'
 import {Platform,Pressable,ScrollView,Text,TextInput,View,type ScrollViewInstance} from 'react-native'
 import Icon from './Icon'
@@ -52,14 +53,17 @@ function join(old:Data|null,next:Data):Data{
  return {...next,items:[...before,...next.items],notes:before.length?[...notesBefore(old.notes,next.items[0].at),...next.notes]:next.notes,more:before.length?old.more:next.more}
 }
 const dayName=(at:string)=>{const d=new Date(at),n=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);return n===0?'Today':n===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'})}
+const lostReply='No confirmation received. Check again to retry safely. The same reply will not be queued twice.'
 type Props={role:string,client:SupabaseClient,workspace:string,id:string,title:string,named:string|null,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
 export default function Thread({role,client,workspace,id,title,named,back,seen,view,status,trouble}:Props){
  const [data,setData]=useState<Data|null>(null)
- const [draft,edit]=useState(''),[notice,warn]=useState(''),[sending,lock]=useState(false)
+ const slot=slotOf(workspace,id),[saved]=useState(()=>draftOf(slot))
+ const [draft,type]=useState(saved?.text??''),[notice,warn]=useState(saved?.pending?lostReply:''),[sending,lock]=useState(false)
  const [round,reload]=useState(0)
  // Kept until the server gives a definite answer, so retrying cannot queue twice.
- const pending=useRef<{id:string,body:string}|null>(null)
- const [unconfirmed,hold]=useState(false)
+ const pending=useRef(saved?.pending??null)
+ const [unconfirmed,hold]=useState(!!saved?.pending)
+ const edit=(text:string)=>{type(text);keepDraft(slot,{text,pending:pending.current})}
  const polls=useRef(0),anew=useRef(false),read=useRef<string|null>(null),tail=useRef<string|null>(null),onSeen=useRef(seen)
  onSeen.current=seen
  const side=useWide(),edge=useSafe()
@@ -109,14 +113,15 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
    if(sending)return
    const attempt=pending.current??{id:requestId(),body:draft.trim()}
    if(!attempt.body)return
-   pending.current=attempt
+   pending.current=attempt;keepDraft(slot,{text:attempt.body,pending:attempt})
    lock(true);warn('');place.current.follow=true
    try{
      const result=await client.rpc('demo_reply',{workspace,thread:id,request:attempt.id,message:attempt.body}).throwOnError()
      const outcome=outcomes.parse(result.data)
      pending.current=null;hold(false)
      const problem=refused[outcome]
-     if(!problem)edit('')
+     // Signing out meanwhile has already dropped it.
+     if(!problem)edit('');else if(draftOf(slot))edit(attempt.body)
      refresh()
      if(problem)warn(problem)
    }catch(error){
@@ -124,9 +129,10 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
      // Without a code the response was lost and the outcome is unknown.
      if(error instanceof Object&&'code' in error&&error.code){
        pending.current=null;hold(false)
+       if(draftOf(slot))edit(attempt.body)
        refresh()
        warn('Reply refused. Your access may have changed. Your draft was not sent.')
-     }else{hold(true);warn('No confirmation received. Check again to retry safely. The same reply will not be queued twice.')}
+     }else{hold(true);warn(lostReply)}
    }finally{lock(false)}
  }
  // Follow new messages at the bottom. Stay put when older ones are added above, or while reading further up.

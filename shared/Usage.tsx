@@ -5,6 +5,7 @@ import Unconfirmed from './Unconfirmed'
 import {requestId} from './crm'
 import {useAction,useLoad,type Session} from './data'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,color} from './ui'
+import {say} from './say'
 
 const amount=z.number().int().nonnegative()
 export const meter=z.object({resource:z.enum(['outbound','automation']),used:amount,held:amount,left:amount,limit:amount.nullable(),shared:z.boolean(),highest:z.boolean()})
@@ -36,7 +37,7 @@ export default function Usage(session:Session & {denied:()=>void}){
  return <><Muted>Practice mode: nothing is sent to WhatsApp. The CRM is free, and so is a higher limit.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {page.failed?<Notice>Could not load usage. Refresh to check your access.</Notice>:!u?<Muted>Loading…</Muted>:<>
- {u.meters.map(m=><MeterCard key={m.resource} m={m} reset={`Starts again at midnight UTC, which is ${u.resets} in your time zone (${u.zone}).`} campaigns={u.campaigns} busy={busy} ask={ask}/>)}
+ {u.meters.map(m=><MeterCard key={m.resource} m={m} reset={`${say('Starts again at midnight UTC. In your time zone:')} ${u.resets} (${u.zone})`} campaigns={u.campaigns} busy={busy} ask={ask}/>)}
  <Card><Heading>Other limits</Heading>{u.counts.filter(c=>counted[c.name]).map(c=><Row key={c.name} between><Body>{counted[c.name]}</Body><Muted>{amountOf(c)}</Muted></Row>)}</Card></>}
  <Unconfirmed {...session} settled={page.reload}/></>
 }
@@ -47,7 +48,7 @@ function MeterCard({m,reset,campaigns,busy,ask}:{m:Meter,reset:string,campaigns:
  return <Card><Row between><Heading>{name}</Heading><Body strong>{m.left+' left today'}</Body></Row>
  {m.limit===null?<Muted>No limit has been set yet, so nothing can be used.</Muted>:<Bar used={m.used} held={m.held} limit={m.limit}/>}
  <Body>{`${m.used} used today · ${m.held} on hold`}</Body>
- {m.limit!==null&&<Muted>{`Limit: ${m.limit} a day. ${reset}`}</Muted>}
+ {m.limit!==null&&<Muted raw>{say(`Limit: ${m.limit} a day.`)+' '+reset}</Muted>}
  {m.held>0&&<Muted>On hold means waiting to go, or never confirmed. It counts until it is settled.</Muted>}
  {m.shared&&<Muted>All workspaces share one limit. It is almost used up, so you have less left today.</Muted>}
  {m.resource==='outbound'&&m.limit!==null&&<Muted>{`Campaigns can use ${campaigns} more today. The rest is kept for replies.`}</Muted>}

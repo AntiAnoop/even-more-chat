@@ -47,3 +47,9 @@ Chats: search covers all your conversations, including message text and phone nu
 Templates in a chat show their picture, footer and buttons. A person can have several deals with an amount and date, with totals in Reports. Notifications for leads given to you, follow-ups that are due, finished campaigns and answers about limits.
 The app header, menus and lists are tidier on every page. The daily screens can be used in Hindi.
 Stages have colours, a new workspace can start from your type of business, chats have tags, lead search and campaigns can use your own fields, and automations can start when a follow-up is due.
+Security review and heavy-use check: tests that attack every callable function with another customer's IDs, a content security policy for the web app, and faster lead lists, board, Home, reports and export (migration 051).
+Hindi for the settings pages: Campaigns, Templates, Automations, Reports, Usage, Team, History and the rest.
+Automations can start on chosen days of the week at a chosen hour, for all leads or one stage or tag.
+The owner can let one person see every lead, or take away export or campaigns, under Team.
+Reports can be narrowed to one person or source and saved as a file. Campaigns and automations can be copied.
+Unsent replies and notes survive closing a chat or losing the connection, and the chat list shows Draft.

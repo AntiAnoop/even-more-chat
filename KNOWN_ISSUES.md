@@ -23,7 +23,7 @@
 | K-019 | Low | Closed | Turning an automation off now cancels its queued messages |
 | K-020 | Medium | Open | Supabase's own reset endpoint can answer differently for real accounts when asked too often. The app hides it, direct calls do not. Review Auth rate limits before live |
 | K-021 | Low | Closed | A conversation holds at most 500 team notes (migration 040) |
-| K-023 | Low | Open | Losing the connection removes unfinished work, because access cannot be confirmed offline |
+| K-023 | Low | Open | Losing the connection keeps unsent replies and team notes, but still removes other unfinished work, such as a half-made campaign, because access cannot be confirmed offline |
 | K-022 | Low | Open | White text on WhatsApp's green is about 3:1, below WCAG AA. Owner's choice, see ADR 011 |
 | K-024 | Low | Open | Two agents picking up a chat at the same instant is covered by one conditional update, but tested only one after the other |
 | K-025 | Low | Closed | Template buttons, pictures and footers are drawn in chat bubbles (migration 047) |
@@ -31,7 +31,9 @@
 | K-027 | Low | Open | PDF files keep their own document details, such as the author. Photos are cleaned |
 | K-028 | Medium | Open | No phone push notifications: they need the hosted app and a push service. Notifications inside the app work (migration 049) |
 | K-029 | High | Closed | Usage, Meta ads and unconfirmed messages failed on real Supabase: the functions were marked stable but take a row lock, and PostgREST runs those read-only. Fixed in migration 045. The demo and all database tests now apply the same rule |
-| K-030 | Medium | Open | Hindi was written by an AI and not checked by a native speaker. Settings pages such as Campaigns, Templates, Automations and Reports are still in English |
-| K-031 | Low | Open | Automations can start from a due follow-up but not on a repeating calendar schedule. Permissions follow the four roles; there are no custom permissions per person |
+| K-030 | Medium | Open | Hindi was written by an AI and not checked by a native speaker. It covers every page except the operator's approval pages and dates, which follow the device's language |
+| K-031 | Low | Open | A scheduled automation covers at most 200 leads a day, newest first, and is skipped if the worker is down for more than three hours. Rights per person cover seeing every lead, export and campaigns; everything else follows the role |
+| K-032 | Low | Open | The chat list reads every chat of a workspace each time: about 0.2 s with 5,000 chats and 0.8 s with 20,000, measured on the embedded database. Keep running totals per chat before a workspace grows past that |
+| K-033 | Medium | Open | The content security policy in `web/index.html` names the local servers. Hosting must put its own server address there, and send `frame-ancestors 'none'` as a real header, because a page cannot set that itself |
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.

@@ -9,6 +9,7 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 | `npm run check` | Types, all Node tests including SQL policies on embedded PostgreSQL, web build | Node, installed packages |
 | `node tests/browser.cjs` | Signed-in screens at 360px with a mocked API | Chrome or CHROME_PATH |
 | `node --test tests/demo-*.mjs` | Real app and real SQL together, phone and desktop. One file per feature | Chrome or CHROME_PATH |
+| `node tests/scale.mjs 5000` | Times the main screens with that many leads and 15 times as many messages. Run by hand after changing a list or report | Nothing |
 | `npm run demo` | Try the signed-in app by hand with made-up accounts. No Docker | Ports 5173 and 54321 free |
 | `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
 | `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox, revocation and account recovery | Docker and LOCAL_ANON_KEY; runs in CI |
@@ -19,6 +20,8 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 The CRM checks workflow runs these on every pull request, apart from the simulator commands. See docs/queue-recovery.md for the restore drill.
 
 Browser tests start through `tests/app.mjs`. They pick free ports, so they can run side by side and beside `npm run demo`. Add a new `tests/demo-<feature>.mjs` for each feature.
+
+`tests/isolation.test.ts` finds every function a signed-in person can call and tries it as another customer, a removed member and an analyst. A new argument name needs a value in its `real` list.
 
 `tests/meta.test.ts` uses made-up answers. It proves the format code, not a connection to Meta.
 

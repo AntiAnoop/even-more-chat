@@ -49,6 +49,13 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 47 | Every screen tidied on phone and desktop | One header per page, a + menu in chats, grouped More menu, compact lists, chatbot steps in a toolbox. No database change |
 | 48 | Hindi for the daily screens | Exact phrases in `shared/hindi.ts`, English for anything missing. Names, messages, stages and tags are never translated |
 | 49 | Stage colours, business types, tags in chats, custom fields in search and campaigns, automations for due follow-ups | Migration 050. `start_workspace` creates the workspace, its stages and time zone in one step |
+| 51 | Security review and heavy-use check | Migration 051. Every callable function is attacked with another customer's real IDs, by a removed member and by an analyst: nothing leaked or changed. With 5,000 leads: Home 370 to 46 ms, board 389 to 5 ms, chat list 518 to 170 ms, one export page 274 to 21 ms. Web pages now have a content security policy |
+| 52 | Hindi for every settings page | `shared/hindi-settings.ts`. A label before a colon is translated and its value left alone, so names and numbers stay as written |
+| 53 | Automations on chosen days | Migration 052. `schedule_events` adds one event per lead, automation and day in the workspace's time zone, so restarts and changed hours never repeat a lead |
+| 54 | Rights for one person | Migration 053. Three columns on `memberships`, checked in the five places that decide who sees a lead. A trigger resets them on a new role or leaving, and each change is in History |
+| 55 | Report filters and copies | Migration 054. `lead_report` takes a person and a source; `workspace_report` stays for older apps. Copies are new drafts, so nothing sends until it is confirmed again |
+| 56 | Drafts | `shared/drafts.ts`, in memory only. Holds the person's own words and the ID of an unconfirmed send, so a retry cannot send twice. Customer data still disappears offline |
+| 57 | GitHub checks in three jobs | The screen tests moved out of `verify` into `screens`, because together they passed the 10-minute limit. The same tests run |
 
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.

@@ -1,0 +1,120 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {demoDatabase,showcase,people,applicants} from '../server/demo.ts'
+
+// Every function a signed-in person can call is tried with real IDs from a workspace they must not touch.
+// New functions are picked up by themselves. An argument with a new name needs a line in `real` below.
+const {owner,manager,agent,analyst}=people,stranger=applicants.sunrise
+// These belong to the caller alone, or make a new workspace of the caller's own.
+const own=['is_operator','owner_step_up','verified_member','operator_queue','decide_workspace','create_workspace','start_workspace','create_recovery_codes','recovery_codes_left','use_recovery_code','join_workspace','api_add_lead','api_list_leads']
+type Fn={name:string,args:string[],types:string[]}
+async function setup(){
+ const d=await demoDatabase(),{db,ids,call,workspace:w}=d;await showcase(d)
+ const one=async(sql:string)=>(await db.query<{v:string}>(sql)).rows[0]?.v
+ const mine=await call(stranger,"create_workspace('Stranger')")
+ const lead=await one("select id v from public.leads where name='Mira Example'"),thread=await one(`select id v from crm_fake.threads where lead_id='${lead}'`)
+ const template=await one('select id v from public.templates'),flow=randomUUID(),campaign=randomUUID(),form=randomUUID(),note=randomUUID()
+ await call(owner,"save_workflow($1,$2,null,'Flow',$3)",[w,flow,JSON.stringify({trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'Hi'}]})]);await call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ await call(owner,"save_campaign($1,$2,null,'Offer',$3,null,null,$4)",[w,campaign,template,JSON.stringify({name:{from:'name'},course:{from:'text',text:'MBA'}})])
+ await call(owner,"save_ad_form($1,$2,'Form',$3,true,null)",[w,form,ids[agent]]);await call(owner,"create_api_key($1,'Site',array['leads:write'],30)",[w])
+ await call(owner,"create_webhook($1,'https://example.com/hook',array['lead.created'])",[w]);await call(agent,"add_conversation_note($1,$2,$3,'Private note')",[w,thread,note])
+ await call(agent,"demo_reply($1,$2,gen_random_uuid(),'Queued reply')",[w,thread])
+ const real:Record<string,unknown>={lead,lead_id:lead,keep:lead,thread,chosen:thread,template,campaign,workflow:flow,form,note,
+  message:await one('select id v from crm_fake.chat_files'),reply:await one('select id v from public.saved_replies'),deal:await one('select id v from public.deals'),task:await one('select id v from public.tasks'),
+  webhook:await one('select id v from crm_fake.webhooks'),key_id:await one('select id v from public.api_keys'),stage:await one('select id v from public.pipeline_stages order by position offset 1'),in_stage:'New',next_stage:'Qualified',
+  assignee:ids[agent],agent:ids[agent],target:ids[agent],person:ids[agent],expected:0,search:'',words:'',show:'open',skip:0,amount:50,days:30,typed:'Demo Academy',lead_name:'Taken over',title:'Taken over',label:'Taken over',
+  task_title:'Taken over',due:new Date().toISOString(),upto:new Date().toISOString(),seen:'x',done:true,active:false,allowed:true,enabled:false,given:true,proof:'Taken over',tag:'taken',put:true,recipient:'thief@demo.test',
+  new_role:'owner',team_name:'taken',pending:false,zone:'Asia/Dubai',result:'won',rupees:1,command:'cancel',change:'pause',meter:'outbound',reason:'Taken over',units:1,was_sent:true,kind:'reply',lead_tags:['taken'],lead_details:{},mapping:{},variables:{name:{from:'name'},course:{from:'text',text:'MBA'}},
+  allow:['leads:read'],valid_days:30,address:'https://thief.example.com/x',wanted:['lead.created'],items:[{name:'Taken over',phone:'+919811111111'}],apply:true,graph:{trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'x'}]},
+  versions:{},fields:[],stages:[{name:'Only',outcome:'open'}],data:'iVBORw0KGgo=',caption:'x',template_name:'taken',lang:'en',examples:{},questions:null,text:'x',hour:9,answers:[],tags:[],sample_details:{},ability:'see_all',origin:'Website'}
+ const fns=(await db.query<Fn>(`select p.proname as name,coalesce(p.proargnames[1:p.pronargs],'{}') args,array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
+  from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.prorettype<>'trigger'::regtype and has_function_privilege('authenticated',p.oid,'execute') order by 1`)).rows.filter(f=>!own.includes(f.name))
+ const versions:Record<string,number>={}
+ for(const [t,k] of [['leads','lead'],['templates','template'],['campaigns','campaign'],['workflows','workflow'],['saved_replies','reply'],['deals','deal'],['tasks','task']])versions[k]=Number(await one(`select version v from public.${t} where id='${real[k]}'`))
+ versions.config=Number(await one(`select crm_version v from public.tenants where id='${w}'`));versions.form=Number(await one('select version v from crm_fake.ad_forms'))
+ const subject=['deal','task','reply','campaign','workflow','template','form','lead','lead_id'],config=['save_pipeline','save_fields']
+ const run=(who:string,f:Fn,where:string)=>{
+  const key=subject.find(k=>f.args.includes(k)),version=config.includes(f.name)?versions.config:key?versions[key==='lead_id'?'lead':key]:0
+  const values=f.args.map((a,i)=>{const v=a==='workspace'||a==='w'?where:a==='expected'?version:a==='request'?randomUUID():a==='seen'&&f.types[i].startsWith('timestamp')?new Date().toISOString():a in real?real[a]:null;return f.types[i]==='jsonb'&&v!==null?JSON.stringify(v):v})
+  return d.as(ids[who],tx=>tx.query<Record<string,unknown>>(`select * from public.${f.name}(${f.types.map((t,i)=>`$${i+1}::${t}`).join(',')})`,values)).then(r=>r.rows,(e:{code:string})=>e.code)
+ }
+ const tables=(await db.query<{t:string}>("select table_schema||'.'||table_name t from information_schema.columns where column_name='tenant_id' and table_schema in ('public','crm_fake') order by 1")).rows.map(r=>r.t)
+ // Fingerprint of everything one workspace holds, table by table.
+ const print=async(skip:string[]=[])=>Object.fromEntries((await db.query<{t:string,v:string}>(tables.filter(t=>!skip.includes(t)).map(t=>`select '${t}' t,md5(coalesce(string_agg(x::text,'|' order by x::text),'')) v from ${t} x where tenant_id='${w}'`).join(' union all ')+` union all select 'tenant',md5(x::text) from public.tenants x where id='${w}'`)).rows.map(r=>[r.t,r.v]))
+ return {...d,w,mine,fns,run,print,real}
+}
+const empty=(r:unknown)=>Array.isArray(r)?r.every(x=>Object.values(x as object).every(v=>v===null||v===false||JSON.stringify(v)==='[]')):r==='42501'
+
+test('every table is protected and only two functions work without signing in',async()=>{
+ const {db}=await demoDatabase()
+ try{
+ const list=async(sql:string)=>(await db.query<{v:string}>(sql)).rows.map(r=>r.v),ours="('public','crm_fake','crm')"
+ assert.deepEqual(await list(`select oid::regclass::text v from pg_class where relkind='r' and relnamespace::regnamespace::text in ${ours} and not relrowsecurity`),[])
+ assert.deepEqual(await list(`select oid::regprocedure::text v from pg_proc where prosecdef and pronamespace::regnamespace::text in ${ours} and not coalesce(proconfig::text,'') like '%search_path=%'`),[])
+ assert.deepEqual(await list("select proname::text v from pg_proc where pronamespace='public'::regnamespace and has_function_privilege('anon',oid,'execute') order by 1"),['api_add_lead','api_list_leads'])
+ assert.deepEqual(await list("select oid::regprocedure::text v from pg_proc where pronamespace::regnamespace::text in ('crm_fake','crm') and (has_function_privilege('authenticated',oid,'execute') or has_function_privilege('anon',oid,'execute'))"),[])
+ assert.deepEqual(await list(`select distinct table_name||' '||privilege_type v from information_schema.role_table_grants where grantee in ('authenticated','anon','PUBLIC') and table_schema in ${ours} and (privilege_type<>'SELECT' or grantee<>'authenticated' or table_schema<>'public')`),[])
+ }finally{await db.close()}
+})
+test('another customer cannot read or change a workspace, even with its real IDs',async()=>{
+ const {db,w,mine,fns,run,print}=await setup()
+ try{
+ const before=await print();assert.ok(fns.length>90)
+ for(const f of fns.filter(f=>f.args.includes('workspace')||f.args.includes('w')))assert.ok(empty(await run(stranger,f,w)),f.name+' as a stranger')
+ assert.deepEqual(await print(),before)
+ // Their own workspace, but IDs that belong to someone else.
+ for(const f of fns.filter(f=>!['close_workspace','request_activation'].includes(f.name))){
+  const text=JSON.stringify(await run(stranger,f,mine));for(const secret of ['Mira','BBA','9800000001','Private note','agent@demo.test','manager@demo.test','Office hours','Queued reply'])assert.ok(!text.includes(secret),f.name+' shows '+secret)
+  assert.deepEqual(await print(),before,f.name+' changed another workspace')
+ }
+ }finally{await db.close()}
+})
+test('someone who was removed is refused by every function',async()=>{
+ const {db,ids,call,w,fns,run,print}=await setup()
+ try{
+ await call(owner,'remove_agent($1,$2,false)',[w,ids[agent]]);const before=await print()
+ for(const f of fns.filter(f=>f.args.includes('workspace')||f.args.includes('w')))assert.ok(empty(await run(agent,f,w)),f.name+' after removal')
+ assert.deepEqual(await print(),before)
+ }finally{await db.close()}
+})
+test('the quick check on lead lists agrees with the careful one, for everyone',async()=>{
+ const {db,ids,as,call,w}=await setup()
+ try{
+ const second=await call(owner,"create_workspace('Second')");await call(owner,"create_lead($1,'Second lead',$2)",[second,ids[owner]]).catch(()=>null)
+ await call(owner,"capture_lead($1,gen_random_uuid(),'No agent',null,null,null)",[w])
+ const check=async(when:string)=>{for(const who of [owner,manager,agent,analyst,stranger]){
+  const slow=(await as(ids[who],async tx=>{const id=ids[who];await tx.exec('reset role');await tx.query("select set_config('app.uid',$1,true)",[id]);return tx.query<{id:string}>('select id from public.leads where public.visible_lead(tenant_id,assigned) order by id')})).rows
+  const quick=(await as(ids[who],tx=>tx.query<{id:string}>('select id from public.leads order by id'))).rows
+  assert.deepEqual(quick,slow,who+' '+when)
+ }return (await as(ids[manager],tx=>tx.query('select id from public.leads'))).rows.length}
+ const team=await check('at first');assert.ok(team>0)
+ await call(owner,"set_access($1,$2,'agent','south')",[w,ids[agent]]);assert.equal(await check('after the agent changed team'),0)
+ await call(owner,"set_access($1,$2,'agent','north')",[w,ids[agent]]);assert.equal(await check('after the agent came back'),team)
+ await call(owner,'remove_agent($1,$2,false)',[w,ids[agent]]);await check('after the agent left')
+ for(const who of [manager,analyst])await call(owner,"set_right($1,$2,'see_all',true)",[w,ids[who]])
+ assert.equal(await check('when a manager and an analyst see every lead'),(await db.query('select from public.leads where tenant_id=$1',[w])).rows.length)
+ await call(owner,"set_right($1,$2,'see_all',false)",[w,ids[manager]]);await check('after the manager lost it')
+ await db.query('update auth.users set email_confirmed_at=null where id=$1',[ids[owner]]);await check('with an unconfirmed e-mail')
+ }finally{await db.close()}
+})
+test('an analyst can look but never change anything',async()=>{
+ const {db,call,ids,w,fns,run,print}=await setup()
+ await call(owner,"set_right($1,$2,'see_all',true)",[w,ids[analyst]])
+ // Only their own "already seen" marks.
+ const marks=['crm_fake.thread_reads','crm_fake.notice_reads'],before=await print(marks)
+ try{
+ for(const f of fns){await run(analyst,f,w);assert.deepEqual(await print(marks),before,f.name+' let an analyst change something')}
+ }finally{await db.close()}
+})
+test('the same calls do change things for the owner, so the refusals above mean something',async()=>{
+ const {db,w,fns,run}=await setup()
+ try{
+ // Closing and removing come last, so that the rest can work.
+ const late=['close_workspace','erase_lead','set_access','remove_agent'],worked:string[]=[],failed:Record<string,unknown>={}
+ for(const f of [...fns.filter(f=>!late.includes(f.name)),...fns.filter(f=>late.includes(f.name))]){const r=await run(owner,f,w);if(Array.isArray(r))worked.push(f.name);else failed[f.name]=r}
+ if(process.env.SHOW)console.log(worked.length,failed)
+ assert.ok(worked.length>60,JSON.stringify(failed))
+ }finally{await db.close()}
+})
+void manager

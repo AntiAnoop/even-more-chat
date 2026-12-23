@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react'
+import {draftOf,place} from './drafts'
 import {say} from './say'
 import {View,Text} from 'react-native'
 import {z} from 'zod'
@@ -46,9 +47,9 @@ export default function Inbox({client,workspace,role,name,open,show,lead,view,te
  <Chips>{chip('All','Show open conversations','open')}{chip(unread?'Unread '+unread:'Unread','Show unread conversations','unread')}{chip('Done','Show done conversations','done')}{free.allowed&&chip(free.items.length?'Unassigned '+free.items.length:'Unassigned','Show chats without an agent','free')}</Chips>
  {filter==='free'?<Waiting client={client} workspace={workspace} role={role} {...free} words={search.trim().toLowerCase()} opened={(id,name)=>{took({id,name});pick('open');show(id)}}/>:<>{!fresh?<View style={{padding:16}}><Muted>Loading…</Muted></View>:!shown.length&&(words?<Empty icon="search" title="No matches" help="Search looks at names, phone numbers and messages."/>:<Empty icon="tasksLine" title={filter==='done'?'Nothing marked as done':'All caught up'}/>)}
  {shown.map(t=>{
-   const mark=t.mine&&t.state?markOf(t.state,t.progress):null,unseen=t.unread>0&&t.thread_id!==open
+   const mark=t.mine&&t.state?markOf(t.state,t.progress):null,unseen=t.unread>0&&t.thread_id!==open,draft=t.thread_id===open?'':draftOf(place(workspace,t.thread_id))?.text.trim()??''
    return <Item key={t.thread_id} avatar title={t.lead_name??'Unlinked conversation'} label={'Open conversation with '+(t.lead_name??'unlinked contact')} selected={t.thread_id===open} fresh={unseen} press={()=>show(t.thread_id)}
-     detail={<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{t.opted_out&&<Text style={{fontSize:14,lineHeight:20,color:color.red}}>{say('Opted out')}</Text>}{mark&&<Icon name={mark.icon} size={17} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/>}{t.bot&&<Icon name="bot" size={16} tint={color.muted}/>}
+     detail={draft?<View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontSize:14,lineHeight:20,color:color.green}}>{say('Draft:')}</Text><View style={{flex:1,minWidth:0}}><Muted raw lines={1}>{draft}</Muted></View></View>:<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{t.opted_out&&<Text style={{fontSize:14,lineHeight:20,color:color.red}}>{say('Opted out')}</Text>}{mark&&<Icon name={mark.icon} size={17} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/>}{t.bot&&<Icon name="bot" size={16} tint={color.muted}/>}
        <View style={{flex:1,minWidth:0}}><Muted raw lines={1}>{cleared((t.preview??say('No message preview')).replace(/^\[Picture\]\s*/,'📷 '))}</Muted></View></View>}
      end={<View style={{alignItems:'flex-end',gap:4,alignSelf:'flex-start',paddingTop:4}}><Text style={{fontSize:12,lineHeight:16,color:unseen?color.green:color.muted,fontWeight:unseen?'500':'400'}}>{when(t.last_at??t.last_inbound)}</Text>{unseen&&<Badge count={t.unread}/>}</View>}/>
  })}

@@ -1,5 +1,6 @@
 import React,{useState} from 'react'
 import type {Scope} from './Leads'
+import {say} from './say'
 import {useLoad,useAction} from './data'
 import {dueIn,leadCount,loadConfig,requestId,type Config} from './crm'
 import {Buttons} from './Templates'
@@ -13,7 +14,7 @@ const status={draft:['Draft','warn'],scheduled:['Scheduled','warn'],running:['Se
 const results:[string,string][]=[['pending','Waiting'],['sending','Sending'],['sent','Accepted by simulator'],['rejected','Rejected'],['unknown','Not confirmed, will not be repeated'],['skipped','Skipped'],['cancelled','Cancelled before sending']]
 export default function Campaigns({client,workspace,denied}:Scope){
  const {busy,problem,act}=useAction(denied)
- const [open,show]=useState<{id:string,saved:boolean}|null>(null)
+ const [open,show]=useState<{id:string,saved:boolean,from?:Campaign}|null>(null)
  const list=useLoad(async()=>{
    const [c,t,config]=await Promise.all([client.rpc('list_campaigns',{workspace}).throwOnError(),client.rpc('list_templates',{workspace}).throwOnError(),loadConfig(client,workspace)])
    return {campaigns:campaigns.parse(c.data),templates:templates.parse(t.data).filter(x=>x.state==='approved'),config}
@@ -35,7 +36,7 @@ export default function Campaigns({client,workspace,denied}:Scope){
  if(open&&editing)return <>
  {!!problem&&<Notice>{problem}</Notice>}
  {item&&open.saved?<Review scope={{client,workspace}} template={data.templates.find(t=>t.id===item.template_id)} key={item.version} item={item} busy={busy} check={check} edit={()=>show({...open,saved:false})} send={send}/>:
- <Setup scope={{client,workspace}} key={open.id+(item?.version??'')} item={item} templates={data.templates} config={data.config} busy={busy} save={async args=>{if(await send('save_campaign',{campaign:open.id,expected:item?.version??null,...args}))show({...open,saved:true})}}/>}</>
+ <Setup scope={{client,workspace}} key={open.id+(item?.version??'')} item={item??open.from} templates={data.templates} config={data.config} busy={busy} save={async args=>{if(await send('save_campaign',{campaign:open.id,expected:item?.version??null,...args}))show({...open,saved:true})}}/>}</>
  return <><Row><Tap label="New campaign" tone="primary" disabled={!data.templates.length} press={()=>show({id:requestId(),saved:false})}/></Row>
  <Muted>Only leads with recorded marketing permission receive a message. Sending is simulated.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
@@ -49,17 +50,20 @@ export default function Campaigns({client,workspace,denied}:Scope){
  {Object.entries(c.skipped).map(([k,n])=><Muted key={k}>{`${whyNot[k]??k}: ${n}`}</Muted>)}
  {!!c.counts.pending&&c.state==='running'&&<Muted>Waiting messages continue automatically. If the daily limit is reached, they continue the next day.</Muted>}
  <Row>{c.state==='draft'&&c.mine&&<Tap tone="primary" label="Continue" hint={'Continue '+c.name} disabled={busy} press={()=>show({id:c.id,saved:true})}/>}
+ {c.state!=='draft'&&<Tap label="Copy" hint={'Copy '+c.name} disabled={busy} press={()=>show({id:requestId(),saved:false,from:{...c,name:copyName(c.name)}})}/>}
  {(c.state==='scheduled'||c.state==='running')&&<Tap label="Pause" hint={'Pause '+c.name} disabled={busy} press={()=>void send('control_campaign',{campaign:c.id,expected:c.version,command:'pause'})}/>}
  {c.state==='paused'&&<Tap tone="primary" label="Resume" hint={'Resume '+c.name} disabled={busy} press={()=>void send('control_campaign',{campaign:c.id,expected:c.version,command:'resume'})}/>}
  {c.state!=='completed'&&c.state!=='cancelled'&&<Cancel name={c.name} busy={busy} press={()=>void send('control_campaign',{campaign:c.id,expected:c.version,command:'cancel'})}/>}</Row></Card>)}</>
 }
+// A copy keeps the message and the audience. Nothing is sent until it is checked and confirmed again.
+export const copyName=(name:string)=>name.slice(0,72)+' ('+say('copy')+')'
 function Cancel({name,busy,press}:{name:string,busy:boolean,press:()=>void}){
  const [sure,ask]=useState(false)
  return sure?<><Tap tone="danger" label="Yes, cancel it" hint={'Confirm cancelling '+name} disabled={busy} press={press}/><Tap label="Keep it" press={()=>ask(false)}/></>:<Tap tone="danger" label="Cancel" hint={'Cancel '+name} disabled={busy} press={()=>ask(true)}/>
 }
 function Setup({scope,item,templates,config,busy,save}:{scope:Pick<Scope,'client'|'workspace'>,item?:Campaign,templates:Template[],config:Config,busy:boolean,save:(args:Record<string,unknown>)=>Promise<void>}){
  const [name,edit]=useState(item?.name??''),[template,pick]=useState(item?.template_id??''),[stage,filter]=useState(item?.stage_id??''),[tag,label]=useState(item?.tag??''),[field,look]=useState(item?.field_id??''),[value,want]=useState(item?.field_value??'')
- const asked=config.fields.find(f=>f.id===field),answers=asked?.kind==='select'?asked.options.map(o=>[o,o] as [string,string]):asked?.kind==='checkbox'?[['true','Ticked'],['false','Not ticked']] as [string,string][]:[]
+ const asked=config.fields.find(f=>f.id===field),answers=asked?.kind==='select'?asked.options.map(o=>[o,o] as [string,string]):asked?.kind==='checkbox'?[['true',say('Ticked')],['false',say('Not ticked')]] as [string,string][]:[]
  const [rules,set]=useState<Record<string,Rule>>(item?.mapping??{})
  const chosen=templates.find(t=>t.id===template)
  const rule=(v:string):Rule=>rules[v]??(v==='name'?{from:'name'}:{from:'text',text:''})
@@ -70,8 +74,8 @@ function Setup({scope,item,templates,config,busy,save}:{scope:Pick<Scope,'client
  <Variables names={chosen?.variables??[]} rule={rule} put={(name,next)=>set({...rules,[name]:next})} fields={config.fields} busy={busy}/>
  <Body strong>Who</Body><Row>{[{id:'',name:'Any stage'},...config.stages].map(s=><Tap raw key={s.id} label={s.name} hint={'Audience '+s.name} selected={stage===s.id} disabled={busy} press={()=>filter(s.id)}/>)}</Row>
  <Field label="Only leads with this tag (optional)" autoCapitalize="none" maxLength={30} editable={!busy} value={tag} onChangeText={label}/>
- {!!config.fields.length&&<Choice label="Only leads where" value={field&&!asked?'':field} options={[['','Any details'],...config.fields.map(f=>[f.id,f.label] as [string,string])]} disabled={busy} pick={id=>{look(id);want('')}}/>}
- {asked&&(answers.length?<Choice label={asked.label+' is'} value={value} options={[['','Filled in'],...answers]} disabled={busy} pick={want}/>:<><Field label={asked.label+' is'} placeholder={asked.kind==='date'?'2027-01-31':undefined} maxLength={200} editable={!busy} value={value} onChangeText={want}/><Muted>Leave this empty to include everyone with anything filled in.</Muted></>)}
+ {!!config.fields.length&&<Choice label="Only leads where" value={field&&!asked?'':field} options={[['',say('Any details')],...config.fields.map(f=>[f.id,f.label] as [string,string])]} disabled={busy} pick={id=>{look(id);want('')}}/>}
+ {asked&&(answers.length?<Choice label={asked.label+' is'} value={value} options={[['',say('Filled in')],...answers]} disabled={busy} pick={want}/>:<><Field label={asked.label+' is'} placeholder={asked.kind==='date'?'2027-01-31':undefined} maxLength={200} editable={!busy} value={value} onChangeText={want}/><Muted>Leave this empty to include everyone with anything filled in.</Muted></>)}
  <Tap tone="primary" label="Save and check audience" disabled={busy||!name.trim()||!ready} press={()=>void save({title:name.trim(),template,stage:stage||null,lead_tag:tag.trim()||null,lead_field:asked?field:null,lead_value:asked?value.trim():null,variables:Object.fromEntries((chosen?.variables??[]).map(v=>[v,rule(v)]))})}/></Card>
 }
 function Review({scope,item,template,busy,check,edit,send}:{scope:Pick<Scope,'client'|'workspace'>,item:Campaign,template?:Template,busy:boolean,check:(id:string)=>Promise<Preview|null>,edit:()=>void,send:(fn:string,args:Record<string,unknown>)=>Promise<boolean>}){
