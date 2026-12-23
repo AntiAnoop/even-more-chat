@@ -54,3 +54,4 @@ The owner can let one person see every lead, or take away export or campaigns, u
 Reports can be narrowed to one person or source and saved as a file. Campaigns and automations can be copied.
 Unsent replies and notes survive closing a chat or losing the connection, and the chat list shows Draft.
 Home and Reports count waiting chats from people who are not leads yet. Dates are in Hindi when the app is.
+An operator can lower a daily limit that was raised.

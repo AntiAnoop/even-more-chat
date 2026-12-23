@@ -27,7 +27,6 @@
 | K-022 | Low | Open | White text on WhatsApp's green is about 3:1, below WCAG AA. Owner's choice, see ADR 011 |
 | K-024 | Low | Open | Two agents picking up a chat at the same instant is covered by one conditional update, but tested only one after the other |
 | K-025 | Low | Closed | Template buttons, pictures and footers are drawn in chat bubbles (migration 047) |
-| K-026 | Low | Open | A raised limit cannot be lowered in the app |
 | K-027 | Low | Open | PDF files keep their own document details, such as the author. Photos are cleaned |
 | K-028 | Medium | Open | No phone push notifications: they need the hosted app and a push service. Notifications inside the app work (migration 049) |
 | K-029 | High | Closed | Usage, Meta ads and unconfirmed messages failed on real Supabase: the functions were marked stable but take a row lock, and PostgREST runs those read-only. Fixed in migration 045. The demo and all database tests now apply the same rule |
