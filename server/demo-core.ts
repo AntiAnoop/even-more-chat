@@ -1,6 +1,9 @@
 import {randomUUID} from 'node:crypto'
 import type {PGlite,Transaction} from '@electric-sql/pglite'
 import {simulatorRound,tidy} from './automation.ts'
+import {showAds} from './show-ads.ts'
+import {showShop} from './show-shop.ts'
+import {showAssistant} from './show-assistant.ts'
 
 // Signed-in demo without Docker. It runs the real migrations in memory and
 // imitates only the Supabase calls this app makes. It is NOT an auth server:
@@ -151,7 +154,8 @@ export function keepWorking(db:DemoDb,every:number){
 }
 
 // Only for `npm run demo`: enough made-up data to try every page at once. Tests start from the plain workspace.
-export async function showcase({db,call,workspace:w}:Awaited<ReturnType<typeof buildDemo>>){
+export async function showcase(demo:Awaited<ReturnType<typeof buildDemo>>){
+ const {db,call,workspace:w}=demo
  const {owner,manager,agent}=people,lead=(name:string)=>call<{id:string,version:number}>(owner,"(select jsonb_build_object('id',id,'version',version) from leads where name=$1)",[name])
  const details:[string,string,string,string[]][]=[['Mira Example','+919800000001','Contacted',['bba']],['Arjun Example','+919800000002','New',['visit']],['Sana Example','+919800000003','Qualified',['mba']],['Riya Example','+919800000005','Closed',['bba']]]
  const pipeline=await call<{version:number,stages:Record<string,unknown>[]}>(owner,'crm_config($1)',[w])
@@ -168,6 +172,7 @@ export async function showcase({db,call,workspace:w}:Awaited<ReturnType<typeof b
  await call(owner,'submit_template($1,$2,0)',[w,template]);await db.query('select crm_fake.review_templates()')
  for(const [name,text] of [['Office hours','Hello {{name}}, our office is open from 9 am to 6 pm, Monday to Saturday.'],['Fees','Hello {{name}}, I will share the fee details with you now.']])await call(manager,'save_saved_reply($1,$2,null,$3,$4)',[w,randomUUID(),name,text])
  await db.query("select crm_fake.practice_file($1,t.id,$2,'marksheet.pdf','Here is my marksheet') from crm_fake.threads t join public.leads l on l.tenant_id=t.tenant_id and l.id=t.lead_id where l.name='Mira Example'",[w,samplePdf()])
+ await showAds(demo);await showShop(demo);await showAssistant(demo)
 }
 // One page that says it is an example.
 function samplePdf(){

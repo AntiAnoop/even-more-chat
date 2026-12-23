@@ -234,7 +234,7 @@ function Workspace({publicKey,vault,server,send,about,demo,talk}:Props & {public
  const covered=hidden||checking
  if(user&&current&&!stepUp&&!idle&&!offline){
    const role=current.memberships[0]?.role??'analyst',rights=current.memberships[0]
-   const without=[...rights?.may_export===false?['Import and export']:[],...rights?.may_campaign===false?['Campaigns','Templates','Automations']:[]]
+   const without=[...rights?.may_export===false?['Import and export']:[],...rights?.may_campaign===false?['Campaigns','Templates','Automations','AI assistant']:[]]
    const invites=<>
    <Card><Heading>Invite an agent</Heading><Muted>Up to 20 invitations per 10 minutes. No email is sent. Share the code yourself.</Muted>
    <Field label="Agent email" editable={!busy} autoCapitalize="none" keyboardType="email-address" value={recipient} onChangeText={address}/>

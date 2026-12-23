@@ -1,0 +1,2 @@
+// The states of an order, in the order they usually happen: id, word, and its own key for sayAs, because some words are also example stage names.
+export const orderStates:[string,string,string][]=[['new','New','New order state'],['confirmed','Confirmed','Confirmed order state'],['packed','Packed','Packed order state'],['shipped','Shipped','Shipped order state'],['delivered','Delivered','Delivered order state'],['cancelled','Cancelled','Cancelled order state'],['returned','Returned','Returned order state']]

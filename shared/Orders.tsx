@@ -1,0 +1,7 @@
+import React from 'react'
+import type {Session} from './data'
+import {Muted} from './ui'
+
+export default function Orders(_:Session & {denied:()=>void}){
+ return <Muted>Loading…</Muted>
+}

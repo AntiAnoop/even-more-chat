@@ -7,6 +7,7 @@ import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {CameFrom} from './Ads'
 import Deals from './Deals'
+import LeadOrders from './LeadOrders'
 import {saveFile} from './files'
 import {detail,dueIn,dueText,late,phone,requestId,validPhone,type Config,type CustomField,type Detail} from './crm'
 import {Screen,Told} from './Shell'
@@ -36,6 +37,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap raw key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||item.loading||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
  <CameFrom client={client} workspace={workspace} lead={id}/>
  <Deals client={client} workspace={workspace} lead={id} writer={writer} denied={denied} changed={item.reload}/>
+ <LeadOrders client={client} workspace={workspace} lead={id} writer={writer} denied={denied}/>
  <Tasks lead={lead} writer={writer} busy={busy} send={send}/>
  {editing?<Edit lead={lead} fields={config.fields} busy={busy} close={()=>edit(false)} save={async args=>{if(await send('update_lead',{lead:id,expected:lead.version,...args},'Someone else changed this lead. What you typed is still here. Check it and save again.'))edit(false)}}/>:
  <Card><Row between><Heading>Details</Heading>{writer&&<Tap label="Edit" hint="Edit details" tone="quiet" press={()=>edit(true)}/>}</Row>

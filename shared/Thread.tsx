@@ -14,15 +14,16 @@ import {z} from 'zod'
 import {lost,useAction} from './data'
 import ChatTools,{type Panel} from './ChatTools'
 import {FileView,fileInfo} from './ChatFiles'
+import {ProductView,productFrame} from './ChatShop'
 import {Buttons} from './Templates'
 import {Picture} from './TemplateHeader'
 import {button,header} from './marketing'
 import {NoteBubble,NoteComposer,inOrder,notes,notesBefore} from './Notes'
 
 const thread=z.object({
- notes,more:z.boolean().default(false),can_settle:z.boolean().default(false),
+ notes,more:z.boolean().default(false),can_settle:z.boolean().default(false),tools:z.object({shop:z.boolean(),assistant:z.boolean()}).default({shop:false,assistant:false}),
  reply:z.enum(['open','opted_out','disabled','window_closed']),
- items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),file:fileInfo.nullable().default(null),frame:z.object({header,footer:z.string().nullable(),buttons:z.array(button)}).nullable().default(null),bot:z.boolean().default(false),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
+ items:z.array(z.object({id:z.uuid(),direction:z.enum(['in','out']),body:z.string(),file:fileInfo.nullable().default(null),frame:z.object({header,footer:z.string().nullable(),buttons:z.array(button)}).nullable().default(null),bot:z.boolean().default(false),assistant:z.boolean().default(false),product:productFrame.nullable().default(null),progress:z.enum(['failed','delivered','read']).nullable().default(null),at:z.iso.datetime({offset:true}),
    state:z.enum(['queued','sending','unknown','sent','cancelled']).nullable()}))
 })
 const outcomes=z.enum(['queued','sending','unknown','sent','cancelled','blocked','conflict','disabled','tenant_limit','global_limit'])
@@ -173,7 +174,7 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  const footer=<View ref={foot} style={{paddingHorizontal:side?16:8,paddingTop:4,paddingBottom:(side?12:8)+edge.bottom,gap:8}}>
  {[notice,problem,trouble].filter(Boolean).map(text=><Notice key={text}>{text}</Notice>)}
  <NoteComposer open={noting} show={jot} hidden={!data} {...where}/>
- <ChatTools {...where} role={role} name={named??''} linked={!!view} reply={data?.reply} panel={tool} open={pickTool} note={()=>jot(true)} draft={draft} write={edit} lead={view}/>
+ <ChatTools {...where} role={role} name={named??''} linked={!!view} tools={data?.tools??{shop:false,assistant:false}} reply={data?.reply} panel={tool} open={pickTool} note={()=>jot(true)} draft={draft} write={edit} lead={view}/>
  {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{plus}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
  <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:side?6:4,backgroundColor:color.them},lift]}>{plus}
  <TextInput accessibilityLabel={say('Reply')} placeholder={say('Message')} onFocus={()=>{if(tool==='menu')pickTool('')}} placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
@@ -192,8 +193,8 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  {items.map((m,i)=>{
    const last=items[i-1],day=dayName(m.at),fresh=!last||dayName(last.at)!==day
    if('note' in m)return <React.Fragment key={m.note.id}>{fresh&&chip(day)}<NoteBubble note={m.note} removed={removed} {...where}/></React.Fragment>
-   const first=fresh||'note' in last||last.direction!==m.direction||last.bot!==m.bot
-   return <React.Fragment key={key(m)}>{fresh&&chip(day)}<Enter y={12} run={started.current&&i===items.length-1}><Bubble m={m} first={first} top={m.frame?.header.type==='image'?<View style={{width:260,maxWidth:'100%'}}><Picture client={client} workspace={workspace} image={m.frame.header.image} from={{thread:id,message:m.id}}/></View>:m.frame?.header.type==='text'?<Body strong>{m.frame.header.text}</Body>:null} file={m.file&&<FileView client={client} workspace={workspace} thread={id} message={m.id} file={m.file}/>}>
+   const first=fresh||'note' in last||last.direction!==m.direction||last.bot!==m.bot||last.assistant!==m.assistant
+   return <React.Fragment key={key(m)}>{fresh&&chip(day)}<Enter y={12} run={started.current&&i===items.length-1}><Bubble m={m} first={first} top={m.product?<ProductView client={client} workspace={workspace} thread={id} message={m.id} product={m.product}/>:m.frame?.header.type==='image'?<View style={{width:260,maxWidth:'100%'}}><Picture client={client} workspace={workspace} image={m.frame.header.image} from={{thread:id,message:m.id}}/></View>:m.frame?.header.type==='text'?<Body strong>{m.frame.header.text}</Body>:null} file={m.file&&<FileView client={client} workspace={workspace} thread={id} message={m.id} file={m.file}/>}>
    {m.state==='unknown'&&data.can_settle&&(asking!==m.id?<Row><Tap label="Settle this reply" disabled={busy} press={()=>ask(m.id)}/></Row>:<>
    <Muted>Check with the customer first. This only records the answer and sends nothing.</Muted>
    <Row><Tap label="They got it" disabled={busy} press={()=>void settle(m.id,true)}/><Tap label="They did not" disabled={busy} press={()=>void settle(m.id,false)}/><Tap label="Cancel" tone="quiet" disabled={busy} press={()=>ask('')}/></Row></>)}
@@ -214,7 +215,7 @@ function Bubble({m,first,top,file,children}:{top?:React.ReactNode,file?:React.Re
  const time=when(m.at,{hour:'numeric',minute:'2-digit'})
  return <View style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:side?'65%':'82%',marginTop:first?12:2,borderRadius:round,borderTopRightRadius:mine&&first?0:round,borderTopLeftRadius:!mine&&first?0:round,paddingHorizontal:9,paddingTop:6,paddingBottom:8,gap:4,backgroundColor:back,...lift}}>
  {first&&<View aria-hidden style={{position:'absolute',top:0,[mine?'right':'left']:-8,width:0,height:0,borderTopWidth:12,borderTopColor:back,borderLeftWidth:mine?0:8,borderRightWidth:mine?8:0,borderLeftColor:'transparent',borderRightColor:'transparent'}}/>}
- {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>{say('Bot')}</Text>}
+ {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>{say(m.assistant?'AI assistant':'Bot')}</Text>}
  {top}{file}
  <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{file&&/^(📷 Photo$|📄 )/u.test(m.body)?'':cleared(bare(m))}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
  <View style={{position:'absolute',right:0,bottom:-4,flexDirection:'row',alignItems:'center',gap:3}}><Text style={{fontSize:11,color:color.muted}}>{time}</Text>
