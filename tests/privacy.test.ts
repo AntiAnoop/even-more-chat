@@ -31,6 +31,9 @@ test('an owner can export or erase one lead, and STOP survives',async()=>{
  // Nothing is removed while a reply is waiting to go out, or when the lead has changed.
  await assert.rejects(call(owner,'erase_lead($1,$2,$3)',[w,mira,await version(mira)]),{code:'55006'})
  await simulatorRound(db)
+ // The assistant's summary of this chat holds their name and words.
+ const setup={person:null,cap:50,hours:'any',opens:9,closes:18,notice:null},summary=randomUUID();await call(owner,"save_assistant_settings($1,coalesce((assistant_page($1)->>'version')::integer,0),'suggest',$2,null)",[w,JSON.stringify(setup)])
+ await call(agent,"ask_assistant($1,$2,$3,'summary',null,'en',null)",[w,thread,summary]);await simulatorRound(db);assert.ok((await holding('Mira Example')).includes('crm_fake.assistant_requests'))
  await assert.rejects(call(owner,'erase_lead($1,$2,$3)',[w,mira,99]),{code:'P0001'})
  const file=JSON.stringify(await call(owner,'export_lead($1,$2)',[w,mira]))
  for(const part of [number,'Mira Example','zebra-note','zebra-task','zebra-proof','zebra-reply','BBA admissions'])assert.ok(file.includes(part),part)

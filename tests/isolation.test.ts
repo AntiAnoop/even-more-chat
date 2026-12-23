@@ -20,7 +20,10 @@ async function setup(){
  await call(owner,"save_ad_form($1,$2,'Form',$3,true,null)",[w,form,ids[agent]]);await call(owner,"create_api_key($1,'Site',array['leads:write'],30)",[w])
  await call(owner,"create_webhook($1,'https://example.com/hook',array['lead.created'])",[w]);await call(agent,"add_conversation_note($1,$2,$3,'Private note')",[w,thread,note])
  await call(agent,"demo_reply($1,$2,gen_random_uuid(),'Queued reply')",[w,thread])
- const real:Record<string,unknown>={lead,lead_id:lead,keep:lead,thread,chosen:thread,template,campaign,workflow:flow,form,note,
+ const entry=randomUUID(),asked=randomUUID(),setup={person:null,cap:50,hours:'any',opens:9,closes:18,notice:null}
+ await call(owner,"save_knowledge($1,$2,null,'answer','Private price','Private price: 77 rupees')",[w,entry]);await call(owner,"save_assistant_settings($1,(assistant_page($1)->>'version')::integer,'suggest',$2,null)",[w,JSON.stringify(setup)])
+ await call(agent,"ask_assistant($1,$2,$3,'suggest',null,'en',null)",[w,thread,asked])
+ const real:Record<string,unknown>={entry,topic:'answer',mode:'suggest',setup,brand:{name:'Taken over',about:'',tone:'short',languages:['en'],always:[],never:[]},instead:null,lead,lead_id:lead,keep:lead,thread,chosen:thread,template,campaign,workflow:flow,form,note,
   message:await one('select id v from crm_fake.chat_files'),reply:await one('select id v from public.saved_replies'),deal:await one('select id v from public.deals'),task:await one('select id v from public.tasks'),
   webhook:await one('select id v from crm_fake.webhooks'),key_id:await one('select id v from public.api_keys'),stage:await one('select id v from public.pipeline_stages order by position offset 1'),in_stage:'New',next_stage:'Qualified',
   assignee:ids[agent],agent:ids[agent],target:ids[agent],person:ids[agent],expected:0,search:'',words:'',show:'open',skip:0,amount:50,days:30,typed:'Demo Academy',lead_name:'Taken over',title:'Taken over',label:'Taken over',
@@ -30,19 +33,22 @@ async function setup(){
   versions:{},fields:[],stages:[{name:'Only',outcome:'open'}],data:'iVBORw0KGgo=',caption:'x',template_name:'taken',lang:'en',examples:{},questions:null,text:'x',hour:9,answers:[],tags:[],sample_details:{},ability:'see_all',origin:'Website'}
  const fns=(await db.query<Fn>(`select p.proname as name,coalesce(p.proargnames[1:p.pronargs],'{}') args,array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
   from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.prorettype<>'trigger'::regtype and has_function_privilege('authenticated',p.oid,'execute') order by 1`)).rows.filter(f=>!own.includes(f.name))
+ // The same argument name means something else in these.
+ const special:Record<string,unknown>={'ask_assistant.kind':'suggest','save_knowledge.words':'Taken over','assistant_result.request':asked,'use_suggestion.request':asked,'settle_question.request':asked,'save_assistant_settings.expected':Number(await one(`select version v from crm_fake.assistant_settings where tenant_id='${w}'`)),
+  'save_assistant_brand.expected':Number(await one(`select brand_version v from crm_fake.assistant_settings where tenant_id='${w}'`))}
  const versions:Record<string,number>={}
  for(const [t,k] of [['leads','lead'],['templates','template'],['campaigns','campaign'],['workflows','workflow'],['saved_replies','reply'],['deals','deal'],['tasks','task']])versions[k]=Number(await one(`select version v from public.${t} where id='${real[k]}'`))
  versions.config=Number(await one(`select crm_version v from public.tenants where id='${w}'`));versions.form=Number(await one('select version v from crm_fake.ad_forms'))
  const subject=['deal','task','reply','campaign','workflow','template','form','lead','lead_id'],config=['save_pipeline','save_fields']
  const run=(who:string,f:Fn,where:string)=>{
   const key=subject.find(k=>f.args.includes(k)),version=config.includes(f.name)?versions.config:key?versions[key==='lead_id'?'lead':key]:0
-  const values=f.args.map((a,i)=>{const v=a==='workspace'||a==='w'?where:a==='expected'?version:a==='request'?randomUUID():a==='seen'&&f.types[i].startsWith('timestamp')?new Date().toISOString():a in real?real[a]:null;return f.types[i]==='jsonb'&&v!==null?JSON.stringify(v):v})
+  const values=f.args.map((a,i)=>{const v=a==='workspace'||a==='w'?where:f.name+'.'+a in special?special[f.name+'.'+a]:a==='expected'?version:a==='request'?randomUUID():a==='seen'&&f.types[i].startsWith('timestamp')?new Date().toISOString():a in real?real[a]:null;return f.types[i]==='jsonb'&&v!==null?JSON.stringify(v):v})
   return d.as(ids[who],tx=>tx.query<Record<string,unknown>>(`select * from public.${f.name}(${f.types.map((t,i)=>`$${i+1}::${t}`).join(',')})`,values)).then(r=>r.rows,(e:{code:string})=>e.code)
  }
  const tables=(await db.query<{t:string}>("select table_schema||'.'||table_name t from information_schema.columns where column_name='tenant_id' and table_schema in ('public','crm_fake') order by 1")).rows.map(r=>r.t)
  // Fingerprint of everything one workspace holds, table by table.
  const print=async(skip:string[]=[])=>Object.fromEntries((await db.query<{t:string,v:string}>(tables.filter(t=>!skip.includes(t)).map(t=>`select '${t}' t,md5(coalesce(string_agg(x::text,'|' order by x::text),'')) v from ${t} x where tenant_id='${w}'`).join(' union all ')+` union all select 'tenant',md5(x::text) from public.tenants x where id='${w}'`)).rows.map(r=>[r.t,r.v]))
- return {...d,w,mine,fns,run,print,real}
+ return {...d,w,mine,fns,run,print,real,special}
 }
 const empty=(r:unknown)=>Array.isArray(r)?r.every(x=>Object.values(x as object).every(v=>v===null||v===false||JSON.stringify(v)==='[]')):r==='42501'
 
@@ -65,7 +71,7 @@ test('another customer cannot read or change a workspace, even with its real IDs
  assert.deepEqual(await print(),before)
  // Their own workspace, but IDs that belong to someone else.
  for(const f of fns.filter(f=>!['close_workspace','request_activation'].includes(f.name))){
-  const text=JSON.stringify(await run(stranger,f,mine));for(const secret of ['Mira','BBA','9800000001','Private note','agent@demo.test','manager@demo.test','Office hours','Queued reply'])assert.ok(!text.includes(secret),f.name+' shows '+secret)
+  const text=JSON.stringify(await run(stranger,f,mine));for(const secret of ['Mira','BBA','9800000001','Private note','agent@demo.test','manager@demo.test','Office hours','Queued reply','Private price'])assert.ok(!text.includes(secret),f.name+' shows '+secret)
   assert.deepEqual(await print(),before,f.name+' changed another workspace')
  }
  }finally{await db.close()}
@@ -118,7 +124,7 @@ test('the same calls do change things for the owner, so the refusals above mean 
  }finally{await db.close()}
 })
 test('broken and hostile input is refused in a clean way',async()=>{
- const {db,ids,as,w,fns,real,print}=await setup()
+ const {db,ids,as,w,fns,real,special,print}=await setup()
  // Refusals a person can get. 23514 is a rule on the table itself. Anything else is a mistake inside a function.
  const clean=['42501','22023','23514','P0001','55000','55006'],odd:Record<string,unknown[]>={
   text:[null,'',' ',"' or 1=1; select 1; --",'%_\\','x'.repeat(20000),'\u202e\u0007','{{name}} {{other}}'],uuid:[null,randomUUID()],integer:[null,-1,0,2147483647],bigint:[null,-1,'9223372036854775807'],boolean:[null],
@@ -129,7 +135,7 @@ test('broken and hostile input is refused in a clean way',async()=>{
  for(const f of fns.filter(f=>f.name!=='lead_matches'))for(const [i,type] of f.types.entries()){
   assert.ok(odd[type],'No odd values for '+type)
   for(const value of odd[type]){
-   const args=f.args.map((a,j)=>{const v=j===i?value:a==='workspace'||a==='w'?w:a==='expected'?0:a==='request'?randomUUID():a==='seen'&&f.types[j].startsWith('timestamp')?new Date().toISOString():real[a]??null;return j!==i&&f.types[j]==='jsonb'&&v!==null?JSON.stringify(v):v});tried++
+   const args=f.args.map((a,j)=>{const v=j===i?value:a==='workspace'||a==='w'?w:f.name+'.'+a in special?special[f.name+'.'+a]:a==='expected'?0:a==='request'?randomUUID():a==='seen'&&f.types[j].startsWith('timestamp')?new Date().toISOString():real[a]??null;return j!==i&&f.types[j]==='jsonb'&&v!==null?JSON.stringify(v):v});tried++
    // Always undone, so each attempt meets the same data.
    await as(ids[owner],async tx=>{await tx.query(`select * from public.${f.name}(${f.types.map((t,j)=>`$${j+1}::${t}`).join(',')})`,args);throw Object.assign(Error('undo'),{code:'undo'})})
     .catch((e:{code:string,message:string})=>{if(e.code!=='undo'&&!clean.includes(e.code))found.push(`${f.name}(${f.args[i]}=${String(JSON.stringify(value)).slice(0,40)}) ${e.code} ${e.message.slice(0,90)}`)})

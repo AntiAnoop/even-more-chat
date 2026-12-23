@@ -33,6 +33,7 @@ declare zone text:=(select t.time_zone from public.tenants t where t.id=w); here
 begin
  if s.hours='open' and not open or s.hours='closed' and open then return 'hours'; end if;
  if (select count(*) from crm_fake.assistant_requests q where q.tenant_id=w and q.kind='reply' and q.state='done' and q.finished_at>=(date_trunc('day',here) at time zone zone))>=s.cap then return 'cap'; end if;
+ return null;
 end $$;
 -- Sends one text of the assistant. created_by stays empty, so it never counts as a person's reply.
 create function crm_fake.assistant_send(w uuid,chat uuid,message uuid,words text) returns text language plpgsql set search_path='' as $$

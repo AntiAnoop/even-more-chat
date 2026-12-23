@@ -380,7 +380,7 @@ create function crm_fake.fail_question(w uuid,request uuid,claim uuid) returns v
 $$;
 -- The database looks at the sources once more: they must be among those given, and still switched on in this workspace.
 create function crm_fake.finish_question(w uuid,request uuid,claim uuid,result jsonb) returns text language plpgsql set search_path='' as $$
-declare q crm_fake.assistant_requests; found_in jsonb; used uuid[]; text_of text:=result->>'answer'; why text:=left(coalesce(result->>'reason','trouble'),40);
+declare q crm_fake.assistant_requests; found_in jsonb; picked uuid[]; text_of text:=result->>'answer'; why text:=left(coalesce(result->>'reason','trouble'),40);
 begin
  if exists(select from crm_fake.assistant_requests x where x.tenant_id=w and x.id=request and x.kind='reply') then perform 1 from crm_fake.numbers n where n.tenant_id=w order by n.phone for update; end if;
  select * into q from crm_fake.assistant_requests x where x.tenant_id=w and x.id=request for update;
@@ -391,15 +391,15 @@ begin
    if q.kind='reply' then perform crm_fake.hand_over(w,q,why); else perform crm_fake.assistant_done(w,q.id,'handed',why); end if;
    return 'handed';
  end if;
- select coalesce(array_agg((x#>>'{}')::uuid),'{}') into used from jsonb_array_elements(result->'sources') x;
- if text_of is null or length(text_of) not between 1 and 1000 or not used<@q.given or (q.kind<>'summary' and cardinality(used)=0) then
+ select coalesce(array_agg((x#>>'{}')::uuid),'{}') into picked from jsonb_array_elements(result->'sources') x;
+ if text_of is null or length(text_of) not between 1 and 1000 or not picked<@q.given or (q.kind<>'summary' and cardinality(picked)=0) then
    if q.kind='reply' then perform crm_fake.hand_over(w,q,'check_sources'); else perform crm_fake.assistant_done(w,q.id,'handed','check_sources'); end if;
    return 'handed';
  end if;
- select coalesce(jsonb_agg(jsonb_build_object('kind',k.kind,'title',k.title)),'[]') into found_in from crm_fake.known_parts(w) k where k.id=any(used);
+ select coalesce(jsonb_agg(jsonb_build_object('kind',k.kind,'title',k.title)),'[]') into found_in from crm_fake.known_parts(w) k where k.id=any(picked);
  -- Somebody changed or switched off a source meanwhile. The question is worked on again with what is there now.
- if jsonb_array_length(found_in)<>cardinality(used) then perform crm_fake.fail_question(w,q.id,claim); return 'again'; end if;
- update crm_fake.assistant_requests x set answer=text_of,used=finish_question.used,sources=found_in,other=coalesce(result->'other'='true'::jsonb,false) where x.tenant_id=w and x.id=q.id returning * into q;
+ if jsonb_array_length(found_in)<>cardinality(picked) then perform crm_fake.fail_question(w,q.id,claim); return 'again'; end if;
+ update crm_fake.assistant_requests x set answer=text_of,used=picked,sources=found_in,other=coalesce(result->'other'='true'::jsonb,false) where x.tenant_id=w and x.id=q.id returning * into q;
  if q.kind='reply' then return crm_fake.send_answer(w,q,coalesce(result->'repeated'='true'::jsonb,false)); end if;
  perform crm_fake.assistant_done(w,q.id,'done',null);
  return 'done';
