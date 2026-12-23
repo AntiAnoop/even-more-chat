@@ -21,9 +21,9 @@ test('the assistant quotes a product as it is now, and never one that is hidden'
   await call(owner,"save_assistant_settings($1,coalesce((assistant_page($1)->>'version')::integer,0),'suggest',$2,null)",[w,JSON.stringify({person:null,cap:50,hours:'any',opens:9,closes:18,notice:null})])
   const ask=async(words:string)=>{const id=randomUUID();await call(owner,"ask_assistant($1,null,$2,'test',$3,'en',null)",[w,id,words]);await answerQuestions(db);return call<{state:string,answer:string|null}>(owner,'assistant_result($1,$2)',[w,id])}
   const first=await ask('What is the price of the quantum lantern?')
-  assert.equal(first.answer,'Quantum lantern: ₹1,999 (was ₹2,599). Available. Fits everybody.')
+  assert.equal(first.answer,'Hello! Quantum lantern: ₹1,999 (was ₹2,599). Available. Fits everybody.')
   await save(kit,0,'Quantum lantern',259900,null,0)
-  assert.equal((await ask('What is the price of the quantum lantern?')).answer,'Quantum lantern: ₹2,599. Out of stock right now. Fits everybody.')
+  assert.equal((await ask('What is the price of the quantum lantern?')).answer,'Hello! Quantum lantern: ₹2,599. Out of stock right now. Fits everybody.')
   assert.doesNotMatch((await ask('What is the price of the zebra lamp?')).answer??'',/zebra/i)
  }finally{await db.close()}
 })
