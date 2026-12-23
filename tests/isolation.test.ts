@@ -27,12 +27,12 @@ async function setup(){
   task_title:'Taken over',due:new Date().toISOString(),upto:new Date().toISOString(),seen:'x',done:true,active:false,allowed:true,enabled:false,given:true,proof:'Taken over',tag:'taken',put:true,recipient:'thief@demo.test',
   new_role:'owner',team_name:'taken',pending:false,zone:'Asia/Dubai',result:'won',rupees:1,command:'cancel',change:'pause',meter:'outbound',reason:'Taken over',units:1,was_sent:true,kind:'reply',lead_tags:['taken'],lead_details:{},mapping:{},variables:{name:{from:'name'},course:{from:'text',text:'MBA'}},
   allow:['leads:read'],valid_days:30,address:'https://thief.example.com/x',wanted:['lead.created'],items:[{name:'Taken over',phone:'+919811111111'}],apply:true,graph:{trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'x'}]},
-  versions:{},fields:[],stages:[{name:'Only',outcome:'open'}],data:'iVBORw0KGgo=',caption:'x',template_name:'taken',lang:'en',examples:{},questions:null,text:'x',hour:9,answers:[],tags:[],sample_details:{},ability:'see_all',origin:'Website'}
+  versions:{},fields:[],stages:[{name:'Only',outcome:'open'}],data:'iVBORw0KGgo=',caption:'x',template_name:'taken',lang:'en',examples:{},questions:null,permission:{question:'Offers?',answers:['Yes']},said:'yes',message_template:template,text:'x',hour:9,answers:[],tags:[],sample_details:{},ability:'see_all',origin:'Website'}
  const fns=(await db.query<Fn>(`select p.proname as name,coalesce(p.proargnames[1:p.pronargs],'{}') args,array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
   from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.prorettype<>'trigger'::regtype and has_function_privilege('authenticated',p.oid,'execute') order by 1`)).rows.filter(f=>!own.includes(f.name))
  const versions:Record<string,number>={}
  for(const [t,k] of [['leads','lead'],['templates','template'],['campaigns','campaign'],['workflows','workflow'],['saved_replies','reply'],['deals','deal'],['tasks','task']])versions[k]=Number(await one(`select version v from public.${t} where id='${real[k]}'`))
- versions.config=Number(await one(`select crm_version v from public.tenants where id='${w}'`));versions.form=Number(await one('select version v from crm_fake.ad_forms'))
+ versions.config=Number(await one(`select crm_version v from public.tenants where id='${w}'`));versions.form=Number(await one(`select version v from crm_fake.ad_forms where id='${form}'`))
  const subject=['deal','task','reply','campaign','workflow','template','form','lead','lead_id'],config=['save_pipeline','save_fields']
  const run=(who:string,f:Fn,where:string)=>{
   const key=subject.find(k=>f.args.includes(k)),version=config.includes(f.name)?versions.config:key?versions[key==='lead_id'?'lead':key]:0

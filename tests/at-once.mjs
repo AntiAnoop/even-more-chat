@@ -138,6 +138,32 @@ test('an automation starts once for each event, however many workers look',async
  assert.deepEqual((await db.query('select lead_id from crm_fake.runs where workflow_id=$1 group by lead_id having count(*)<>1',[flow])).rows,[])
  assert.equal(await db.one('select count(distinct lead_id)::int v from crm_fake.runs where workflow_id=$1',[flow]),30);await sound(db)
 })
+// A form that asks for permission, with a welcome that is on.
+async function adForm(db){
+ const form=randomUUID(),tpl=randomUUID(),request=randomUUID()
+ await db.call(owner,"save_template($1,$2,null,'welcome','en','marketing','Hello','{}')",[w,tpl]);await db.call(owner,'submit_template($1,$2,0)',[w,tpl]);await db.query('select crm_fake.review_templates()')
+ await db.call(owner,"save_ad_form($1,$2,'Form',null,true,null,null,$3)",[w,form,JSON.stringify({question:'Offers?',answers:['Yes']})])
+ return {start:()=>db.call(owner,"start_ad_welcome($1,$2,$3,0,$4,'{}')",[w,form,request,tpl]),
+  arrive:(id,phone,said,ago=0)=>db.one("select crm_fake.receive_ad_lead($1,$2,$3,'Ad Person',$4,clock_timestamp()-make_interval(secs=>$5),'{}',$6) v",[w,form,id,phone,ago,JSON.stringify({'Offers?':said})])}
+}
+test('one ad form submission counts once, and a decision made at the same moment is never lost',async t=>{
+ const db=await fresh(t),ad=await adForm(db),count=(sql,args)=>db.one('select count(*)::int v from '+sql,args)
+ assert.deepEqual((await together(12,ad.start)).filter(r=>r.code),[]);assert.equal(await count('public.workflows'),1)
+ for(let i=0;i<15;i++){
+  const phone='+9198444'+String(10001+i),r=await together(12,()=>ad.arrive('same-'+i,phone,'Yes'))
+  assert.deepEqual(r.map(x=>x.v??x.why).sort(),['created',...Array(11).fill('exists')])
+  assert.deepEqual([await count('public.leads where phone=$1',[phone]),await count('public.consent_events where phone=$1',[phone])],[1,1])
+ }
+ await Promise.all(Array.from({length:6},async()=>{for(let i=0;i<4;i++)await simulatorRound(db)}))
+ assert.deepEqual((await db.query("select phone,count(*)::int n from crm_fake.outbound_intents where template_id is not null and state='sent' group by phone having count(*)<>1")).rows,[]);assert.equal(await count("crm_fake.outbound_intents where template_id is not null and state='sent'"),15)
+ // Two records share a number. A person withdraws on one while a yes from a minute ago arrives for the other.
+ for(let i=0;i<25;i++){
+  const phone='+9198555'+String(10000+i),first=await lead(db,'Pair A',phone),other=await lead(db,'Pair B',phone)
+  const r=await together(6,n=>n===3?db.call(owner,"record_consent($1,$2,$3,false,'By phone')",[w,other,randomUUID()]):ad.arrive(`pair-${i}-${n}`,phone,'Yes',60+n))
+  assert.deepEqual(r.filter(x=>x.code),[]);assert.equal(await db.one('select public.consent_state($1,$2) v',[w,first]),'withdrawn')
+ }
+ await sound(db)
+})
 test('merging and erasing never lose or revive what others add at that moment',async t=>{
  const db=await fresh(t),lost=[]
  for(let i=0;i<20;i++){
@@ -161,7 +187,9 @@ async function busy(db,ms,ready=()=>{}){
  const last={},rare=(name,gap,work)=>async()=>{const now=Date.now();if(now-(last[name]??0)<gap)return 'later';last[name]=now;return work()}
  const chat=()=>db.one('select id v from crm_fake.threads order by random() limit 1'),version=id=>db.one('select version v from public.leads where id=$1',[id])
  const flow=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Hello',JSON.stringify({trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'Hi'},{id:'b',type:'message',text:'Which course?'}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ const ad=await adForm(db);await ad.start()
  const jobs={
+  ad:async()=>ad.arrive(randomUUID(),'+9198333'+String(10000+Math.floor(Math.random()*150)),pick(['Yes','Yes','No','']),Math.floor(Math.random()*120)),
   receive:async()=>db.one("select crm_fake.ingest($1,$2,$3,'text','Hello',now()) v",[phone,randomUUID(),pick(contacts)]),
   stop:rare('stop',500,()=>db.one("select crm_fake.ingest($1,$2,$3,'opt_out','STOP',now()) v",[phone,randomUUID(),pick(contacts)])),
   link:async()=>db.query('update crm_fake.threads set lead_id=(select id from public.leads order by random() limit 1) where id=(select id from crm_fake.threads where lead_id is null order by random() limit 1 for update skip locked)').catch(e=>{if(e.code!=='23503')throw e}),
