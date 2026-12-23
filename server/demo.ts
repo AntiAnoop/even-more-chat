@@ -18,8 +18,8 @@ export const applicants={sunrise:'sunrise@demo.test',lotus:'lotus@demo.test'}
 const ident=/^[a-z_]+$/
 const root=new URL('../supabase/migrations/',import.meta.url)
 
-export async function demoDatabase(){
- const db=new PGlite()
+// A test may pass a connection to a real PostgreSQL server instead of the embedded one.
+export async function demoDatabase(db:Pick<PGlite,'query'|'exec'|'transaction'|'close'>=new PGlite()){
  const ids=Object.fromEntries([...Object.values(people),...Object.values(applicants)].map(email=>[email,randomUUID()])) as Record<string,string>
  await db.exec(`create role authenticated;create role anon;create schema auth;
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);

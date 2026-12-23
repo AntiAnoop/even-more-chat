@@ -1,0 +1,224 @@
+import test,{before,after,describe} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+import pg from 'pg'
+import {demoDatabase,people} from '../server/demo.ts'
+import {simulatorRound} from '../server/automation.ts'
+
+// Many people and workers at the same moment, on a real PostgreSQL server. The embedded database used by
+// the other tests handles one request at a time, so it cannot show races or deadlocks.
+// Only a server on this computer is accepted. Every test works in its own throw-away database.
+const url=new URL(process.env.AT_ONCE_URL??'postgres://postgres:postgres@127.0.0.1:54322/postgres')
+if(url.hostname!=='127.0.0.1')throw Error('Only a database on this computer')
+const {owner,manager,agent,analyst}=people,second='agent2@demo.test'
+const names=[],base='at_once_'+randomUUID().slice(0,8)
+let ids,w,admin
+const place=name=>{const u=new URL(url);u.pathname='/'+name;return u.href}
+function connect(name,max=24){
+ const pool=new pg.Pool({connectionString:place(name),max});pool.on('error',()=>{});pool.on('connect',c=>c.on('error',()=>{}))
+ const query=async(sql,args)=>{const {rows}=await pool.query(sql,args);return {rows}}
+ const transaction=async work=>{
+  const c=await pool.connect();let broken
+  try{await c.query('begin');const r=await work({query:(sql,args)=>c.query(sql,args),exec:sql=>c.query(sql)});await c.query('commit');return r}
+  catch(e){await c.query('rollback').catch(x=>{broken=x});throw e}finally{c.release(broken)}
+ }
+ const call=(who,sql,args=[])=>transaction(async tx=>{
+  await tx.query("select set_config('app.uid',$1,true)",[ids[who]]);await tx.exec('set local role authenticated')
+  return (await tx.query('select '+sql+' v',args)).rows[0]?.v
+ })
+ const one=async(sql,args)=>(await query(sql,args)).rows[0]?.v
+ return {pool,query,exec:sql=>pool.query(sql),transaction,call,one,close:()=>pool.end()}
+}
+before(async()=>{
+ admin=new pg.Client({connectionString:url.href});await admin.connect()
+ for(const role of ['authenticated','anon'])if(!(await admin.query('select from pg_roles where rolname=$1',[role])).rowCount)await admin.query('create role '+role)
+ await admin.query('create database '+base);names.push(base)
+ const db=connect(base,4),exec=db.exec
+ db.exec=sql=>exec(sql.replace('create role authenticated;create role anon;',''))
+ const d=await demoDatabase(db);ids=d.ids;w=d.workspace
+ ids[second]=randomUUID();await db.query('insert into auth.users values($1,$2,now())',[ids[second],second])
+ await db.call(second,'join_workspace($1)',[await db.call(owner,'invite_agent($1,$2)',[w,second])])
+ await db.call(owner,"set_access($1,$2,'agent','north')",[w,ids[second]])
+ await db.query("insert into crm_fake.capacity_policy values('outbound',now(),100000,50000),('automation',now(),100000,50000)")
+ await db.call(owner,'set_pick_up($1,true)',[w]);await db.close()
+})
+after(async()=>{for(const name of names.reverse())await admin?.query(`drop database if exists ${name} with (force)`);await admin?.end()})
+let turn=Promise.resolve()
+// A copy of the prepared database. Copies are made one after another, the tests then run side by side.
+async function fresh(t,max){
+ const name=base+'_'+names.length;names.push(name)
+ await (turn=turn.then(()=>admin.query(`create database ${name} template ${base}`)))
+ const db=connect(name,max);t.after(()=>db.close());return db
+}
+const together=async(n,work)=>(await Promise.allSettled(Array.from({length:n},(_,i)=>work(i)))).map(r=>r.status==='fulfilled'?{v:r.value}:{code:r.reason.code??r.reason.message,why:r.reason.message})
+const wins=list=>list.filter(r=>!r.code).length
+const lead=async(db,name,phone=null,who=null)=>{const id=randomUUID();await db.call(owner,'capture_lead($1,$2,$3,$4,null,$5)',[w,id,name,phone,who&&ids[who]]);return id}
+const line=db=>db.one('select phone v from crm_fake.numbers where tenant_id=$1',[w])
+// Limits and messages must add up, whatever happened before.
+async function sound(db){
+ assert.deepEqual((await db.query(`select q.resource,q.reserved,q.committed,s.held,s.used from crm_fake.quota_windows q cross join lateral (select coalesce(sum(r.units) filter(where r.state in ('reserved','unknown')),0) held,
+  coalesce(sum(r.units) filter(where r.state='settled'),0) used from crm_fake.reservations r where (q.tenant_id is null or r.tenant_id=q.tenant_id) and r.resource=q.resource and r.period=q.period) s where q.reserved<>s.held or q.committed<>s.used`)).rows,[],'limits add up')
+ assert.deepEqual((await db.query(`select o.id,o.state,r.state held from crm_fake.outbound_intents o left join crm_fake.reservations r on r.tenant_id=o.tenant_id and r.event_id=o.id and r.resource='outbound'
+  where r.state is distinct from case o.state when 'queued' then 'reserved' when 'sending' then 'reserved' when 'sent' then 'settled' when 'cancelled' then 'released' else 'unknown' end`)).rows,[],'every message has its place in the limit')
+ assert.deepEqual((await db.query("select thread_id from crm_fake.runs where state in ('ready','waiting','asking') and thread_id is not null group by tenant_id,thread_id having count(*)>1")).rows,[],'one automation per chat')
+}
+// Counts how often each message was really allowed to leave.
+const watched=db=>{const sent=new Map();return {sent,db:{...db,query:async(sql,args)=>{
+ const r=await db.query(sql,args);if(/begin_(attempt|recipient)/.test(sql)&&r.rows[0]?.token)sent.set(args[1],(sent.get(args[1])??0)+1);return r}}}}
+
+test('two agents reach for the same chat and one gets it',{concurrency:true},async t=>{
+ const db=await fresh(t),phone=await line(db)
+ for(let i=0;i<25;i++){
+  const id=await lead(db,'Free '+i),chat=randomUUID()
+  await db.query('insert into crm_fake.threads(id,tenant_id,phone,contact,last_inbound,lead_id) values($1,$2,$3,$4,now(),$5)',[chat,w,phone,randomUUID(),id])
+  const r=await together(12,n=>db.call(n%2?agent:second,'pick_up_chat($1,$2)',[w,chat]))
+  assert.deepEqual(r.filter(x=>x.code),[]);const holder=await db.one('select assigned v from public.leads where id=$1',[id])
+  r.forEach((x,n)=>assert.equal(x.v,ids[n%2?agent:second]===holder?'yours':'taken'))
+ }
+})
+test('two people save the same lead and neither overwrites the other unseen',async t=>{
+ const db=await fresh(t)
+ for(let i=0;i<15;i++){
+  const id=await lead(db,'Shared '+i,null,agent),v=await db.one('select version v from public.leads where id=$1',[id])
+  const r=await together(12,n=>n%3===0?db.call(owner,'move_lead($1,$2,$3,$4)',[w,id,v,'Qualified']):n%3===1?db.call(agent,"update_lead($1,$2,$3,$4,null,null,'{}','{}')",[w,id,v,'Name '+n]):db.call(owner,'assign_lead($1,$2,$3,$4)',[w,id,v,ids[second]]))
+  assert.equal(wins(r),1,JSON.stringify(r));assert.ok(r.filter(x=>x.code).every(x=>['refresh_required'].includes(x.why)||x.code==='42501'),JSON.stringify(r))
+  assert.equal(await db.one('select version v from public.leads where id=$1',[id]),v+1)
+ }
+})
+test('pressing a button many times does it once',async t=>{
+ const db=await fresh(t),mira=(await db.query("select h.id,h.lead_id from crm_fake.threads h join public.leads l on l.id=h.lead_id where l.name='Mira Example'")).rows[0]
+ const count=(sql,args)=>db.one('select count(*)::int v from '+sql,args),ok=r=>assert.deepEqual([...new Set(r.map(x=>x.why).filter(Boolean))],[])
+ const reply=randomUUID(),note=randomUUID(),task=randomUUID(),made=randomUUID(),batch=randomUUID(),before=await count('public.leads')
+ ok(await together(20,()=>db.call(agent,"demo_reply($1,$2,$3,'Once only')",[w,mira.id,reply])));assert.equal(await count('crm_fake.outbound_intents where id=$1',[reply]),1)
+ ok(await together(20,()=>db.call(agent,"add_note($1,$2,$3,'Once')",[w,mira.lead_id,note])));assert.equal(await count('public.lead_activity where id=$1',[note]),1)
+ ok(await together(20,()=>db.call(agent,"add_task($1,$2,$3,'Call',now()+interval '1 day')",[w,mira.lead_id,task])));assert.equal(await count('public.tasks where id=$1',[task]),1)
+ ok(await together(20,()=>db.call(owner,"capture_lead($1,$2,'One','+919800011111',null,null)",[w,made])));assert.equal(await count('public.leads'),before+1)
+ ok(await together(10,()=>db.call(owner,'import_leads($1,$2,$3,null,true)',[w,batch,JSON.stringify([{name:'A',phone:'+919800022221'},{name:'B',phone:'+919800022222'}])])));assert.equal(await count('public.leads'),before+3)
+ const key=(await db.call(owner,"create_api_key($1,'Site',array['leads:write'],30)",[w])),secret=typeof key==='string'?key:key.key??key.secret
+ ok(await together(20,()=>db.one("select public.api_add_lead($1,'order-1','Api','+919800033333','Site') v",[secret])));assert.equal(await count("public.leads where phone='+919800033333'"),1)
+ ok(await together(20,n=>db.one("select public.api_add_lead($1,$2,'Api','+919800044444','Site') v",[secret,'ref-'+n])));assert.equal(await count("public.leads where phone='+919800044444'"),1)
+ const guest='guest@demo.test',person=randomUUID();ids[guest]=person;await db.query('insert into auth.users values($1,$2,now())',[person,guest])
+ const code=await db.call(owner,'invite_agent($1,$2)',[w,guest]);assert.equal(wins(await together(12,()=>db.call(guest,'join_workspace($1)',[code]))),1);assert.equal(await count('public.memberships where user_id=$1',[person]),1)
+ await sound(db)
+})
+test('several workers share the queue and handle each message once',async t=>{
+ const db=await fresh(t),phone=await line(db),before=await db.one('select count(*)::int v from crm_fake.messages'),at=Date.now()-60000,events=Array.from({length:120},()=>[randomUUID(),randomUUID()])
+ const results=await together(360,n=>db.one("select crm_fake.ingest($1,$2,$3,'text','Hello',$4) v",[phone,...events[n%120],new Date(at+n%120)]))
+ assert.equal(results.filter(r=>r.v==='created').length,120);assert.equal(results.filter(r=>r.v==='duplicate').length,240)
+ const seen=[];await Promise.all(Array.from({length:12},async()=>{for(;;){const {rows:[job]}=await db.query('select * from crm_fake.claim_next()');if(!job){if(await db.one('select count(*)::int v from crm_fake.jobs where finished_at is null and failed_at is null'))continue;return}
+  seen.push(job.job);assert.equal(await db.one('select crm_fake.finish($1,$2,$3) v',[job.workspace,job.job,job.token]),true)}}))
+ assert.equal(seen.length,120);assert.equal(new Set(seen).size,120);assert.equal(await db.one('select count(*)::int v from crm_fake.messages'),before+120)
+})
+test('campaigns and replies leave once, and nothing leaves after STOP',async t=>{
+ const real=await fresh(t),phone=await line(real),people=[]
+ for(let i=0;i<60;i++){const id=await lead(real,'Person '+i,'+9198111'+String(10000+i),agent);await real.call(owner,"record_consent($1,$2,$3,true,'Signed form')",[w,id,randomUUID()]);people.push(id)}
+ const tpl=randomUUID(),camp=randomUUID(),chats=[]
+ await real.call(owner,"save_template($1,$2,null,'offer','en','marketing','Hello','{}')",[w,tpl]);await real.call(owner,'submit_template($1,$2,0)',[w,tpl]);await real.query('select crm_fake.review_templates()')
+ await real.call(owner,"save_campaign($1,$2,null,'Offer',$3,null,null,'{}')",[w,camp,tpl]);const p=await real.call(owner,'preview_campaign($1,$2)',[w,camp]);assert.equal(p.ready,60)
+ assert.ok(wins(await together(10,()=>real.call(owner,'confirm_campaign($1,$2,$3,$4,null)',[w,camp,p.version,p.digest])))>=1);assert.equal(await real.one('select count(*)::int v from crm_fake.recipients'),60)
+ for(let i=0;i<40;i++){const chat=randomUUID(),contact=randomUUID();await real.query('insert into crm_fake.threads(id,tenant_id,phone,contact,last_inbound,lead_id) values($1,$2,$3,$4,now(),$5)',[chat,w,phone,contact,people[i]]);chats.push({chat,contact,lead:people[i]})
+  await real.call(agent,'demo_reply($1,$2,$3,$4)',[w,chat,randomUUID(),i%7?'Reply':'/timeout'])}
+ const {db,sent}=watched(real),stopped=chats.filter((_,i)=>i%4===0),when=new Map()
+ // Ten STOP messages arrive while four workers are sending.
+ await Promise.all([...Array.from({length:4},async()=>{for(let i=0;i<12;i++)await simulatorRound(db)}),
+  ...stopped.map(async c=>{assert.equal(await real.one("select crm_fake.ingest($1,$2,$3,'opt_out','STOP',now()) v",[phone,randomUUID(),c.contact]),'created');when.set(c.chat,await real.one('select clock_timestamp() v'))})])
+ await simulatorRound(db);assert.ok(sent.size>60);assert.deepEqual([...sent].filter(([,n])=>n!==1),[],'sent twice')
+ for(const [chat,at] of when)assert.equal(await real.one('select count(*)::int v from crm_fake.outbound_intents where thread_id=$1 and started_at>$2',[chat,at]),0,'a reply left after STOP')
+ for(const c of stopped)assert.equal(await real.one('select count(*)::int v from crm_fake.recipients where lead_id=$1 and started_at>$2',[c.lead,when.get(c.chat)]),0,'a campaign message left after STOP')
+ assert.equal(await real.one("select count(*)::int v from crm_fake.outbound_intents where state in ('queued','sending')"),0);await sound(real)
+})
+test('an automation starts once for each event, however many workers look',async t=>{
+ const db=await fresh(t),flow=randomUUID(),ready=[]
+ await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Tagged',JSON.stringify({trigger:{type:'tag',tag:'hot'},steps:[{id:'a',type:'tag',tag:'seen'}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ await db.call(owner,'switch_workflow($1,$2,$3,true)',[w,flow,await db.one('select version v from public.workflows where id=$1',[flow])]).catch(()=>{})
+ for(let i=0;i<30;i++){const id=await lead(db,'Tagged '+i,null,agent);ready.push(id);await db.call(agent,"update_lead($1,$2,(select version from public.leads where id=$2),$3,null,null,array['hot'],'{}')",[w,id,'Tagged '+i])}
+ await Promise.all(Array.from({length:6},async()=>{for(let i=0;i<4;i++)await simulatorRound(db)}))
+ assert.deepEqual((await db.query('select lead_id from crm_fake.runs where workflow_id=$1 group by lead_id having count(*)<>1',[flow])).rows,[])
+ assert.equal(await db.one('select count(distinct lead_id)::int v from crm_fake.runs where workflow_id=$1',[flow]),30);await sound(db)
+})
+test('merging and erasing never lose or revive what others add at that moment',async t=>{
+ const db=await fresh(t),lost=[]
+ for(let i=0;i<20;i++){
+  const phone='+9198222'+String(10000+i),a=await lead(db,'Twin A',phone,agent),b=await lead(db,'Twin B',phone,agent),notes=Array.from({length:8},()=>randomUUID())
+  const r=await together(9,n=>n===4?db.call(owner,'merge_leads($1,$2,$3)',[w,a,JSON.stringify({[a]:0,[b]:0})]):db.call(agent,"add_note($1,$2,$3,'Seen')",[w,n%2?a:b,notes[n>4?n-1:n]]))
+  assert.equal(r[4].code,undefined,r[4].why)
+  for(const [n,x] of r.entries())if(n!==4&&!x.code&&!await db.one('select count(*)::int v from public.lead_activity where id=$1 and lead_id=$2',[notes[n>4?n-1:n],a]))lost.push(n)
+  assert.deepEqual([...new Set(r.map(x=>x.code).filter(x=>x&&x!=='42501'))],[],JSON.stringify(r))
+  const e=await together(7,n=>n===3?db.call(owner,'erase_lead($1,$2,(select version from public.leads where id=$2))',[w,a]):db.call(agent,"add_note($1,$2,$3,'Late')",[w,a,randomUUID()]))
+  assert.deepEqual([...new Set(e.map(x=>x.code).filter(x=>x&&!['42501'].includes(x)))],[],JSON.stringify(e))
+  assert.equal(await db.one('select count(*)::int v from public.lead_activity where lead_id=any($1)',[[a,b]]),0,'something stayed after erasing')
+ }
+ assert.deepEqual(lost,[])
+})
+// Everybody works at random for a while. Refusals are fine; deadlocks, broken rules and internal errors are not.
+async function busy(db,ms,ready=()=>{}){
+ const phone=await line(db),codes={},pick=list=>list[Math.floor(Math.random()*list.length)],contacts=Array.from({length:60},()=>randomUUID()),bad=[]
+ for(let i=0;i<200;i++)await lead(db,'Busy '+i,'+9198333'+String(10000+i%120),i%3?agent:second)
+ const leads=(await db.query('select id v from public.leads')).rows.map(r=>r.v);let done=0
+ // Actions that use something up for good happen now and then, so there is always work left.
+ const last={},rare=(name,gap,work)=>async()=>{const now=Date.now();if(now-(last[name]??0)<gap)return 'later';last[name]=now;return work()}
+ const chat=()=>db.one('select id v from crm_fake.threads order by random() limit 1'),version=id=>db.one('select version v from public.leads where id=$1',[id])
+ const flow=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Hello',JSON.stringify({trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'Hi'},{id:'b',type:'message',text:'Which course?'}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ const jobs={
+  receive:async()=>db.one("select crm_fake.ingest($1,$2,$3,'text','Hello',now()) v",[phone,randomUUID(),pick(contacts)]),
+  stop:rare('stop',500,()=>db.one("select crm_fake.ingest($1,$2,$3,'opt_out','STOP',now()) v",[phone,randomUUID(),pick(contacts)])),
+  link:async()=>db.query('update crm_fake.threads set lead_id=(select id from public.leads order by random() limit 1) where id=(select id from crm_fake.threads where lead_id is null order by random() limit 1 for update skip locked)').catch(e=>{if(e.code!=='23503')throw e}),
+  reply:async()=>db.call(pick([owner,manager,agent,second]),"demo_reply($1,$2,$3,$4)",[w,await chat(),randomUUID(),pick(['Hi','Hi','/timeout','/lost','/reject'])]),
+  pick_up:async()=>db.call(pick([agent,second]),'pick_up_chat($1,$2)',[w,await chat()]),
+  assign:async()=>{const id=pick(leads);return db.call(owner,'assign_lead($1,$2,$3,$4)',[w,id,await version(id),pick([ids[agent],ids[second],null])])},
+  move:async()=>{const id=pick(leads);return db.call(pick([owner,manager,agent]),'move_lead($1,$2,$3,$4)',[w,id,await version(id),pick(['New','Contacted','Qualified'])])},
+  note:async()=>db.call(pick([owner,agent,second]),"add_note($1,$2,$3,'Note')",[w,pick(leads),randomUUID()]),
+  task:async()=>db.call(pick([owner,agent]),"add_task($1,$2,$3,'Call',now()+interval '1 hour')",[w,pick(leads),randomUUID()]),
+  consent:async()=>db.call(pick([owner,agent]),"record_consent($1,$2,$3,$4,'By phone')",[w,pick(leads),randomUUID(),Math.random()<.95]),
+  finish:async()=>{const {rows:[c]}=await db.query('select id,last_inbound::text seen from crm_fake.threads order by random() limit 1');return db.call(pick([owner,agent]),'finish_conversation($1,$2,$3,true)',[w,c.id,c.seen])},
+  list:async()=>db.call(pick([owner,manager,agent,analyst]),"chat_list($1,'open','',50,null,null)",[w]),
+  home:async()=>db.call(pick([owner,manager]),'home_overview($1)',[w]),
+  merge:rare('merge',250,async()=>{const {rows}=await db.query('select array_agg(id) v,jsonb_object_agg(id,version) s from public.leads where phone is not null group by phone having count(*)>1 order by random() limit 1');return rows[0]?db.call(owner,'merge_leads($1,$2,$3)',[w,rows[0].v[0],JSON.stringify(rows[0].s)]):'later'}),
+  erase:rare('erase',250,async()=>{const id=pick(leads);return db.call(owner,'erase_lead($1,$2,$3)',[w,id,await version(id)])}),
+  role:rare('role',400,()=>db.call(owner,'set_access($1,$2,$3,$4)',[w,ids[second],pick(['agent','analyst','agent']),'north']))}
+ const worked=Object.fromEntries(Object.keys(jobs).map(k=>[k,0]))
+ const note=e=>{const code=e.code??e.message;codes[code]=(codes[code]??0)+1;if(!['42501','22023','P0001','55006','55000'].includes(code)&&bad.length<6)bad.push(code+' '+e.message+' | '+(e.detail??'')+' | '+(e.where??'').slice(0,300))}
+ const {db:counting,sent}=watched(db),until=Date.now()+ms;ready()
+ await Promise.all([...Array.from({length:16},async()=>{while(Date.now()<until){const k=pick(Object.keys(jobs));await jobs[k]().then(v=>{if(v!=='later'){done++;worked[k]++}},note)}}),...Array.from({length:3},async()=>{while(Date.now()<until)await simulatorRound(counting).then(()=>{done++},note)})])
+ return {done,codes,bad,sent,worked}
+}
+describe('under pressure',{concurrency:3},()=>{
+test('everybody works at once without deadlocks or broken numbers',async t=>{
+ const db=await fresh(t,20),r=await busy(db,12000);t.diagnostic(`${r.done} actions, refused ${JSON.stringify(r.codes)}, ${r.sent.size} messages, ${JSON.stringify(r.worked)}`)
+ assert.deepEqual(r.bad,[]);assert.ok(r.sent.size>50,'only '+r.sent.size+' messages');for(const [k,n] of Object.entries(r.worked))assert.ok(n>=5,k+' worked only '+n+' times');assert.deepEqual([...r.sent].filter(([,n])=>n!==1),[]);await sound(db)
+})
+test('connections that break in the middle leave nothing half done',async t=>{
+ const db=await fresh(t,20),name=(await db.one('select current_database() v'));let cut=0,timer
+ const cutting=()=>{timer=setInterval(()=>admin.query("select pg_terminate_backend(pid) from (select pid from pg_stat_activity where datname=$1 and state<>'idle' order by random() limit 2) x",[name]).then(r=>{cut+=r.rowCount},()=>{}),60)}
+ const r=await busy(db,8000,cutting).finally(()=>clearInterval(timer));t.diagnostic(`${r.done} actions, ${cut} connections cut, ${JSON.stringify(r.codes)}`)
+ assert.ok(cut>20);assert.ok(!r.bad.some(b=>/^(40P01|23|XX|42[^5])/.test(b)),JSON.stringify(r.bad));assert.deepEqual([...r.sent].filter(([,n])=>n!==1),[])
+ // Sends that were cut off are held as unconfirmed, never repeated.
+ await db.query("update crm_fake.outbound_intents set started_at=now()-interval '1 hour' where state='sending'");for(let i=0;i<3;i++)await simulatorRound(db)
+ assert.equal(await db.one("select count(*)::int v from crm_fake.outbound_intents where state='sending'"),0);await sound(db)
+})
+test('a workspace that closes while everybody is busy stops cleanly',async t=>{
+ const db=await fresh(t,20);let closed
+ const r=await busy(db,3500,()=>{closed=new Promise(done=>setTimeout(()=>done(db.call(owner,"close_workspace($1,'Demo Academy')",[w])),1500))});await closed
+ assert.deepEqual(r.bad,[]);await simulatorRound(db)
+ assert.equal(await db.one("select count(*)::int v from crm_fake.outbound_intents where state in ('queued','sending')"),0)
+ assert.equal(await db.one("select count(*)::int v from crm_fake.outbound_intents o join public.tenants t on t.id=o.tenant_id where o.created_at>t.closed_at"),0,'a message was written after closing');await sound(db)
+})
+})
+// GitHub's checks name the container that holds the database, because the backup tools are inside it.
+if(process.env.AT_ONCE_CONTAINER)test('a backup taken while everybody works can be restored and continued',async t=>{
+ const db=await fresh(t,20),from=await db.one('select current_database() v')
+ const copy=async()=>{const name=base+'_'+names.length;names.push(name);await admin.query(`create database ${name} template template0`)
+  await promisify(execFile)('docker',['exec',process.env.AT_ONCE_CONTAINER,'bash','-c',`set -o pipefail; pg_dump -U postgres -Fc ${from} | pg_restore -U postgres -d ${name} --exit-on-error --no-comments`]);const c=connect(name,8);t.after(()=>c.close());return c}
+ const print=async d=>{const {rows}=await d.query("select schemaname||'.'||tablename v from pg_tables where schemaname in ('public','crm_fake','auth') order by 1");const all={};for(const {v} of rows)all[v]=await d.one(`select count(*)||' '||md5(coalesce(string_agg(x::text,'|' order by x::text),'')) v from ${v} x`);return all}
+ let middle;const r=await busy(db,5000,()=>{middle=new Promise(done=>setTimeout(()=>done(copy()),1000))}),early=await middle
+ assert.deepEqual(r.bad,[]);assert.ok(await early.one('select count(*)::int v from crm_fake.outbound_intents')>5);await sound(early)
+ const later=await copy();assert.deepEqual(await print(later),await print(db));assert.ok(Object.keys(await print(db)).length>45)
+ // Work goes on from the copy. What was leaving when the backup was made is held, not sent again.
+ const leaving=(await early.query("select id v from crm_fake.outbound_intents where state='sending'")).rows.map(x=>x.v);await early.query("update crm_fake.outbound_intents set started_at=now()-interval '1 hour' where state='sending'")
+ const w2=watched(early);for(let i=0;i<4;i++)await simulatorRound(w2.db);assert.deepEqual([...w2.sent].filter(([id,n])=>n!==1||leaving.includes(id)),[]);await sound(early)
+ // The access rules came along too.
+ await assert.rejects(early.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query('select * from crm_fake.threads')}),{code:'42501'})
+ assert.deepEqual((await early.query("select oid::regclass::text v from pg_class where relkind='r' and relnamespace::regnamespace::text in ('public','crm_fake') and not relrowsecurity")).rows,[])
+})

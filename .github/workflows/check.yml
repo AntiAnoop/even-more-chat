@@ -63,4 +63,8 @@ jobs:
           npx -y supabase@3.7.0 start -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
           export LOCAL_ANON_KEY="$(npx -y supabase@3.7.0 status -o json | jq -r '.ANON_KEY // .PUBLISHABLE_KEY')"
           node tests/local-auth.mjs
+      - name: Many people and workers at once, broken connections, backup and restore
+        run: node --test --test-reporter=spec tests/at-once.mjs
+        env:
+          AT_ONCE_CONTAINER: supabase_db_crm-local
       - run: bash tests/capacity-ci.sh
