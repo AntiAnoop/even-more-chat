@@ -306,22 +306,25 @@ begin
    or (select count(*) from crm_fake.assistant_requests x where x.tenant_id=workspace and x.kind<>'reply' and x.created_at>clock_timestamp()-interval '1 day')>=500 then raise exception 'assistant_busy' using errcode='54000'; end if;
  insert into crm_fake.assistant_requests(tenant_id,id,kind,thread_id,question,lang,skip,created_by) values(workspace,request,ask_assistant.kind,thread,question,lang,shown,me);
 end $$;
+-- The caller checks verified_member().
 create function crm_fake.my_question(w uuid,request uuid) returns crm_fake.assistant_requests language plpgsql stable set search_path='' as $$
 declare q crm_fake.assistant_requests;
 begin
  select * into q from crm_fake.assistant_requests x where x.tenant_id=w and x.id=request and x.created_by=auth.uid();
- if not found or not public.verified_member() or not (case when q.thread_id is null then exists(select from public.memberships m where m.tenant_id=w and m.user_id=auth.uid() and m.active and m.role in ('owner','manager') and m.may_campaign)
+ if not found or not (case when q.thread_id is null then exists(select from public.memberships m where m.tenant_id=w and m.user_id=auth.uid() and m.active and m.role in ('owner','manager') and m.may_campaign)
    else crm_fake.sender_allowed(w,q.thread_id,auth.uid()) end) then raise insufficient_privilege; end if;
  return q;
 end $$;
 create function public.assistant_result(workspace uuid,request uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare q crm_fake.assistant_requests:=crm_fake.my_question(workspace,request);
 begin
+ if not public.verified_member() then raise insufficient_privilege; end if;
  return jsonb_build_object('state',case when q.state='working' then 'waiting' else q.state end,'reason',q.reason,'answer',q.answer,'sources',q.sources,'other',q.other);
 end $$;
 create function public.use_suggestion(workspace uuid,request uuid) returns void language plpgsql security definer set search_path='' as $$
 declare q crm_fake.assistant_requests:=crm_fake.my_question(workspace,request);
 begin
+ if not public.verified_member() then raise insufficient_privilege; end if;
  if q.state<>'done' or q.kind not in ('suggest','summary') then raise invalid_parameter_value; end if;
  update crm_fake.assistant_requests x set used_at=coalesce(x.used_at,clock_timestamp()) where x.tenant_id=workspace and x.id=request;
 end $$;
