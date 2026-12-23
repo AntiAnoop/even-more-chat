@@ -32,7 +32,7 @@ function Editor({person,may,send,busy}:{person:Member,may?:Rights,send:(fn:strin
  const [team,setTeam]=useState(person.team_name??''),[role,setRole]=useState(person.member_role),[confirm,ask]=useState(false),[open,show]=useState(false)
  const name=team.trim(),valid=name?/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(name):role==='agent'
  const right=(ability:string,allowed:boolean)=>send('set_right',{target:person.member_id,ability,allowed})
- return <><Item raw avatar title={person.address} label={'Access for '+person.address} detail={say(title(person.member_role))+' · '+(person.team_name?say('Team')+' '+person.team_name:say('No team'))+(may?.see_all?' · '+say('Sees every lead'):'')} press={()=>show(!open)} end={<Icon name={open?'up':'down'} tint={color.muted}/>}/>
+ return <><Item raw avatar title={person.address} label={'Access for '+person.address} detail={say(title(person.member_role))+' · '+(person.team_name?say('Team')+' '+person.team_name:say('No team'))+(may?.see_all?' · '+say('All leads'):'')} press={()=>show(!open)} end={<Icon name={open?'up':'down'} tint={color.muted}/>}/>
  {open&&<View style={{gap:12,padding:16,paddingTop:4}}><Row>{roles.map(r=><Tap key={r} label={title(r)} hint={r} selected={r===role} disabled={busy} press={()=>setRole(r)}/>)}</Row>
  <Field label="Team name" placeholder="For example north" autoCapitalize="none" editable={!busy} maxLength={40} value={team} onChangeText={setTeam}/>
  {!valid&&<Muted>{name?'Use letters, numbers, hyphens or underscores.':'Managers and analysts need a team.'}</Muted>}

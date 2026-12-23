@@ -10,7 +10,7 @@ await withDemo(async({demo,people,enter,shot})=>{
  await click('More');await click('Team');await click('Access for '+people.agent)
  const flip=async name=>{const s=page.getByRole('switch',{name,exact:true}),was=await s.getAttribute('aria-checked');await s.click();await page.locator(`[role=switch][aria-label="${name}"][aria-checked="${was==='true'?'false':'true'}"]`).waitFor()}
  assert.equal(await page.getByRole('switch',{name:'Campaigns and automations'}).count(),0)
- await flip('See every lead');await page.getByText('Sees every lead',{exact:false}).first().waitFor();await fits();await shot(page,'permissions-agent')
+ await flip('See every lead');await page.getByText('All leads',{exact:false}).first().waitFor();await fits();await shot(page,'permissions-agent')
  await click('Access for '+people.agent);await click('Access for '+people.manager);await flip('Export leads');await flip('Campaigns and automations');await fits();await shot(page,'permissions-manager')
  await click('Back to More');await click('History');await page.getByText('Can no longer use campaigns and automations').waitFor();await page.getByText('Can see every lead').waitFor()
  assert.deepEqual(owner.errors,[])
