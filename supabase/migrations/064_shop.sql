@@ -285,7 +285,7 @@ begin
  insert into public.order_events(tenant_id,id,order_id,actor,kind,detail) values(w,e,purchase,who,what,case when what in ('made','state') then o.state when what='paid' then o.paid end);
  if what in ('edited','delivery') then return; end if;
  insert into public.lead_activity(tenant_id,lead_id,actor,kind,body) values(w,o.lead_id,who,'details',case when what='made' and who is null then 'Order from the shop' when what='made' then 'Order added'
-   when what='paid' then case o.paid when 'paid' then 'Order paid' when 'cod' then 'Order is cash on delivery' else 'Order not paid' end else 'Order '||o.state end||': #'||o.number);
+   when what='paid' then case o.paid when 'paid' then 'Order paid' when 'cod' then 'Order is cash on delivery' else 'Order not paid' end else case o.state when 'confirmed' then 'Order confirmed' when 'packed' then 'Order packed' when 'shipped' then 'Order shipped' when 'delivered' then 'Order delivered' when 'cancelled' then 'Order cancelled' else 'Order returned' end end||': #'||o.number);
  if what in ('made','state') then perform crm_fake.raise_event(w,e,'order',o.lead_id,o.state); end if;
 end $$;
 -- agreed: the total the person saw. If a price changed meanwhile, nothing is saved.
@@ -381,6 +381,12 @@ begin
   'events',(select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'at',e.at,'kind',e.kind,'detail',e.detail,'by',(select u.email from auth.users u where u.id=e.actor)) order by e.seq desc),'[]')
     from (select * from public.order_events y where y.tenant_id=workspace and y.order_id=o.id order by y.seq desc limit 100) e));
 end $$;
+-- Whom an order from this chat is for.
+create function public.chat_buyer(workspace uuid,thread uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if not crm_fake.shop_member(workspace) or not crm_fake.sender_allowed(workspace,thread,auth.uid()) then raise insufficient_privilege; end if;
+ return (select jsonb_build_object('id',l.id,'name',l.name) from crm_fake.threads h join public.leads l on l.tenant_id=h.tenant_id and l.id=h.lead_id where h.tenant_id=workspace and h.id=thread);
+end $$;
 create function crm_fake.line_text(w uuid,purchase uuid) returns text language sql stable set search_path='' as $$
  select string_agg(l.name||case when l.quantity>1 then ' x '||l.quantity else '' end,', ' order by l.place) from public.order_lines l where l.tenant_id=w and l.order_id=purchase
 $$;
@@ -398,7 +404,7 @@ end $$;
 create function public.lead_orders(workspace uuid,lead uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if not exists(select from public.leads l where l.tenant_id=workspace and l.id=lead and public.visible_lead(workspace,l.assigned)) then raise insufficient_privilege; end if;
- return jsonb_build_object('orders',(select coalesce(jsonb_agg(jsonb_build_object('id',o.id,'number',o.number,'lead_id',o.lead_id,'lead_name','','state',o.state,'paid',o.paid,'total',o.total,'items',left(crm_fake.line_text(workspace,o.id),200),'created_at',o.created_at) order by o.created_at desc,o.id),'[]')
+ return jsonb_build_object('on',crm_fake.shop_on(workspace),'name',(select l.name from public.leads l where l.tenant_id=workspace and l.id=lead),'orders',(select coalesce(jsonb_agg(jsonb_build_object('id',o.id,'number',o.number,'lead_id',o.lead_id,'lead_name','','state',o.state,'paid',o.paid,'total',o.total,'items',left(crm_fake.line_text(workspace,o.id),200),'created_at',o.created_at) order by o.created_at desc,o.id),'[]')
    from (select * from public.orders x where x.tenant_id=workspace and x.lead_id=lead order by x.created_at desc,x.id limit 50) o),
   'carts',(select coalesce(jsonb_agg(crm_fake.cart_row(c,'') order by c.left_at desc,c.id),'[]') from (select * from crm_fake.carts x where x.tenant_id=workspace and x.lead_id=lead and x.state='open' and x.left_at is not null order by x.left_at desc limit 20) c));
 end $$;
@@ -635,7 +641,7 @@ end $$;
 do $$ declare f text; begin
  foreach f in array array['list_products(uuid,text,text,integer)','product_photo(uuid,uuid)','save_product(uuid,uuid,integer,text,text,text,bigint,bigint,integer,text,boolean,text,boolean)','remove_product(uuid,uuid,integer)','import_products(uuid,uuid,jsonb,boolean)',
   'send_product(uuid,uuid,uuid,uuid,text)','sent_product_photo(uuid,uuid,uuid)','price_order(uuid,uuid,jsonb,bigint,bigint)','save_order(uuid,uuid,uuid,integer,jsonb,bigint,bigint,text,text,bigint)','move_order(uuid,uuid,integer,text,boolean)','mark_order_paid(uuid,uuid,integer,text)',
-  'save_delivery(uuid,uuid,integer,text,text,text,text)','get_order(uuid,uuid)','list_orders(uuid,text,text,integer)','lead_orders(uuid,uuid)','list_carts(uuid,integer)','shop_summary(uuid,integer)','shop_settings(uuid)','save_shop_settings(uuid,integer)','export_orders(uuid,uuid)','practice_cart(uuid,uuid)','practice_order(uuid,uuid)'] loop
+  'save_delivery(uuid,uuid,integer,text,text,text,text)','get_order(uuid,uuid)','chat_buyer(uuid,uuid)','list_orders(uuid,text,text,integer)','lead_orders(uuid,uuid)','list_carts(uuid,integer)','shop_summary(uuid,integer)','shop_settings(uuid)','save_shop_settings(uuid,integer)','export_orders(uuid,uuid)','practice_cart(uuid,uuid)','practice_order(uuid,uuid)'] loop
    execute format('revoke all on function public.%s from public,anon',f); execute format('grant execute on function public.%s to authenticated',f);
  end loop;
 end $$;

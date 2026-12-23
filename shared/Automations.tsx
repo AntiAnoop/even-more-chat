@@ -98,7 +98,7 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  {result&&<Pill label={endings[result.end]??result.end}/>}
  {asked?.type==='ask'&&<Row>{asked.options.map(o=><Tap raw key={o.label} label={o.label} hint={'Test answer '+o.label} disabled={busy} press={()=>void run([...answers,o.label])}/>)}<Tap tone="quiet" label="Something else" disabled={busy} press={()=>void run([...answers,'?'])}/></Row>}</Card>
  const saving=<Tap tone="primary" label="Save automation" disabled={busy||!name.trim()||!!issues.length} press={()=>void save(name.trim(),graph)}/>
- const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} agents={agents??[]} busy={busy} drawn={drawing} put={s=>put(i,s)}/>
+ const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} agents={agents??[]} busy={busy} drawn={drawing} start={trigger.type} put={s=>put(i,s)}/>
  useBar({title:start.version===null?'New automation':'Edit automation',back:close,backLabel:'Back to Automations',locked:busy,
    actions:drawing?<><Tap tone="quiet" label="Undo" disabled={busy||!past.length} press={undo}/><Tap tone="quiet" label="Tidy up" disabled={busy||!steps.length} press={()=>draw(tidy(graph))}/><Tap tone="quiet" label="Show as list" press={()=>list(true)}/>{saving}</>:drawable&&wide?<Tap tone="quiet" label="Drag and drop" press={()=>list(false)}/>:null})
  if(drawing){

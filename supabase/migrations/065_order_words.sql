@@ -1,6 +1,6 @@
 -- Words from an order or cart in a template sent by an automation: {"from":"order","part":"number"}.
 create function crm_fake.state_words(state text,lang text) returns text language sql immutable set search_path='' as $$
- select case when lang like 'hi%' then case state when 'new' then 'मिल गया' when 'confirmed' then 'पक्का' when 'packed' then 'पैक' when 'shipped' then 'रवाना' when 'delivered' then 'डिलीवर' when 'cancelled' then 'रद्द' else 'वापस' end
+ select case when lang like 'hi%' then case state when 'new' then 'मिल गया' when 'confirmed' then 'पक्का' when 'packed' then 'पैक हुआ' when 'shipped' then 'भेजा गया' when 'delivered' then 'पहुँच गया' when 'cancelled' then 'रद्द' else 'वापस आया' end
   else case state when 'new' then 'received' else state end end
 $$;
 -- The run knows its order or cart by the event that started it. Null: there is nothing to say, so the message is not sent.
