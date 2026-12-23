@@ -5,6 +5,7 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction,useLoad} from './data'
 import {Health,LimitRequests,health,limits} from './OperatorLimits'
+import {when} from './say'
 import {IconTap,Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
 export const states=['demo','requested','approved','declined','restricted'] as const
@@ -38,7 +39,7 @@ const does:Record<Decision,{label:string,done:string,ask:string}>={
  restrict:{label:'Pause sending',done:'Sending paused',ask:'Every outgoing message stops now. Waiting replies are cancelled, campaigns paused and automations turned off. The owner sees your reason.'},
  lift:{label:'Allow sending again',done:'Sending allowed again',ask:'Cancelled messages stay cancelled. The owner starts campaigns and automations again.'}}
 const count=(n:number,one:string)=>`${n} ${one}${n===1?'':'s'}`
-const day=(at:string)=>new Date(at).toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'})
+const day=(at:string)=>when(at,{day:'numeric',month:'short',year:'numeric'})
 export default function Operator({client,back,denied}:{client:SupabaseClient,back:()=>void,denied:()=>void}){
  const {busy,problem,act}=useAction(denied),[note,tell]=useState('')
  const list=useLoad(async()=>queue.parse((await client.rpc('operator_queue').throwOnError()).data),'queue')

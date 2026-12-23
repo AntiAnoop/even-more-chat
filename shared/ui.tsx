@@ -4,7 +4,7 @@ import Icon from './Icon'
 import {ease,over} from './motion'
 import type {IconName} from './icons'
 import type {Shade} from './crm'
-import {say,sayName} from './say'
+import {say,sayName,when as dated} from './say'
 
 // One palette and one set of controls for web and phones. Colours match WhatsApp's; the artwork is our own.
 const light={ink:'#0a0a0a',muted:'rgba(0,0,0,.6)',green:'#1b8755',accent:'#1daa61',onGreen:'#ffffff',on:'#d9fdd3',onInk:'#15603e',soft:'#f6f5f4',hover:'rgba(194,189,184,.15)',press:'rgba(194,189,184,.3)',mine:'#d9fdd3',line:'rgba(0,0,0,.1)',outline:'rgba(0,0,0,.2)',page:'#f7f5f3',nav:'#f7f5f3',white:'#ffffff',card:'#ffffff',them:'#ffffff',wall:'#f5f1eb',doodle:'#eae0d3',field:'#959393',red:'#b80531',redSoft:'#fde8eb',amber:'#7a5200',amberSoft:'#fff0d4',seen:'#007bfc'}
@@ -116,5 +116,5 @@ export function Avatar({name,size=49,icon='personFill'}:{name:string,size?:numbe
 }
 export function when(at:string){
  const date=new Date(at),today=new Date(),days=Math.round((new Date(today).setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5)
- return !days?date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):days===1?say('Yesterday'):days>1&&days<7?date.toLocaleDateString([],{weekday:'long'}):date.toLocaleDateString([],{day:'numeric',month:'short'})
+ return !days?dated(date.getTime(),{hour:'numeric',minute:'2-digit'}):days===1?say('Yesterday'):days>1&&days<7?dated(date.getTime(),{weekday:'long'}):dated(date.getTime(),{day:'numeric',month:'short'})
 }

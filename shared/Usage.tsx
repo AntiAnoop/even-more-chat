@@ -5,7 +5,7 @@ import Unconfirmed from './Unconfirmed'
 import {requestId} from './crm'
 import {useAction,useLoad,type Session} from './data'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,color} from './ui'
-import {say} from './say'
+import {fill,say,when} from './say'
 
 const amount=z.number().int().nonnegative()
 export const meter=z.object({resource:z.enum(['outbound','automation']),used:amount,held:amount,left:amount,limit:amount.nullable(),shared:z.boolean(),highest:z.boolean()})
@@ -15,7 +15,7 @@ const overview=z.object({zone:z.string(),resets:z.string(),campaigns:amount,
  meters:z.array(meter.extend({request:z.object({state:z.enum(['open','approved','declined']),why:z.string(),answer:z.string().nullable(),granted:z.number().nullable(),at:z.string()}).nullable()})),
  counts:z.array(z.object({name:z.string(),used:z.number().nullable(),limit:z.number().nullable()}))})
 type Meter=z.infer<typeof overview>['meters'][number]
-const day=(at:string)=>new Date(at).toLocaleDateString([],{day:'numeric',month:'short'})
+const day=(at:string)=>when(at,{day:'numeric',month:'short'})
 // Used, then on hold. The numbers are always written next to it.
 export function Bar({used,held,limit}:{used:number,held:number,limit:number}){
  const share=(n:number)=>`${limit?Math.min(100,n/limit*100):0}%` as const
@@ -52,9 +52,9 @@ function MeterCard({m,reset,campaigns,busy,ask}:{m:Meter,reset:string,campaigns:
  {m.held>0&&<Muted>On hold means waiting to go, or never confirmed. It counts until it is settled.</Muted>}
  {m.shared&&<Muted>All workspaces share one limit. It is almost used up, so you have less left today.</Muted>}
  {m.resource==='outbound'&&m.limit!==null&&<Muted>{`Campaigns can use ${campaigns} more today. The rest is kept for replies.`}</Muted>}
- {r?.state==='open'&&<Notice tone="warn">{`You asked for a higher limit on ${day(r.at)}. Waiting for an answer.`}</Notice>}
- {r?.state==='approved'&&<Muted>{`Raised to ${r.granted} a day on ${day(r.at)}.`}</Muted>}
- {r?.state==='declined'&&<Notice tone="warn">{`Not raised on ${day(r.at)}. Reason: ${r.answer}`}</Notice>}
+ {r?.state==='open'&&<Notice tone="warn">{fill('You asked for a higher limit on *. Waiting for an answer.',day(r.at))}</Notice>}
+ {r?.state==='approved'&&<Muted>{fill(`Raised to ${r.granted} a day on *.`,day(r.at))}</Muted>}
+ {r?.state==='declined'&&<Notice tone="warn">{`${fill('Not raised on *.',day(r.at))} ${say('Reason:')} ${r.answer}`}</Notice>}
  {m.limit!==null&&m.highest&&<Muted>This is the highest limit available now.</Muted>}
  {can&&(open?<><Field label="Why do you need more?" placeholder="Do not include customer details" maxLength={300} multiline editable={!busy} value={reason} onChangeText={text=>write(text.replace(/\s*\n\s*/g,' '))}/>
  <Row><Tap tone="primary" label="Send request" disabled={busy||!reason.trim()} press={()=>void send()}/><Tap label="Cancel" disabled={busy} press={()=>show(false)}/></Row></>:

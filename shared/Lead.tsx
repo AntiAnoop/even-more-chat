@@ -1,5 +1,5 @@
 import React,{useState,useRef} from 'react'
-import {say} from './say'
+import {say,when} from './say'
 import {View,Text} from 'react-native'
 import {z} from 'zod'
 import type {Member} from './Team'
@@ -123,6 +123,6 @@ function Timeline({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boole
  {writer&&<><Field label="Private note" placeholder="Only your team sees this" multiline maxLength={2000} editable={!busy} value={note} onChangeText={edit} style={{minHeight:72,textAlignVertical:'top'}}/>
  <Tap tone="primary" label="Add note" disabled={busy||!note.trim()} press={()=>void send('add_note',{lead:lead.id,request:request.current,note:note.trim()}).then(done=>{if(done){edit('');request.current=requestId()}})}/></>}
  {lead.activity.map(a=><View key={a.id} style={{gap:2,padding:a.kind==='note'?12:0,borderRadius:12,backgroundColor:a.kind==='note'?color.amberSoft:'transparent'}}><Body raw>{a.body}</Body>
- <Muted>{(a.mine===null?'System':a.mine?'You':'Teammate')+' · '+new Date(a.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Muted></View>)}
+ <Muted>{(a.mine===null?'System':a.mine?'You':'Teammate')+' · '+when(a.at,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Muted></View>)}
  <Muted>Latest 50 entries</Muted></Card>
 }

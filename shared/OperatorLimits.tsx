@@ -1,6 +1,7 @@
 import React,{useState} from 'react'
 import {z} from 'zod'
 import {Bar,meterNames} from './Usage'
+import {when} from './say'
 import {Body,Card,Field,Heading,Muted,Pill,Row,Tap} from './ui'
 
 const kind=z.enum(['outbound','automation'])
@@ -29,7 +30,7 @@ function Asked({item,busy,decide}:{item:Request,busy:boolean,decide:Decide}){
  const now=item.limit??0,top=item.highest??0,units=/^\d{1,9}$/.test(value.trim())?Number(value):0,valid=asking==='raise'?units>now&&units<=top:!!value.trim()
  const start=(next:typeof asking)=>{ask(next);write('')}
  return <Card><Row between><Heading raw>{item.name}</Heading>{item.state==='restricted'&&<Pill tone="bad" label="Sending paused"/>}</Row>
- <Body>{`${meterNames[item.resource]}: ${now} a day now`}</Body><Muted>{`${item.used} used today · ${item.held} on hold · asked ${new Date(item.at).toLocaleDateString([],{day:'numeric',month:'short'})}`}</Muted>
+ <Body>{`${meterNames[item.resource]}: ${now} a day now`}</Body><Muted>{`${item.used} used today · ${item.held} on hold · asked ${when(item.at,{day:'numeric',month:'short'})}`}</Muted>
  <Body>{'Reason: '+item.why}</Body>
  {!asking?<Row><Tap tone="primary" label="Raise limit" hint={'Raise limit: '+item.name} disabled={busy||top<=now} press={()=>start('raise')}/><Tap tone="danger" label="Decline" hint={'Decline higher limit: '+item.name} disabled={busy} press={()=>start('decline')}/></Row>:<>
  {asking==='raise'?<Field key="raise" label="New limit a day" placeholder={`${now+1} to ${top}`} keyboardType="number-pad" maxLength={9} editable={!busy} value={value} onChangeText={write}/>:

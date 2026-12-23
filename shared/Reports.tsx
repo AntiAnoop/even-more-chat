@@ -8,7 +8,7 @@ import {useBar} from './Shell'
 import {saveFile} from './files'
 import {toCsv} from './csv'
 import {Body,Card,Choice,Heading,Muted,Notice,Row,Tap,color} from './ui'
-import {say} from './say'
+import {say,when} from './say'
 
 const tally=z.record(z.string(),z.number())
 const report=z.object({zone:z.string(),origins:z.array(z.string()),people:z.array(z.object({id:z.uuid(),name:z.string()})),added:z.number(),won:z.number(),total:z.number(),daily:z.array(z.object({day:z.string(),n:z.number()})),stages:z.array(z.object({name:z.string(),n:z.number()})),
@@ -16,7 +16,7 @@ const report=z.object({zone:z.string(),origins:z.array(z.string()),people:z.arra
  members:z.array(z.object({name:z.string(),leads:z.number(),replies:z.number(),won:z.number()})).nullable(),campaigns:tally.nullable(),automations:tally.nullable()})
 const sends:Record<string,string>={pending:'Waiting',sending:'Sending',sent:'Accepted by simulator',rejected:'Rejected',unknown:'Not confirmed',skipped:'Skipped',cancelled:'Cancelled'}
 const span=(m:number)=>m<1?'Under 1 min':m<60?Math.round(m)+' min':m<1440?(m/60).toFixed(1)+' h':(m/1440).toFixed(1)+' days'
-const day=(d:string)=>new Date(d.slice(0,10)+'T00:00:00').toLocaleDateString([],{day:'numeric',month:'short'})
+const day=(d:string)=>when(d.slice(0,10)+'T00:00:00',{day:'numeric',month:'short'})
 function Stat({label,value,help}:{label:string,value:string|number,help?:string}){
  return <View style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:16,backgroundColor:color.card}}><Muted>{label}</Muted><Text style={{fontSize:26,fontWeight:'500',color:color.ink}}>{say(value)}</Text>{!!help&&<Muted>{help}</Muted>}</View>
 }

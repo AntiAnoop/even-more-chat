@@ -22,6 +22,10 @@ export function say(text:unknown){
  if(language==='en'||typeof text!=='string')return text
  return find(text)??text.split(' · ').map(piece).join(' · ')
 }
+// Dates and times in the app's language. In English they follow the device, as before.
+export const when=(at:string|number,show:Intl.DateTimeFormatOptions)=>new Date(at).toLocaleString(language==='hi'?'hi-IN':[],show)
+// A sentence with a date in it, such as "Expected *".
+export const fill=(text:string,value:string)=>say(text).replace('*',()=>value)
 // For names read aloud, such as "Open lead Mira". Only the words before the name change.
 export function sayName(text:string){
  if(language==='en')return text
