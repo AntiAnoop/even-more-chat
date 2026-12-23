@@ -297,3 +297,17 @@ test('a manager sees only questions from chats they may open',async()=>{
  const hidden=(await call<{questions:{id:string,question:string}[]}>(owner,'assistant_activity($1)',[w])).questions.find(q=>/sailing/.test(q.question))!;await assert.rejects(call(manager,'settle_question($1,$2)',[w,hidden.id]),{code:'42501'})
  }finally{await db.close()}
 })
+test('the worker account may do all of it: answer, hand over, suggest, send, read a file and clean up',async()=>{
+ const {db,call,w,write,events,last,out,chat}=await setup()
+ try{
+ const mira=(await chat('Mira Example')).id,id=randomUUID(),file=randomUUID()
+ await write('Mira Example','What are the MBA fees?');await write('Arjun Example','I want to talk to a person');await write('Sana Example','What are the MBA fees?')
+ await call(agent,'ask_assistant($1,$2,$3,$4,null,$5,null)',[w,mira,id,'summary','en']);await call(owner,'add_knowledge_file($1,$2,$3,$4)',[w,file,'x.pdf',Buffer.from('%PDF-1.4 broken').toString('base64')])
+ await db.exec('set role crm_worker');try{for(let i=0;i<4;i++)await simulatorRound(db);await tidy(db)}finally{await db.exec('reset role')}
+ assert.deepEqual([(await last('Mira Example')).state,(await last('Arjun Example')).reason],['done','person']);for(const name of ['Mira Example','Arjun Example'])assert.equal((await out(name))[0].state,'sent')
+ assert.equal((await call<{state:string}>(agent,'assistant_result($1,$2)',[w,id])).state,'done');assert.equal((await call<{entries:{id:string,problem:string}[]}>(owner,'assistant_page($1)',[w])).entries.find(e=>e.id===file)!.problem,'damaged')
+ // The last look refuses with the worker's own rights too.
+ await write('Riya Example','What are the MBA fees?');await events();await answerQuestions(db);await db.query('update crm_fake.assistant_entries set shown=false where kind=$1',['answer']);await db.exec('set role crm_worker');try{for(let i=0;i<2;i++)await simulatorRound(db)}finally{await db.exec('reset role')}
+ assert.equal((await last('Riya Example')).reason,'sources_changed')
+ }finally{await db.close()}
+})
