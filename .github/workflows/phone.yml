@@ -1,0 +1,102 @@
+# Builds the Android test app and tries it on an emulator. Nothing is published to a store.
+name: Android test app
+on:
+  workflow_dispatch:
+  push:
+    branches: ['phone/**']
+permissions:
+  contents: read
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_PHONE_TEST: '1'
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      # Building takes over ten minutes, so an unchanged app is not built twice.
+      - id: made
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: crm-test.apk
+          key: phone-${{ hashFiles('mobile/**', 'shared/**', 'app.json', 'pnpm-lock.yaml', '.github/workflows/phone.yml') }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        if: steps.made.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install -g pnpm@10.28.0 --ignore-scripts
+        if: steps.made.outputs.cache-hit != 'true'
+      - run: pnpm install --frozen-lockfile --ignore-scripts --prod=false
+        if: steps.made.outputs.cache-hit != 'true'
+      - run: node mobile/phone-test.mjs
+        if: steps.made.outputs.cache-hit != 'true'
+      # Current phones use arm64. The emulator needs x86_64. Signed with Expo's public debug key, so for testing only.
+      - name: Build
+        if: steps.made.outputs.cache-hit != 'true'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          cd android && ./gradlew --no-daemon :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../crm-test.apk && ls -l ../crm-test.apk
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: crm-test-app
+          path: crm-test.apk
+          retention-days: 7
+          if-no-files-found: error
+  # A fresh machine: after a build too little disk is left for an emulator.
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install -g pnpm@10.28.0 --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --prod=false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: crm-test-app
+      - name: Try it on an emulator
+        run: bash tests/phone.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: crm-test-screens
+          path: phone-shots
+          retention-days: 7
+          if-no-files-found: ignore
+  # Puts the tested app on a branch of its own in this private repository, so the owner's computer can fetch it with Git.
+  # Only this job may write, it runs no project code, and an app that is already there is left alone.
+  share:
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: crm-test-app
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="phone-app/$(sha256sum crm-test.apk | cut -c1-12)"
+          git init -q . && gh auth setup-git
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code origin "refs/heads/$name"; then exit 0; fi
+          git checkout -q --orphan "$name" && git add crm-test.apk
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Android test app built from $GITHUB_SHA"
+          git push -q origin "HEAD:refs/heads/$name"

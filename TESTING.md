@@ -12,6 +12,7 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 | `node tests/scale.mjs 5000` | Times the main screens with that many leads and 15 times as many messages. Run by hand after changing a list or report | Nothing |
 | `npm run demo` | Try the signed-in app by hand with made-up accounts. No Docker | Ports 5173 and 54321 free |
 | `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
+| `bash tests/phone.sh` | The Android test app on an emulator. GitHub runs it on `phone/…` branches | Android SDK on Linux and crm-test.apk |
 | `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox, revocation and account recovery | Docker and LOCAL_ANON_KEY; runs in CI |
 | `bash tests/capacity-ci.sh` | Quota under parallel PostgreSQL sessions | CI only |
 | `npm run fake:ingest`, `fake:worker`, `fake:reply` | Command-line simulator | Port 4782 free |

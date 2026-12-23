@@ -35,7 +35,7 @@ const assert=require('node:assert/strict')
  await route.fulfill({json:body,headers:{'access-control-allow-origin':'*'}})
  })
  await p.clock.install()
- await p.goto(server.url+'/')
+ await p.goto(server.url+'/',{timeout:60000}) // The first start also prepares the site, which is slow on a busy machine.
  const click=name=>p.getByRole('button',{name,exact:true}).click()
  await p.getByLabel('Email',{exact:true}).fill(user.email)
  await p.getByLabel('Password').fill('synthetic')
