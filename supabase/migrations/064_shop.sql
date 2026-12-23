@@ -262,13 +262,13 @@ begin
  return subtotal+delivery-discount;
 end $$;
 -- What an order would come to. The screen never adds money up by itself.
-create function public.price_order(workspace uuid,purchase uuid,items jsonb,delivery bigint,discount bigint) returns jsonb language plpgsql stable security definer set search_path='' as $$
+create function public.price_order(workspace uuid,purchase uuid,items jsonb,shipping bigint,discount bigint) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare lines jsonb; subtotal numeric;
 begin
  if not crm_fake.shop_member(workspace) or (purchase is not null and not exists(select from public.orders o join public.leads l on l.tenant_id=o.tenant_id and l.id=o.lead_id
    where o.tenant_id=workspace and o.id=purchase and public.visible_lead(workspace,l.assigned))) then raise insufficient_privilege; end if;
  select jsonb_agg(jsonb_build_object('name',x.name,'price',x.price,'quantity',x.quantity,'sum',x.price*x.quantity) order by x.place),sum(x.price::numeric*x.quantity) into lines,subtotal from crm_fake.order_items(workspace,purchase,items) x;
- return jsonb_build_object('lines',lines,'subtotal',subtotal,'total',crm_fake.order_sum(subtotal,delivery,discount));
+ return jsonb_build_object('lines',lines,'subtotal',subtotal,'total',crm_fake.order_sum(subtotal,shipping,discount));
 end $$;
 create function crm_fake.next_order(w uuid) returns bigint language plpgsql set search_path='' as $$
 declare n bigint;
@@ -289,7 +289,7 @@ begin
  if what in ('made','state') then perform crm_fake.raise_event(w,e,'order',o.lead_id,o.state); end if;
 end $$;
 -- agreed: the total the person saw. If a price changed meanwhile, nothing is saved.
-create function public.save_order(workspace uuid,lead uuid,purchase uuid,expected integer,items jsonb,delivery bigint,discount bigint,address text,note text,agreed bigint) returns void language plpgsql security definer set search_path='' as $$
+create function public.save_order(workspace uuid,lead uuid,purchase uuid,expected integer,items jsonb,shipping bigint,discount bigint,address text,note text,agreed bigint) returns void language plpgsql security definer set search_path='' as $$
 declare old public.orders; place text:=btrim(coalesce(address,''),E' \t\r\n'); words text:=btrim(coalesce(note,''),E' \t\r\n'); goods numeric; due bigint; lines jsonb;
 begin
  perform public.require_lead_editor(workspace,lead);
@@ -308,12 +308,12 @@ begin
  perform 1 from public.products p where p.tenant_id=workspace and (p.id::text in (select v->>'product' from jsonb_array_elements(case when jsonb_typeof(items)='array' then items else '[]' end) v)
    or p.id in (select l.product_id from public.order_lines l where l.tenant_id=workspace and l.order_id=purchase)) order by p.id for share;
  select jsonb_agg(to_jsonb(x)),sum(x.price::numeric*x.quantity) into lines,goods from crm_fake.order_items(workspace,purchase,items) x;
- due:=crm_fake.order_sum(goods,delivery,discount);
+ due:=crm_fake.order_sum(goods,shipping,discount);
  if due<>agreed then raise exception 'refresh_required'; end if;
  if expected is null then
-   insert into public.orders(tenant_id,id,number,lead_id,delivery,discount,subtotal,total,address,note,created_by) values(workspace,purchase,crm_fake.next_order(workspace),lead,delivery,discount,goods,due,place,words,auth.uid());
+   insert into public.orders(tenant_id,id,number,lead_id,delivery,discount,subtotal,total,address,note,created_by) values(workspace,purchase,crm_fake.next_order(workspace),lead,shipping,discount,goods,due,place,words,auth.uid());
  else
-   update public.orders o set delivery=save_order.delivery,discount=save_order.discount,subtotal=goods,total=due,address=place,note=words,version=o.version+1 where o.tenant_id=workspace and o.id=purchase;
+   update public.orders o set delivery=shipping,discount=save_order.discount,subtotal=goods,total=due,address=place,note=words,version=o.version+1 where o.tenant_id=workspace and o.id=purchase;
    delete from public.order_lines l where l.tenant_id=workspace and l.order_id=purchase;
  end if;
  insert into public.order_lines(tenant_id,order_id,place,product_id,name,code,price,quantity) select workspace,purchase,x.place,x.product_id,x.name,x.code,x.price,x.quantity
@@ -553,6 +553,8 @@ begin
    -- The order came before its cart: the cart will then be too late to remind anybody.
    else insert into crm_fake.shop_seen(tenant_id,id) values(w,basket) on conflict do nothing; end if;
  end if;
+ -- Products before lines, always in the same order.
+ perform 1 from public.products p where p.tenant_id=w and lower(p.code) in (select lower(i->>'code') from jsonb_array_elements(clean) i) order by p.id for share;
  insert into public.orders(tenant_id,id,number,lead_id,paid,delivery,discount,subtotal,total,address,note,external,cart_id) values(w,key,crm_fake.next_order(w),target,money,send,less,subtotal,subtotal+send-less,place,words,external,basket);
  -- The shop's own words and prices stay. A known code links the line to the product, for the stock.
  insert into public.order_lines(tenant_id,order_id,place,product_id,name,code,price,quantity)

@@ -57,7 +57,7 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied}:
  const sent=items.map(i=>i.line?{line:i.line,quantity:count(i.quantity)}:{product:i.product,quantity:count(i.quantity)}),ready=!wrong&&!!items.length
  const first=useRef(JSON.stringify([sent,delivery,discount,address,note])).current,key=ready?JSON.stringify([sent,delivery,discount]):''
  useUnsaved(JSON.stringify([sent,delivery,discount,address,note])!==first)
- const sum=useLoad(async()=>ready?quote.parse((await client.rpc('price_order',{workspace,purchase:start?.id??null,items:sent,delivery:delivery??0,discount:discount??0}).throwOnError()).data):null,key)
+ const sum=useLoad(async()=>ready?quote.parse((await client.rpc('price_order',{workspace,purchase:start?.id??null,items:sent,shipping:delivery??0,discount:discount??0}).throwOnError()).data):null,key)
  const total=ready&&sum.of===key&&!sum.loading?sum.data:null
  const choose=(p:Product)=>{
    const at=items.findIndex(i=>i.product===p.id)
@@ -65,7 +65,7 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied}:
  }
  const save=async()=>{
    if(!total)return
-   const done=await act(async()=>{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:start?.version??null,items:sent,delivery:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total}).throwOnError()},
+   const done=await act(async()=>{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:start?.version??null,items:sent,shipping:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total}).throwOnError()},
      {changed:'A price, a product or this order changed meanwhile. Check the new total and save again.',lost:'No confirmation received. Save again safely. The same order will not be added twice.'})
    if(done)saved(id.current);else sum.reload()
  }
