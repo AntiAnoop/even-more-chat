@@ -5,8 +5,9 @@ import type {Scope} from './Leads'
 import {staff,type Member} from './Team'
 import {loadConfig,requestId,type Config} from './crm'
 import {useAction,useLoad} from './data'
-import {useBar} from './Shell'
+import {useBar,Told} from './Shell'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,when} from './ui'
+import {useUnsaved} from './leave'
 
 const overview=z.object({
  forms:z.array(z.object({id:z.uuid(),name:z.string(),assignee:z.uuid().nullable(),enabled:z.boolean(),version:z.number(),leads:z.number(),answers:z.record(z.string(),z.string()).default({})})),
@@ -40,7 +41,7 @@ export default function Ads({client,workspace,denied}:Scope){
  const data=page.data,name=(id:string|null)=>id?data?.agents.find(a=>a.member_id===id)?.address??'an agent who left':'nobody yet'
  return <><Row><Tap tone="primary" label="Add a form" disabled={busy||!data} press={()=>edit('new')}/></Row>
  <Muted>People who fill in your Facebook or Instagram ad form become leads here, and so do people who start a WhatsApp chat from an ad. Practice mode: this is not connected to Meta yet.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {page.failed?<Notice>Could not load your ad forms. Refresh to check your access.</Notice>:!data?<Muted>Loading…</Muted>:<>
  {editing==='new'&&<FormCard fields={data.fields} agents={data.agents} busy={busy} close={()=>edit(null)} save={args=>save(null,args)}/>}
  {!data.forms.length&&!editing&&<Empty icon="ads" title="No ad forms yet" help="Add one to see how leads from ads arrive."/>}
@@ -57,6 +58,7 @@ export default function Ads({client,workspace,denied}:Scope){
 }
 function FormCard({form,fields,agents,busy,close,save}:{form?:Form,fields:Config['fields'],agents:Member[],busy:boolean,close:()=>void,save:(args:{label:string,agent:string|null,active:boolean,questions:Record<string,string>})=>Promise<void>}){
  const [label,name]=useState(form?.name??''),[agent,pick]=useState<string|null>(form?.assignee??null),[asked,match]=useState<Record<string,string>>(form?.answers??{})
+ useUnsaved(label!==(form?.name??'')||agent!==(form?.assignee??null)||JSON.stringify(asked)!==JSON.stringify(form?.answers??{}))
  const questions=Object.fromEntries(fields.map(f=>[f.id,(asked[f.id]??'').trim()]).filter(([,q])=>q))
  return <Card><Heading>{form?'Edit form':'New form'}</Heading><Field label="Form name" placeholder="Admissions enquiry" maxLength={80} editable={!busy} value={label} onChangeText={name}/>
  <Body strong>Give new leads to</Body><Row>{agents.map(a=><Tap raw key={a.member_id} label={a.address} hint={'Give leads to '+a.address} selected={agent===a.member_id} disabled={busy} press={()=>pick(a.member_id)}/>)}<Tap label="Nobody yet" selected={!agent} disabled={busy} press={()=>pick(null)}/></Row>

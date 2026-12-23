@@ -1,6 +1,9 @@
 import {watchAccess} from './signals'
 import {dropDrafts} from './drafts'
 import StepUp from './StepUp'
+import {lost} from './data'
+import {working} from './working'
+import {Told} from './Shell'
 import {RecoveryCodes,ResetPassword} from './Recovery'
 import Access from './Access'
 import React,{Activity,useState,useEffect,useRef} from 'react'
@@ -21,6 +24,9 @@ const local='http://127.0.0.1:54321'
 type Props={publicKey?:string,vault?:Vault,server?:string,send?:typeof fetch /* asks something other than a server, as the test app does */}
 const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(states),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst']),sees_all:z.boolean().default(false),may_export:z.boolean().default(true),may_campaign:z.boolean().default(true)}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
+// The server refused what was typed, not the person. Every other refusal still closes the workspace.
+const mistakes=['22023','22P02','23505','23514','54000']
+const noAnswer='No answer from the server. Check your connection and try again.'
 export default function Root({publicKey,vault,server=local,send}:Props){
  const [demo,show]=useState(false),scheme=useColorScheme()
  const [language,choose]=useState(()=>recall()??'en')
@@ -56,7 +62,7 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
  const [members,setMembers]=useState<z.infer<typeof roster>>([])
  const [selected,select]=useState(''),[recipient,address]=useState(''),[invite,display]=useState(''),[code,enter]=useState('')
  const [page,go]=useState('')
- const [busy,setBusy]=useState(true),[message,setMessage]=useState('')
+ const [busy,setBusy]=useState(true),[message,setMessage]=useState(''),[spot,at]=useState('')
  const generation=useRef(0), locked=useRef(false), writes=useRef(Promise.resolve())
  const current=rows.find(r=>r.id===selected)
  function clearTeam(){
@@ -64,9 +70,9 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
    setMembers([]);address('');display('');enter('');setName('')
  }
  function reset(){
-   dropDrafts();go('');operate(false);setIdle(false);setIdentity('');requireStep(false);offerCodes(false);keep([]);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
+   visit.current++;check(false);dropDrafts();go('');operate(false);setIdle(false);setIdentity('');requireStep(false);offerCodes(false);keep([]);clearTeam();select('');setRows([]);setUser('');setEmail('');setPassword('')
  }
- // keep: the open workspace stays in memory, so unfinished work survives. Used only behind the cover.
+ // keep: the open workspace stays in memory, so unfinished work survives, until the server's answer says otherwise.
  async function refresh(id=selected,keep=false){
    clearTeam()
    const ticket=generation.current
@@ -88,13 +94,19 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
    if(ticket!==generation.current)return
    setRows(list);select(active?.id??'');setMembers(team.filter(m=>m.pending))
  }
- async function run(task:()=>Promise<void>){
-   if(locked.current)return
-   locked.current=true;setBusy(true);setMessage('')
+ // place: where in the workspace the message belongs. True when no answer came back.
+ async function run(task:()=>Promise<void>,place=''){
+   if(locked.current)return false
+   locked.current=true;setBusy(true);working(1);setMessage('');at(place)
    try{await task()}catch(error){
-     clearTeam();select('');setRows([])
-     setMessage(error instanceof Error && error.message.includes('invite_rate_limited')?'Invitation limit reached. Try again in 10 minutes.':'Action failed. Check your session, permissions or invitation and refresh before retrying.')
-   }finally{locked.current=false;setBusy(false)}
+     const code=error instanceof Object&&'code' in error?String(error.code):'',often=error instanceof Error&&error.message.includes('invite_rate_limited')
+     if(lost(error)){setMessage(noAnswer);return true}
+     // Behind the cover nothing was typed, so there every refusal closes it.
+     const typed=place!=='cover'&&mistakes.includes(code)
+     if(!often&&!typed){clearTeam();select('');setRows([])}
+     setMessage(often?'Invitation limit reached. Try again in 10 minutes.':typed?place==='team'?'This invitation could not be made. Check the email address. The person may already be in your team.':'Some details are not valid. Check them and try again.':'Action failed. Check your session, permissions or invitation and refresh before retrying.')
+   }finally{locked.current=false;setBusy(false);working(-1)}
+   return false
  }
  async function restore(){
    if(!vault)return
@@ -141,7 +153,7 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
    }
    function expired(){
      if(Date.now()-lastActivity.current<ttl)return false
-     setIdle(true);dropDrafts();clearTeam();setRows([]);select('');setMessage('')
+     visit.current++;check(false);setIdle(true);dropDrafts();clearTeam();setRows([]);select('');setMessage('')
      return true
    }
    function resume(){
@@ -150,10 +162,14 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
      const mine=++visit.current
      check(true)
      void (async()=>{
-       // Another request may still be finishing. The cover never lifts without a fresh check.
-       while(locked.current)await new Promise(done=>setTimeout(done,50))
-       if(mine!==visit.current)return
-       await run(()=>refresh(selected,true))
+       const pause=(ms:number)=>new Promise(done=>setTimeout(done,ms))
+       for(;;){
+         // Another request may still be finishing. The cover never lifts without a fresh check.
+         while(locked.current)await pause(50)
+         if(mine!==visit.current)return
+         if(!await run(()=>refresh(selected,true),'cover'))break
+         await pause(3000)
+       }
        if(mine===visit.current)check(false)
      })()
    }
@@ -201,8 +217,8 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
    if(!data.session){setMessage('Open the confirmation link in local Mailpit at 127.0.0.1:54324, then sign in.');return}
    await verified()
  }
- function action(title:string,task:()=>Promise<void>,disabled=false,tone:'primary'|'soft'|'danger'='soft'){
-   return <Tap label={title} tone={tone} disabled={busy||disabled} press={()=>void run(task)}/>
+ function action(title:string,task:()=>Promise<void>,disabled=false,tone:'primary'|'soft'|'danger'='soft',place=''){
+   return <Tap label={title} tone={tone} disabled={busy||disabled} press={()=>void run(task,place)}/>
  }
  const hidden=offline||!foreground||idle
  const signOut=action('Sign out',async()=>{
@@ -224,28 +240,28 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
      display('')
      const ticket=generation.current
      const result=await client.rpc('invite_agent',{workspace:selected,recipient:recipient.trim()}).throwOnError()
-     await refresh()
-     if(generation.current===ticket+1)display(z.uuid().parse(result.data))
-   },!recipient.trim(),'primary')}
+     // The invitation is made, so its code is shown even when the list does not load again.
+     try{await refresh(selected,true)}finally{if(generation.current===ticket+1)display(z.uuid().parse(result.data))}
+   },!recipient.trim(),'primary','team')}{!!message&&spot==='team'&&<Told tone="warn">{message}</Told>}
    {!!invite&&<Notice tone="warn">Copy this code before leaving. Only the invited account can use it, within 24 hours.</Notice>}
    {!!invite&&<Text selectable style={{fontWeight:'600',color:color.ink}}>{invite}</Text>}
    </Card>
    {members.map(m=><Card key={m.member_id}><Body strong raw>{m.address}</Body><Pill tone="warn" label="Invitation pending"/>
    {action('Cancel invitation',async()=>{
      await client.rpc('remove_agent',{workspace:selected,target:m.member_id,pending:true}).throwOnError()
-     await refresh()
-   },false,'danger')}</Card>)}
+     await refresh(selected,true)
+   },false,'danger','team')}</Card>)}
    </>
    const account=<><Card style={{backgroundColor:color.page}}><Heading>Account</Heading><Body raw>{user}</Body><Row><Pill label={role}/><StatePill state={current.activation}/></Row>{talk}
    {role==='owner'&&<Review client={client} workspace={selected} state={current.activation}/>}
    {role==='owner'&&(current.activation==='demo'||current.activation==='declined')&&action('Request activation',async()=>{
      await client.rpc('request_activation',{workspace:selected}).throwOnError()
-     await refresh()
-   })}
-   {action('Switch workspace',()=>{dropDrafts();go('');return refresh('')})}{action('Refresh',()=>refresh())}{signOut}</Card>{role==='owner'&&<View style={{marginTop:14}}><RecoveryCodes client={client} codes={unsaved} show={keep}/></View>}</>
+     await refresh(selected,true)
+   },false,'soft','account')}{!!message&&spot==='account'&&<Told tone="warn">{message}</Told>}
+   {action('Switch workspace',()=>{dropDrafts();go('');return refresh('')})}{action('Refresh',()=>refresh(selected,true),false,'soft','account')}{signOut}</Card>{role==='owner'&&<View style={{marginTop:14}}><RecoveryCodes client={client} codes={unsaved} show={keep}/></View>}</>
    // Hidden work stays in memory but is not drawn, and its timers stop.
    return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
-   {covered&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:24,backgroundColor:color.page}}><Muted>{checking&&foreground?'Checking your access…':'Workspace hidden.'}</Muted></View>}
+   {covered&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:24,backgroundColor:color.page}}><Muted>{checking&&foreground?message===noAnswer?'No connection. Trying again…':'Checking your access…':'Workspace hidden.'}</Muted></View>}
    <Activity mode={covered?'hidden':'visible'}><Access key={[selected,role,rights?.sees_all,...without].join('-')} without={without} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/></Activity>
    </View>
  }
@@ -262,7 +278,7 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
  {action('Create test account',()=>login(true),!email.trim()||!password)}
  <Tap tone="quiet" disabled={busy} label="Can’t sign in?" press={()=>{setMessage('');recover(true)}}/>
  {server===local&&<Tap tone="quiet" disabled={busy} label="Explore separate synthetic inbox" press={demo}/>}{talk}</Card>:<>
- {stepUp&&<StepUp hidden={hidden} client={client} enrolled={()=>offerCodes(true)} done={()=>run(()=>refresh(''))}/>}
+ {stepUp&&<StepUp hidden={hidden} client={client} enrolled={()=>offerCodes(true)} done={async()=>{await run(()=>refresh(''))}}/>}
  {codes&&!stepUp&&<RecoveryCodes client={client} codes={unsaved} show={keep} hidden={hidden} done={()=>offerCodes(false)}/>}
  {hidden?<Card>
  <Body>{offline?'Offline. Workspace data is hidden until you reconnect.':idle?'Workspace hidden after 15 minutes of inactivity.':'Workspace hidden.'}</Body>

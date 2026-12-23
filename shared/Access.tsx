@@ -1,7 +1,9 @@
-import React,{useCallback,useState} from 'react'
+import React,{useCallback,useRef,useState} from 'react'
 import {say} from './say'
 import {Text,View} from 'react-native'
-import Shell,{Screen,Split} from './Shell'
+import Shell,{Screen,Split,useWide} from './Shell'
+import {LeaveQuestion,leaving} from './leave'
+import {useBack} from './back'
 import Inbox from './Inbox'
 import Leads from './Leads'
 import Tasks from './Tasks'
@@ -41,7 +43,8 @@ export default function Access({client,workspace,role,name,paused,without,page,g
  const current=allowed.includes(page)?page:tabs[0],inner=extra.includes(current)
  const session={client,workspace,role},news=useNotices(session),count=news.data?.unread??0
  const title=(e:string)=>e==='Import and export'&&role!=='owner'?'Export':e
- const move=(tab:string)=>{show('');view('');go(tab)}
+ const move=(tab:string)=>leaving(()=>{show('');view('');go(tab)}),place=useRef(0),wide=useWide()
+ useBack(current!==tabs[0]&&(()=>move(tabs[0])),true)
  const body=current==='Home'?<Home {...session} go={move}/>:current==='Notifications'?<NoticesPage {...news} go={move} lead={id=>{view(id);go('Leads')}}/>:current==='Pipeline and fields'?<Setup {...session} denied={refresh}/>:
  current==='Team'?<Team {...session} denied={refresh} invites={invites}/>:
  current==='Import and export'?<Transfer {...session} denied={refresh}/>:
@@ -56,10 +59,10 @@ export default function Access({client,workspace,role,name,paused,without,page,g
  current==='Duplicate leads'?<Duplicates {...session} denied={refresh}/>:
  current==='Data and closing'?<WorkspaceData {...session} denied={refresh}/>:
  current==='History'?<History {...session}/>:<Usage {...session} denied={refresh}/>
- const menu=<Screen plain title="More" note={paused?'Practice mode · sending is paused':'Practice mode · nothing is sent to WhatsApp'}>
+ const menu=<Screen plain place={place} title="More" note={paused?'Practice mode · sending is paused':'Practice mode · nothing is sent to WhatsApp'}>
  <View style={{flexDirection:'row',alignItems:'center',gap:16,padding:16}}><Avatar name={name} size={64} icon="shop"/><View style={{flex:1,minWidth:0}}><Heading raw>{name}</Heading><Muted>{'You are the '+role}</Muted></View></View>
- {groups.map(([name,pages])=>{const mine=pages.filter(p=>extra.includes(p));return !!mine.length&&<View key={name} style={{paddingVertical:8,borderTopWidth:1,borderColor:color.line}}>{!!name&&<View style={{paddingHorizontal:20,paddingVertical:8}}><Text accessibilityRole="header" style={{fontSize:14,lineHeight:20,fontWeight:'500',color:color.muted}}>{say(name)}</Text></View>}
- {mine.map(e=><Item key={e} icon={about[e][0]} title={title(e)} detail={about[e][1]} selected={e===current} press={()=>go(e)} end={e==='Notifications'&&count>0?<Badge count={count}/>:undefined}/>)}</View>})}
+ {groups.map(([name,pages])=>{const mine=pages.filter(p=>extra.includes(p));return !!mine.length&&<View key={name} style={{paddingVertical:8,borderTopWidth:1,borderColor:color.line}}>{!!name&&<View style={{paddingHorizontal:wide?20:16,paddingVertical:8}}><Text accessibilityRole="header" style={{fontSize:14,lineHeight:20,fontWeight:'500',color:color.muted}}>{say(name)}</Text></View>}
+ {mine.map(e=><Item key={e} icon={about[e][0]} title={title(e)} detail={about[e][1]} selected={e===current} press={()=>{if(e!==current)leaving(()=>go(e))}} end={e==='Notifications'&&count>0?<Badge count={count}/>:undefined}/>)}</View>})}
  <View style={{padding:16}}>{account}</View></Screen>
  const inside=current==='Chats'?!!open:current==='Leads'?!!lead:inner
  return <Shell tabs={tabs} active={inner?'More':current} busy={busy} unread={unread} news={count} inside={inside} go={move}>
@@ -67,5 +70,5 @@ export default function Access({client,workspace,role,name,paused,without,page,g
  current==='Leads'?<Leads {...session} denied={refresh} open={lead} show={view} message={role==='analyst'?undefined:id=>{choose('');talk(id);go('Chats')}}/>:
  current==='Tasks'?<Tasks {...session} denied={refresh} open={id=>{view(id);go('Leads')}}/>:
  <Split solo={solo&&inner} list={menu} detail={inner?<Screen key={current} broad={solo} title={title(current)} back={()=>go('More')} backLabel="Back to More">{body}</Screen>:null} empty={<Empty icon="moreLine" title="Choose a setting"/>}/>}
- </Shell>
+ <LeaveQuestion/></Shell>
 }

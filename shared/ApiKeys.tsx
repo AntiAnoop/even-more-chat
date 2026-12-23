@@ -5,6 +5,7 @@ import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {fill,when} from './say'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
+import {Told} from './Shell'
 
 const keys=z.array(z.object({id:z.uuid(),name:z.string(),hint:z.string(),scopes:z.array(z.string()),expires_at:z.string(),revoked_at:z.string().nullable(),last_used_at:z.string().nullable()}))
 const uses:[string,string][]=[['leads:write','Add leads'],['leads:read','Read all leads']]
@@ -14,11 +15,11 @@ export default function ApiKeys({client,workspace,denied}:Scope){
  const [name,edit]=useState(''),[scopes,allow]=useState<string[]>(['leads:write']),[secret,reveal]=useState(''),[sure,ask]=useState('')
  const list=useLoad(async()=>keys.parse((await client.rpc('list_api_keys',{workspace}).throwOnError()).data),workspace)
  const create=async()=>{
-   const done=await act(async()=>{reveal(z.string().parse((await client.rpc('create_api_key',{workspace,label:name.trim(),allow:scopes,valid_days:90}).throwOnError()).data))})
+   const done=await act(async()=>{reveal(z.string().parse((await client.rpc('create_api_key',{workspace,label:name.trim(),allow:scopes,valid_days:90}).throwOnError()).data))},{lost:'No answer came back, so a key may have been made that you cannot see. If it is in the list below, revoke it and create a new one.'})
    if(done)edit('');list.reload()
  }
  return <><Muted>Connect your website form or tools like n8n. Your developer needs the API guide that comes with this project.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {!!secret&&<Card><Notice tone="warn">Copy this key now. It is shown only once. Never put it in a public web page.</Notice><Text selectable style={{fontSize:15,fontWeight:'600',color:color.ink}}>{secret}</Text><Tap label="I have copied it" press={()=>reveal('')}/></Card>}
  <Card><Heading>New key</Heading><Field label="Key name" placeholder="Website form" maxLength={60} editable={!busy} value={name} onChangeText={edit}/>
  <Body strong>It can</Body><Row>{uses.map(([id,label])=><Tap key={id} label={label} selected={scopes.includes(id)} disabled={busy} press={()=>allow(scopes.includes(id)?scopes.filter(s=>s!==id):[...scopes,id])}/>)}</Row>

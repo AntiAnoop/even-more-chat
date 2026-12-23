@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import {View} from 'react-native'
-import {Screen} from './Shell'
+import {Screen,Told} from './Shell'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction,useLoad} from './data'
@@ -68,7 +68,7 @@ export default function Operator({client,back,denied}:{client:SupabaseClient,bac
  }
  return <View style={{flex:1,width:'100%',maxWidth:720,alignSelf:'center'}}><Screen alone title="Customer approvals" back={back} backLabel="Back to workspaces" actions={<IconTap icon="refresh" label="Refresh" disabled={busy} press={()=>{tell('');list.reload()}}/>}>
  <Muted>You see names and counts only, never customers or messages.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}{!!note&&<Told tone="warn">{note}</Told>}
  {list.failed?<Notice>Could not load approvals. Refresh to check your access.</Notice>:!q?<Muted>Loading…</Muted>:<>
  <Card><Body strong>{`${q.places} of 5 places left`}</Body>{!q.places&&<Muted>No more workspaces can be approved now. Paused ones keep their place.</Muted>}</Card>
  {!q.items.some(i=>i.state==='requested')&&<Empty icon="shop" title="Nobody is waiting" help="New requests appear here."/>}
