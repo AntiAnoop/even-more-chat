@@ -1,13 +1,17 @@
-import {createServer as http,type IncomingMessage} from 'node:http'
+import {createServer as http,type IncomingMessage,type ServerResponse} from 'node:http'
 import {randomUUID} from 'node:crypto'
-import {readFileSync,readdirSync} from 'node:fs'
+import {createReadStream,readFileSync,readdirSync} from 'node:fs'
+import {stat} from 'node:fs/promises'
+import {networkInterfaces} from 'node:os'
 import {PGlite,type Transaction} from '@electric-sql/pglite'
 import {z} from 'zod'
 import {simulatorRound,tidy} from './automation.ts'
+import {address} from '../mobile/address.ts'
 
 // Signed-in demo without Docker. It runs the real migrations in memory and
 // imitates only the Supabase calls this app makes. It is NOT an auth server:
-// any password works, so it binds to loopback and holds made-up data only.
+// any password works, so it holds made-up data only and answers this computer alone,
+// unless it is started with --phone.
 export const people={owner:'owner@demo.test',manager:'manager@demo.test',agent:'agent@demo.test',analyst:'analyst@demo.test',operator:'operator@demo.test'}
 // Owners of the made-up workspaces that wait for the operator.
 export const applicants={sunrise:'sunrise@demo.test',lotus:'lotus@demo.test'}
@@ -69,6 +73,18 @@ export async function operatorDemo({db,ids,call}:Awaited<ReturnType<typeof demoD
  return waiting
 }
 
+// How an Android emulator reaches the computer it runs on.
+const emulator='10.0.2.2'
+// The addresses this computer has on a home network.
+export const home=()=>Object.values(networkInterfaces()).flatMap(list=>list??[]).filter(a=>a.family==='IPv4'&&!a.internal&&address(a.address)).map(a=>a.address)
+// The test app itself, so a phone can download it from this computer.
+async function handOut(res:ServerResponse){
+ const file=new URL('../local-data/crm-test.apk',import.meta.url),size=await stat(file).then(s=>s.size,()=>0)
+ if(!size){res.writeHead(404,{'content-type':'text/plain'}).end('The app file is not on this computer yet.');return}
+ res.writeHead(200,{'content-type':'application/vnd.android.package-archive','content-length':size,'content-disposition':'attachment; filename="crm-test.apk"'})
+ createReadStream(file).on('error',()=>res.destroy()).pipe(res)
+}
+
 async function read(req:IncomingMessage){
  let raw=''
  req.setEncoding('utf8')
@@ -122,15 +138,19 @@ async function rpc(tx:Transaction,name:string,body:Record<string,unknown>){
  return kind.proretset?rows:rows[0].v
 }
 
-export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every=2500}={}){
+// `phone` also answers on this computer's home-network address, for the Android test app.
+export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every=2500,phone=[] as string[]}={}){
  const demo=await demoDatabase()
  await operatorDemo(demo)
  const sessions=new Map<string,string>()
  const account=(email:string)=>({id:demo.ids[email],email,email_confirmed_at:new Date().toISOString(),aud:'authenticated',app_metadata:{},user_metadata:{}})
- const server=http(async(req,res)=>{
+ const hosts=['127.0.0.1',...phone,...phone.length?[emulator]:[]].map(h=>h+':'+port)
+ const answer=async(req:IncomingMessage,res:ServerResponse)=>{
    const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization,apikey,content-type,prefer,accept-profile,content-profile,x-client-info,x-supabase-api-version','access-control-allow-methods':'GET,POST','cache-control':'no-store','content-type':'application/json'}
    const send=(status:number,value:unknown)=>{res.writeHead(status,headers).end(JSON.stringify(value??null))}
-   if(req.headers.host!=='127.0.0.1:'+port||(req.headers.origin&&req.headers.origin!==origin)){res.writeHead(403).end();return}
+   if(!hosts.includes(req.headers.host??'')||(req.headers.origin&&req.headers.origin!==origin)){res.writeHead(403).end();return}
+   if(phone.length&&req.method==='GET'&&req.url==='/demo')return send(200,{demo:true})
+   if(phone.length&&req.method==='GET'&&req.url==='/app')return handOut(res)
    if(req.method==='OPTIONS'){res.writeHead(204,headers).end();return}
    const url=new URL(req.url??'/','http://127.0.0.1'),path=url.pathname
    try{
@@ -153,10 +173,11 @@ export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every
      const code=error instanceof Object&&'code' in error?String(error.code):'DEMO'
      send(code==='42501'?403:400,{code,message:error instanceof Error?error.message:'Failed'})
    }
- })
- await new Promise<void>((resolve,reject)=>{server.once('error',reject).listen(port,'127.0.0.1',()=>resolve())})
+ }
+ const servers=['127.0.0.1',...phone].map(host=>({host,server:http((req,res)=>void answer(req,res))}))
+ for(const {host,server} of servers)await new Promise<void>((resolve,reject)=>{server.once('error',reject).listen(port,host,()=>resolve())})
  const timer=setInterval(()=>{void simulatorRound(demo.db).then(()=>tidy(demo.db)).catch(()=>console.error('Simulator failed'))},every)
- return {...demo,close:async()=>{clearInterval(timer);server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await demo.db.close()}}
+ return {...demo,close:async()=>{clearInterval(timer);for(const {server} of servers){server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}await demo.db.close()}}
 }
 
 // Only for `npm run demo`: enough made-up data to try every page at once. Tests start from the plain workspace.
@@ -188,9 +209,12 @@ function samplePdf(){
 
 if(import.meta.main){
  process.env.VITE_SUPABASE_PUBLISHABLE_KEY='local-demo-only'
- await showcase(await startDemo())
+ const phone=process.argv.includes('--phone')?home():[]
+ await showcase(await startDemo({phone}))
  const {createServer}=await import('vite')
  const web=await createServer({root:'web',server:{host:'127.0.0.1',port:5173,strictPort:true}})
  await web.listen()
+ if(phone.length)console.log(`\nPhone test: anyone on this Wi-Fi can open the demo while it runs. In the test app, type ${phone.join(' or ')}.\nDownload the app on the phone from http://${phone[0]}:54321/app`)
+ else if(process.argv.includes('--phone'))console.log('\nNo home network found, so phones cannot connect.')
  console.log(`\nOpen http://127.0.0.1:5173\nSign in as ${Object.values(people).join(', ')}. Type anything as the password.\nMade-up data only. Everything resets when you stop with Ctrl+C.\n`)
 }

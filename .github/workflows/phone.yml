@@ -1,0 +1,51 @@
+# Builds the Android test app and tries it on an emulator. Nothing is published to a store.
+name: Android test app
+on:
+  workflow_dispatch:
+  push:
+    branches: ['phone/**']
+permissions:
+  contents: read
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_PHONE_TEST: '1'
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install -g pnpm@10.28.0 --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --prod=false
+      - run: node mobile/phone-test.mjs
+      # Current phones use arm64. The emulator needs x86_64. Signed with Expo's public debug key, so for testing only.
+      - name: Build
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          cd android && ./gradlew --no-daemon :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../crm-test.apk && ls -l ../crm-test.apk
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: crm-test-app
+          path: crm-test.apk
+          retention-days: 7
+          if-no-files-found: error
+      - name: Try it on an emulator
+        run: bash tests/phone.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: crm-test-screens
+          path: phone-shots
+          retention-days: 7
+          if-no-files-found: ignore
