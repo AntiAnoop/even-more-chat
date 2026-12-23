@@ -5,19 +5,19 @@ import {buildDemo,keepWorking,operatorDemo,responder,showcase,type Asked} from '
 
 // The whole practice demo in a hidden page inside the test app: the real migrations on an embedded database.
 // It has no network access. The app sends its requests here as messages instead of to a server.
-declare const window:{ReactNativeWebView:{postMessage(text:string):void}}
-declare const document:{addEventListener(name:'message',on:(e:{data:string})=>void):void}
-const tell=(value:object)=>window.ReactNativeWebView.postMessage(JSON.stringify(value))
+// It runs as a background worker: older phones refuse to load parts of the database on a page's main thread.
+const thread=self as unknown as {postMessage(text:string):void,onmessage:((e:{data:string})=>void)|null}
+const tell=(value:object)=>thread.postMessage(JSON.stringify(value))
 const bytes=(uri:string)=>Uint8Array.from(atob(uri.slice(uri.indexOf(',')+1)),c=>c.charCodeAt(0))
 const migrations=Object.entries(import.meta.glob<string>('../../supabase/migrations/*.sql',{query:'?raw',import:'default',eager:true})).sort(([a],[b])=>a<b?-1:1).map(([,sql])=>sql)
 async function start(){
  const demo=await buildDemo(new PGlite({wasmModule:await WebAssembly.compile(bytes(wasm)),fsBundle:new Blob([bytes(data)])}),migrations)
  await operatorDemo(demo);await showcase(demo)
  const respond=responder(demo)
- document.addEventListener('message',({data})=>{
+ thread.onmessage=({data})=>{
    const {id,...asked}=JSON.parse(data) as Asked&{id:number}
    void respond(asked).then(answer=>tell({id,...answer}))
- })
+ }
  keepWorking(demo.db,2500)
  tell({ready:true})
 }

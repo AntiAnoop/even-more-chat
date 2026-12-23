@@ -26,6 +26,8 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 adb shell settings put global hide_error_dialogs 1
 adb install crm-test-all.apk
 adb push phone-shots/campus.png /sdcard/Download/campus.png
+# The file picker lists it only after Android has indexed it.
+adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 # Let the first start of Android settle.
 for i in $(seq 1 20); do [ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 3 ] && break; sleep 5; done
 status=0; node tests/phone.mjs || status=$?

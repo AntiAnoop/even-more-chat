@@ -30,5 +30,5 @@ test('the demo runs inside one page, without a server or the internet',async t=>
  assert.equal(state,'sent')
  const other=(await ask('/auth/v1/token?grant_type=password',{email:'sunrise@demo.test',password:'x'})).value.access_token
  assert.equal((await ask('/rest/v1/rpc/home_overview',{workspace},other)).status,403)
- assert.ok(asked.every(u=>u.startsWith('file:')),asked.join());assert.deepEqual(told,[])
+ assert.ok(asked.every(u=>/^(file|blob):/.test(u)),asked.join());assert.deepEqual(told,[])
 })
