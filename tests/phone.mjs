@@ -39,7 +39,11 @@ try{
  await type('Email','owner@demo.test');await type('Password','demo');await keys();shot('3-sign-in');await tap('Sign in')
  await tap('Open workspace');await shows('Mira Example');shot('4-chats')
  await tap('Open conversation with Mira Example');await shows('Hello, are BBA admissions open');shot('5-chat')
- await type('Reply','Hello from the phone');shot('6-typing');await tap('Send reply');await keys();await shows('Hello from the phone')
+ await type('Reply','Hello from the phone');shot('6-typing')
+ // The message box sits right above the keyboard. Its height is in points of the screen, about 2.6 to a dp here.
+ const top=/mFrame=\[0,(\d+)\]/.exec(adb('shell','dumpsys','window','InputMethod'))
+ console.log('keyboard frame',top?.[0],'message box',JSON.stringify(await field('Reply')))
+ await tap('Send reply');await keys();await shows('Hello from the phone')
  const sent=(await demo.db.query("select count(*)::int n from crm_fake.outbound_intents where body='Hello from the phone'")).rows[0].n;assert.equal(sent,1)
  await wait(3000);shot('7-sent');await tap('Back to Chats')
  await tap('Leads');await tap('Open lead Mira Example');await shows('Lead info');shot('8-lead');await tap('Back to Leads')

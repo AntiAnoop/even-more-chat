@@ -26,7 +26,7 @@ export default function Connect({open}:{open:(server:string)=>void}){
  }
  return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><ScrollView keyboardShouldPersistTaps="handled" style={{flex:1,backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:72,gap:14}}>
  <View style={{alignItems:'center',gap:12,paddingBottom:8}}><View style={{width:88,height:88,borderRadius:44,alignItems:'center',justifyContent:'center',backgroundColor:color.on}}><Icon name="chats" size={42} tint={color.onInk}/></View>
- <Title>Connect to the demo</Title><Pill tone="warn" label="Test version · made-up data only"/></View>
+ <Title>Connect to the demo</Title><View><Pill tone="warn" label="Test version · made-up data only"/></View></View>
  {!!problem&&<Notice>{problem}</Notice>}
  <Card><Body>Start the demo on your computer and join the same Wi-Fi.</Body>
  <Field label="Computer address" placeholder="192.168.1.5" keyboardType="decimal-pad" autoCorrect={false} editable={!busy} value={text} onChangeText={write}/>

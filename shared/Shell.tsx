@@ -16,7 +16,8 @@ function Tab({label,on,press,side,disabled,count}:{label:string,on:boolean,press
  if(side)return <Pressable accessibilityRole="button" accessibilityLabel={say(label)} accessibilityState={{selected:on,disabled}} disabled={disabled} onPress={press} {...{title:say(label)}}
    style={state=>[{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',marginTop:label==='More'?'auto':0,backgroundColor:on||state.pressed?color.press:over(state)?color.hover:'transparent'},ease]}><Icon name={icon[on?0:1]} tint={on?color.ink:color.muted}/>{badge}</Pressable>
  return <Pressable accessibilityRole="button" accessibilityLabel={say(label)} accessibilityState={{selected:on,disabled}} disabled={disabled} onPress={press} style={{flex:1,alignItems:'center',gap:4,paddingTop:10,paddingBottom:12}}>
- <View style={[{width:64,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?color.on:'transparent'},ease]}><Icon name={icon[on?0:1]} tint={on?color.onInk:color.ink}/>{badge}</View>
+ {/* Android forgets round corners when a clear background gets a colour, so it is made anew. */}
+ <View key={String(on)} style={[{width:64,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?color.on:'transparent'},ease]}><Icon name={icon[on?0:1]} tint={on?color.onInk:color.ink}/>{badge}</View>
  <Text style={{color:color.ink,fontWeight:on?'600':'500',fontSize:12,lineHeight:16}}>{say(label)}</Text></Pressable>
 }
 type Props={tabs:string[],active:string,go:(tab:string)=>void,busy:boolean,unread:number,news:number,inside:boolean,children:React.ReactNode}
