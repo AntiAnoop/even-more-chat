@@ -8,7 +8,7 @@ import {AppState,Platform,StatusBar,Text,View,ScrollView,useColorScheme} from 'r
 import Icon from './Icon'
 import {Safe,useSafe} from './safe'
 import {announce,recall,remember} from './prefs'
-import {speak,tongues} from './say'
+import {say,speak,tongues} from './say'
 import {presets,starter} from './crm'
 import {Body,Card,Choice,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color,paint} from './ui'
 import {createClient} from '@supabase/supabase-js'
@@ -276,7 +276,7 @@ function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:st
  <OperatorButton client={client} open={()=>operate(true)}/>
  <Card><Heading>Create a demo workspace</Heading>
  <Field label="Workspace name" editable={!busy} maxLength={80} value={name} onChangeText={setName}/>
- <Choice label="Type of business" value={trade} options={[['','Choose later'],...Object.keys(presets).map(p=>[p,p] as [string,string])]} disabled={busy} pick={deal}/>
+ <Choice label="Type of business" value={trade} options={[['',say('Choose later')],...Object.keys(presets).map(p=>[p,say(p)] as [string,string])]} disabled={busy} pick={deal}/>
  {!!trade&&<Muted>{presets[trade].map(s=>s[0]).join(' → ')}</Muted>}{!!trade&&<Muted>You can change everything later.</Muted>}
  {action('Create demo workspace',async()=>{
    const result=trade?await client.rpc('start_workspace',{workspace_name:name.trim(),stages:starter(trade),zone:zoneHere()}).throwOnError():await client.rpc('create_workspace',{workspace_name:name.trim()}).throwOnError()

@@ -11,6 +11,7 @@ import {useAction,useLoad} from './data'
 import type {IconName} from './icons'
 import {templates,type Rule} from './marketing'
 import {Body,Empty,Field,Heading,IconTap,Item,Muted,Notice,Row,Search,Tap,color} from './ui'
+import {say} from './say'
 
 const approved=z.array(templates.element.pick({id:true,name:true,category:true,body:true,buttons:true,variables:true}))
 type Template=z.infer<typeof approved>[number]
@@ -45,7 +46,7 @@ export default function ChatTools({role,name,linked,reply,panel,open,note,draft,
  {panel==='template'?<Sending {...place} tall={tall*.55} close={close} changed={changed} lead={lead}/>:panel==='file'?<ScrollView style={{maxHeight:tall*.55}} keyboardShouldPersistTaps="handled"><Attach {...place} close={close} changed={changed}/></ScrollView>:<ScrollView style={{maxHeight:tall*.45}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
  {panel==='replies'?<Choose {...place} choose={text=>{write(draft.trim()?draft.trimEnd()+'\n'+fillName(text,name):fillName(text,name));close()}} room={4096-draft.length} name={name}/>:panel==='tags'?<Tags {...place} changed={changed}/>:<Assign {...place} close={close} changed={changed}/>}</ScrollView>}</View>
 }
-const Bar=({title,close,disabled=false}:{title:string,close:()=>void,disabled?:boolean})=><View style={{flexDirection:'row',alignItems:'center',paddingLeft:16,paddingRight:4,minHeight:48}}><View style={{flex:1}}><Heading>{title}</Heading></View><IconTap icon="close" label={'Close '+title.toLowerCase()} disabled={disabled} press={close}/></View>
+const Bar=({title,close,disabled=false}:{title:string,close:()=>void,disabled?:boolean})=><View style={{flexDirection:'row',alignItems:'center',paddingLeft:16,paddingRight:4,minHeight:48}}><View style={{flex:1}}><Heading>{title}</Heading></View><IconTap icon="close" label={'Close '+say(title).toLowerCase()} disabled={disabled} press={close}/></View>
 function Choose({client,workspace,choose,room,name}:Place & {choose:(text:string)=>void,room:number,name:string}){
  const [typed,type]=useState('')
  const list=useLoad(async()=>savedReplies.parse((await client.rpc('list_saved_replies',{workspace}).throwOnError()).data),workspace)

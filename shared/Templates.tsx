@@ -7,6 +7,7 @@ import {badBraces,goodLink,languages,placeholders,starters,templates,words,type 
 import {FooterField,Framed,HeaderChoice,badHeader,line} from './TemplateHeader'
 import {useBar} from './Shell'
 import {Body,Card,Choice,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
+import {fill,say} from './say'
 
 type Draft=Pick<Template,'name'|'language'|'category'|'body'|'samples'|'buttons'|'header'|'footer'>
 const blank:Draft={name:'',language:'en',category:'marketing',body:'',samples:{},buttons:[],header:{type:'none'},footer:''}
@@ -28,7 +29,7 @@ export default function Templates({client,workspace,denied}:Scope){
  <Muted>Review is simulated here. Real templates need approval from Meta.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  {list.failed?<Notice>Could not load templates. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
- <Card><Heading>Start from an example</Heading><Row>{Object.entries(starters).map(([label,s])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open({...blank,...s})}/>)}</Row></Card>
+ <Card><Heading>Start from an example</Heading><Row>{Object.entries(starters).map(([label,s])=><Tap key={label} label={label} hint={'Start from '+say(label)} press={()=>open({...blank,...s})}/>)}</Row></Card>
  {!list.data.length&&<Empty icon="templates" title="No templates yet" help="Write one or start from an example."/>}
  {list.data.map(t=><Card key={t.id}><Row between><Heading raw>{t.name}</Heading><Pill tone={status[t.state][1]} label={status[t.state][0]}/></Row>
  <Muted>{(t.category==='marketing'?'Marketing':'Utility')+' · '+(languages.find(l=>l[0]===t.language)?.[1]??t.language)}</Muted><Framed client={client} workspace={workspace} of={t} ask={t.name}><Body raw>{t.body}</Body></Framed><Buttons list={t.buttons}/>{!!t.reason&&<Notice>{t.reason}</Notice>}
@@ -52,12 +53,12 @@ function Editor({scope,start,busy,problem,close,save}:{scope:Pick<Scope,'client'
  <Card><Field label="Template name" placeholder="fee_reminder" autoCapitalize="none" maxLength={60} editable={!busy} value={d.name} onChangeText={v=>set({...d,name:v.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_/,'')})}/>
  <Body strong>Type</Body><Row>{(['marketing','utility'] as const).map(c=><Tap key={c} label={c==='marketing'?'Marketing':'Utility'} selected={d.category===c} disabled={busy} press={()=>set({...d,category:c})}/>)}</Row>
  <Muted>Offers and promotions are always marketing. Utility is only for things the customer already asked for or booked.</Muted>
- <Choice label="Language" value={d.language} options={languages} disabled={busy} pick={id=>set({...d,language:id})}/>
+ <Choice label="Language" value={d.language} options={languages.map(([id,name])=>[id,say(name)] as [string,string])} disabled={busy} pick={id=>set({...d,language:id})}/>
  <HeaderChoice {...scope} header={d.header} busy={busy} change={header=>set(now=>({...now,header}))}/>
  <Field label="Message" placeholder="Hello {{name}}, ..." multiline maxLength={1024} editable={!busy} value={d.body} onChangeText={body=>set({...d,body})} style={{minHeight:120,textAlignVertical:'top'}}/>
  <Muted>{'Put changing words in double braces, for example {{name}} or {{course}}.'}</Muted>
  {bad&&<Notice>Use only small letters and underscores inside the double braces.</Notice>}
- {names.map(n=><Field key={n} label={'Example for '+words(n)} maxLength={100} editable={!busy} value={d.samples[n]??''} onChangeText={v=>set({...d,samples:{...d.samples,[n]:v}})}/>)}
+ {names.map(n=><Field key={n} label={fill('Example for *',words(n))} maxLength={100} editable={!busy} value={d.samples[n]??''} onChangeText={v=>set({...d,samples:{...d.samples,[n]:v}})}/>)}
  <FooterField value={d.footer} busy={busy} change={footer=>set({...d,footer})}/>
  <Body strong>Buttons (optional, up to 3)</Body>
  {d.buttons.map((b,i)=><View key={i} style={{gap:8}}><Field label={b.type==='link'?`Button ${i+1}: link text`:`Button ${i+1}: quick reply`} maxLength={25} editable={!busy} value={b.text} onChangeText={text=>change(i,{...b,text})}/>

@@ -25,6 +25,6 @@ export default function Duplicates({client,workspace,denied}:Scope){
  {g.leads.map(l=><View key={l.id} style={{gap:4}}><Row><Body strong raw>{l.name}</Body><Pill raw label={l.stage}/></Row>
  <Muted>{[l.assigned??'Unassigned',l.source,fill('Added *',when(l.created_at,{day:'numeric',month:'short',year:'numeric'}))].filter(Boolean).join(' · ')}</Muted>
  <Row><Tap label={keep===l.id?'Keeping this one':'Keep this one'} hint={'Keep '+l.name} selected={keep===l.id} disabled={busy} press={()=>choose(l.id)}/></Row></View>)}
- {kept&&<><Notice tone="warn">{`This cannot be undone. Notes, follow-ups, consent and conversations move to ${kept.name}, which keeps its own name, stage and assignment. Details that differ are listed in its activity.`}</Notice>
- <Row><Tap tone="primary" label={`Merge into ${kept.name}`} disabled={busy} press={()=>void merge(g)}/><Tap label="Cancel" disabled={busy} press={()=>choose('')}/></Row></>}</Card>})}</>
+ {kept&&<><Notice tone="warn">{fill('This cannot be undone. Notes, follow-ups, consent and conversations move to *, which keeps its own name, stage and assignment. Details that differ are listed in its activity.',kept.name)}</Notice>
+ <Row><Tap tone="primary" label={fill('Merge into *',kept.name)} disabled={busy} press={()=>void merge(g)}/><Tap label="Cancel" disabled={busy} press={()=>choose('')}/></Row></>}</Card>})}</>
 }

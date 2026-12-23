@@ -58,5 +58,5 @@ function MeterCard({m,reset,campaigns,busy,ask}:{m:Meter,reset:string,campaigns:
  {m.limit!==null&&m.highest&&<Muted>This is the highest limit available now.</Muted>}
  {can&&(open?<><Field label="Why do you need more?" placeholder="Do not include customer details" maxLength={300} multiline editable={!busy} value={reason} onChangeText={text=>write(text.replace(/\s*\n\s*/g,' '))}/>
  <Row><Tap tone="primary" label="Send request" disabled={busy||!reason.trim()} press={()=>void send()}/><Tap label="Cancel" disabled={busy} press={()=>show(false)}/></Row></>:
- <Row><Tap label="Ask for more" hint={'Ask for more: '+name} disabled={busy} press={()=>{request.current=requestId();show(true)}}/></Row>)}</Card>
+ <Row><Tap label="Ask for more" hint={'Ask for more: '+say(name)} disabled={busy} press={()=>{request.current=requestId();show(true)}}/></Row>)}</Card>
 }

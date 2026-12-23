@@ -57,7 +57,7 @@ export function Pill({label,raw,shade,tone='good'}:{label:string,raw?:boolean,sh
  <Dot shade={shade}/><Text style={{color:front,fontSize:12,lineHeight:16,fontWeight:'500'}}>{raw?label:label==='Open'?sayOpen():say(label)}</Text></View>
 }
 export function Badge({count}:{count:number}){
- return <View accessible accessibilityLabel={count+' unread'} style={{minWidth:20,height:20,borderRadius:10,paddingHorizontal:6,alignItems:'center',justifyContent:'center',backgroundColor:color.accent}}>
+ return <View accessible accessibilityLabel={say(count+' unread')} style={{minWidth:20,height:20,borderRadius:10,paddingHorizontal:6,alignItems:'center',justifyContent:'center',backgroundColor:color.accent}}>
  <Text style={{color:color.onGreen,fontSize:12,lineHeight:16,fontWeight:'600'}}>{count>99?'99+':count}</Text></View>
 }
 export function Notice({children,tone='bad'}:{children:React.ReactNode,tone?:'bad'|'warn'}){

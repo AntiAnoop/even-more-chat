@@ -2,8 +2,9 @@ import React,{useEffect,useRef,useState} from 'react'
 import Icon from './Icon'
 import type {IconName} from './icons'
 import {fresh,stepId,stepNames,type Graph,type Step} from './automation'
-import {add,box,canConnect,connect,height,lines,place,ports,reached,remove} from './canvas'
+import {add,box,canConnect,connect,height,lines,place,ports,reached,remove,type Port} from './canvas'
 import {color} from './ui'
+import {say,sayName} from './say'
 
 // The drag-and-drop page, for browsers on wide screens. Phones use the list of steps.
 export const drawable=true
@@ -12,6 +13,8 @@ type Props={graph:Graph,set:(g:Graph)=>void,picked:string,pick:(id:string)=>void
 type Drag={kind:'step',id:string,dx:number,dy:number}|{kind:'line',id:string,key:string}|{kind:'new',type:Step['type']}
 type Spot={x:number,y:number}
 const start={x:20,y:40}
+// An answer the owner wrote is shown as written.
+const way=(s:Step,p:Port)=>s.type==='ask'&&s.options.some(o=>o.label.trim()===p.label)?p.label:say(p.label)
 const face='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',font={fontFamily:face,margin:0}
 export default function FlowCanvas({graph,set,picked,pick,about,starts,types,busy,visited}:Props){
  const area=useRef<HTMLDivElement>(null),drag=useRef<Drag|null>(null),from=useRef<Spot>({x:0,y:0}),moved=useRef(false),stop=useRef<(()=>void)|null>(null)
@@ -85,37 +88,37 @@ export default function FlowCanvas({graph,set,picked,pick,about,starts,types,bus
  const d=drag.current,pulling=at&&d?.kind==='line'?d:null,over=pulling&&at?target(at):undefined
  const dot=(id:string,key:string,label:string,p:Spot)=>{
    const on=joining?.id===id&&joining.key===key
-   return <button key={id+key} type="button" title="Drag to another step" aria-label={label} aria-pressed={on} disabled={busy} onPointerDown={begin({kind:'line',id,key})}
+   return <button key={id+key} type="button" title={say('Drag to another step')} aria-label={label} aria-pressed={on} disabled={busy} onPointerDown={begin({kind:'line',id,key})}
      onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();join(on?null:{id,key})}}}
      style={{...font,position:'absolute',left:p.x-12,top:p.y-12,width:24,height:24,padding:0,border:0,background:'transparent',cursor:'crosshair',touchAction:'none',display:'grid',placeItems:'center',zIndex:2}}>
      <span style={{width:on?16:12,height:on?16:12,borderRadius:9,background:on?color.accent:color.card,border:'2px solid '+color.accent,boxSizing:'border-box'}}/></button>
  }
  const small={...font,minWidth:32,height:32,borderRadius:16,border:'1px solid '+color.outline,background:color.card,color:color.ink,fontSize:14,cursor:'pointer'}
  return <div style={{display:'flex',gap:12,minWidth:0,flex:1,fontFamily:face}}>
- <div role="group" aria-label="Steps to add" style={{width:164,flexShrink:0,alignSelf:'flex-start',boxSizing:'border-box',padding:'8px 0',borderRadius:16,background:color.card}}><div style={{padding:'4px 16px 8px',fontSize:14,fontWeight:500,color:color.muted}}>Add a step</div>{types.map(type=><button key={type} type="button" aria-label={'Add step '+stepNames[type]} title="Drag onto the page, or click to add" disabled={busy||steps.length>=30} onPointerDown={begin({kind:'new',type})}
+ <div role="group" aria-label={say('Steps to add')} style={{width:164,flexShrink:0,alignSelf:'flex-start',boxSizing:'border-box',padding:'8px 0',borderRadius:16,background:color.card}}><div style={{padding:'4px 16px 8px',fontSize:14,fontWeight:500,color:color.muted}}>{say('Add a step')}</div>{types.map(type=><button key={type} type="button" aria-label={sayName('Add step '+say(stepNames[type]))} title={say('Drag onto the page, or click to add')} disabled={busy||steps.length>=30} onPointerDown={begin({kind:'new',type})}
    onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();append(type)}}}
-   style={{...font,display:'flex',alignItems:'center',gap:12,width:'100%',height:44,padding:'0 16px',border:0,background:'transparent',color:color.ink,fontSize:14,textAlign:'left',cursor:'grab',touchAction:'none'}}><Icon name={stepIcons[type]} size={20} tint={color.muted}/>{stepNames[type]}</button>)}</div>
+   style={{...font,display:'flex',alignItems:'center',gap:12,width:'100%',height:44,padding:'0 16px',border:0,background:'transparent',color:color.ink,fontSize:14,textAlign:'left',cursor:'grab',touchAction:'none'}}><Icon name={stepIcons[type]} size={20} tint={color.muted}/>{say(stepNames[type])}</button>)}</div>
  <div style={{position:'relative',flex:1,minWidth:0}}>
  <div data-canvas style={{overflow:'auto',height:'calc(100vh - 98px)',minHeight:420,borderRadius:16,border:'1px solid '+color.line,background:color.wall}}>
  <div ref={area} onPointerDown={e=>{if(e.target===e.currentTarget){join(null);pick('start')}}} style={{position:'relative',width:wide,minWidth:`${100/zoom}%`,height:tall,minHeight:`${100/zoom}%`,transform:`scale(${zoom})`,transformOrigin:'0 0',backgroundImage:`radial-gradient(${color.outline} 1px, transparent 1px)`,backgroundSize:'20px 20px',userSelect:'none'}}>
  <svg aria-hidden width={wide} height={tall} style={{position:'absolute',inset:0,pointerEvents:'none'}}>
  {all.filter(l=>!(pulling&&pulling.id===l.from&&pulling.key===l.key)).map(l=>{const hot=(l.from==='start'||visited.has(l.from))&&visited.has(l.to);return <path key={l.from+l.key} data-line={l.from+' '+l.to} d={curve(outOf(l.from,l.key),into(l.to))} fill="none" stroke={hot?color.accent:color.field} strokeWidth={hot?3:2}/>})}
  {pulling&&at&&<path d={curve(outOf(pulling.id,pulling.key),over&&canConnect(graph,pulling.id,over.id)?into(over.id):at)} fill="none" stroke={over&&!canConnect(graph,pulling.id,over.id)?color.red:color.accent} strokeWidth={2} strokeDasharray="6 5"/>}</svg>
- <button type="button" aria-label={'Start: '+starts} onClick={()=>{join(null);pick('start')}} style={{...font,position:'absolute',left:start.x,top:start.y,width:200,minHeight:84,textAlign:'left',padding:14,borderRadius:16,border:'2px solid '+(picked==='start'?color.accent:'transparent'),background:color.on,color:color.onInk,cursor:'pointer'}}><strong style={{fontWeight:600,fontSize:14}}>Start</strong><div style={{fontSize:14,lineHeight:'19px',marginTop:4}}>{starts}</div></button>
- {!!steps.length&&dot('start','go','Choose the first step',outOf('start','go'))}
+ <button type="button" aria-label={say('Start')+': '+starts} onClick={()=>{join(null);pick('start')}} style={{...font,position:'absolute',left:start.x,top:start.y,width:200,minHeight:84,textAlign:'left',padding:14,borderRadius:16,border:'2px solid '+(picked==='start'?color.accent:'transparent'),background:color.on,color:color.onInk,cursor:'pointer'}}><strong style={{fontWeight:600,fontSize:14}}>{say('Start')}</strong><div style={{fontSize:14,lineHeight:'19px',marginTop:4}}>{starts}</div></button>
+ {!!steps.length&&dot('start','go',say('Choose the first step'),outOf('start','go'))}
  {steps.map((s,i)=>{
    const pulled=at&&d?.kind==='step'&&d.id===s.id&&moved.current?{x:Math.max(0,at.x-d.dx),y:Math.max(0,at.y-d.dy)}:spot(s),list=ports(s),loose=!seen.has(s.id),open=(joining||pulling)&&canConnect(graph,(joining??pulling)!.id,s.id)
-   return <React.Fragment key={s.id}><div role="button" tabIndex={0} aria-label={`Step ${i+1}: ${stepNames[s.type]}`} aria-pressed={picked===s.id} data-step={s.id} onKeyDown={press(s)} onPointerDown={e=>{if(joining){e.preventDefault();e.stopPropagation();choose(s.id);return}const p=inside(e);begin({kind:'step',id:s.id,dx:p.x-spot(s).x,dy:p.y-spot(s).y})(e)}}
+   return <React.Fragment key={s.id}><div role="button" tabIndex={0} aria-label={say(`Step ${i+1}`)+': '+say(stepNames[s.type])} aria-pressed={picked===s.id} data-step={s.id} onKeyDown={press(s)} onPointerDown={e=>{if(joining){e.preventDefault();e.stopPropagation();choose(s.id);return}const p=inside(e);begin({kind:'step',id:s.id,dx:p.x-spot(s).x,dy:p.y-spot(s).y})(e)}}
      style={{position:'absolute',left:pulled.x,top:pulled.y,width:box.width,height:height(s),boxSizing:'border-box',borderRadius:16,background:color.card,color:color.ink,cursor:'grab',touchAction:'none',boxShadow:'0 1px 3px rgba(0,0,0,.14)',zIndex:d?.kind==='step'&&d.id===s.id?3:1,
        border:picked===s.id||visited.has(s.id)?'2px solid '+color.accent:open?'2px dashed '+color.accent:loose?'2px dashed '+color.amber:'1px solid '+color.line}}>
      <div style={{display:'flex',gap:10,padding:'12px 14px',height:box.height,boxSizing:'border-box'}}><span style={{width:32,height:32,flexShrink:0,borderRadius:16,background:color.on,display:'grid',placeItems:'center'}}><Icon name={stepIcons[s.type]} size={18} tint={color.onInk}/></span>
-     <div style={{minWidth:0}}><div style={{fontSize:14,lineHeight:'18px',fontWeight:600}}>{`${i+1}. ${stepNames[s.type]}`}</div><div style={{fontSize:13,lineHeight:'17px',marginTop:2,color:loose?color.amber:color.muted,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden',overflowWrap:'anywhere'}}>{loose?'Not connected yet':about(s)}</div></div></div>
-     {list.length>1&&list.map(p=><div key={p.key} style={{height:box.port,lineHeight:'14px',padding:'0 20px 0 14px',fontSize:13,textAlign:'right',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{p.label}</div>)}</div>
-     {!(at&&d?.kind==='step'&&d.id===s.id)&&list.map(p=>dot(s.id,p.key,`Connect step ${i+1}${list.length>1?', '+p.label:''}`,outOf(s.id,p.key)))}</React.Fragment>
+     <div style={{minWidth:0}}><div style={{fontSize:14,lineHeight:'18px',fontWeight:600}}>{`${i+1}. ${say(stepNames[s.type])}`}</div><div style={{fontSize:13,lineHeight:'17px',marginTop:2,color:loose?color.amber:color.muted,display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden',overflowWrap:'anywhere'}}>{loose?say('Not connected yet'):about(s)}</div></div></div>
+     {list.length>1&&list.map(p=><div key={p.key} style={{height:box.port,lineHeight:'14px',padding:'0 20px 0 14px',fontSize:13,textAlign:'right',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{way(s,p)}</div>)}</div>
+     {!(at&&d?.kind==='step'&&d.id===s.id)&&list.map(p=>dot(s.id,p.key,say(`Connect step ${i+1}`)+(list.length>1?', '+way(s,p):''),outOf(s.id,p.key)))}</React.Fragment>
  })}
- {at&&d?.kind==='new'&&<div style={{position:'absolute',left:at.x-box.width/2,top:at.y-30,width:box.width,padding:14,boxSizing:'border-box',borderRadius:16,background:color.card,color:color.ink,border:'2px solid '+color.accent,fontSize:14,fontWeight:600,pointerEvents:'none',zIndex:4,opacity:.9}}>{stepNames[d.type]}</div>}
- {!steps.length&&<div style={{position:'absolute',left:300,top:60,width:340,color:color.muted,fontSize:15,lineHeight:'21px',pointerEvents:'none'}}>Drag a step from the left and drop it here. The first one runs when the automation starts.</div>}
+ {at&&d?.kind==='new'&&<div style={{position:'absolute',left:at.x-box.width/2,top:at.y-30,width:box.width,padding:14,boxSizing:'border-box',borderRadius:16,background:color.card,color:color.ink,border:'2px solid '+color.accent,fontSize:14,fontWeight:600,pointerEvents:'none',zIndex:4,opacity:.9}}>{say(stepNames[d.type])}</div>}
+ {!steps.length&&<div style={{position:'absolute',left:300,top:60,width:340,color:color.muted,fontSize:15,lineHeight:'21px',pointerEvents:'none'}}>{say('Drag a step from the left and drop it here. The first one runs when the automation starts.')}</div>}
  </div></div>
- <div style={{position:'absolute',right:20,bottom:20,display:'flex',gap:6}}><button type="button" aria-label="Zoom out" style={small} onClick={()=>scale(z=>Math.max(.5,+(z-.25).toFixed(2)))}>−</button><button type="button" aria-label="Zoom in" style={small} onClick={()=>scale(z=>Math.min(1.25,+(z+.25).toFixed(2)))}>+</button></div>
- {joining&&<div role="status" style={{position:'absolute',left:20,bottom:20,padding:'8px 14px',borderRadius:18,background:color.on,color:color.onInk,fontSize:14}}>Now choose the step it leads to</div>}</div></div>
+ <div style={{position:'absolute',right:20,bottom:20,display:'flex',gap:6}}><button type="button" aria-label={say('Zoom out')} style={small} onClick={()=>scale(z=>Math.max(.5,+(z-.25).toFixed(2)))}>−</button><button type="button" aria-label={say('Zoom in')} style={small} onClick={()=>scale(z=>Math.min(1.25,+(z+.25).toFixed(2)))}>+</button></div>
+ {joining&&<div role="status" style={{position:'absolute',left:20,bottom:20,padding:'8px 14px',borderRadius:18,background:color.on,color:color.onInk,fontSize:14}}>{say('Now choose the step it leads to')}</div>}</div></div>
 }

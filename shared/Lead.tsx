@@ -1,5 +1,5 @@
 import React,{useState,useRef} from 'react'
-import {say,when} from './say'
+import {fill,say,sayEvent,when} from './say'
 import {View,Text} from 'react-native'
 import {z} from 'zod'
 import type {Member} from './Team'
@@ -82,8 +82,8 @@ function Edit({lead,fields,busy,close,save}:{lead:Detail,fields:CustomField[],bu
  {fields.map(f=>{
    const v=values[f.id],put=(next?:string|boolean)=>set(old=>{const copy={...old};if(next===undefined)delete copy[f.id];else copy[f.id]=next;return copy})
    if(f.kind==='checkbox'||f.kind==='select')return <View key={f.id} style={{gap:6}}><Body strong raw>{f.label}</Body><Row>
-     {(f.kind==='select'?[...f.options,...typeof v==='string'&&v&&!f.options.includes(v)?[v]:[]].map(o=>[o,o] as const):[['Yes',true],['No',false]] as const).map(([text,value])=><Tap key={text} label={text} hint={f.label+': '+text} selected={v===value} disabled={busy} press={()=>put(value)}/>)}
-     <Tap label="Not set" hint={f.label+': not set'} selected={v===undefined} disabled={busy} press={()=>put()}/></Row></View>
+     {(f.kind==='select'?[...f.options,...typeof v==='string'&&v&&!f.options.includes(v)?[v]:[]].map(o=>[o,o] as const):[['Yes',true],['No',false]] as const).map(([text,value])=><Tap raw={f.kind==='select'} key={text} label={text} hint={f.label+': '+(f.kind==='select'?text:say(text))} selected={v===value} disabled={busy} press={()=>put(value)}/>)}
+     <Tap label="Not set" hint={f.label+': '+say('not set')} selected={v===undefined} disabled={busy} press={()=>put()}/></Row></View>
    return <View key={f.id} style={{gap:4}}><Field label={f.label} placeholder={f.kind==='date'?'2027-01-15':f.kind==='link'?'https://':undefined} keyboardType={f.kind==='number'?'numeric':undefined} autoCapitalize={f.kind==='link'?'none':undefined} maxLength={500} editable={!busy} value={typeof v==='string'?v:''} onChangeText={put}/>{!!wrong(f)&&<Muted>{wrong(f)}</Muted>}</View>
  })}
  <Row><Tap tone="primary" label="Save details" disabled={busy||!name.trim()||!validPhone(clean)||fields.some(f=>!!wrong(f))} press={submit}/><Tap label="Cancel" disabled={busy} press={close}/></Row></Card>
@@ -113,7 +113,7 @@ function Privacy({lead,busy,save,erase}:{lead:Detail,busy:boolean,save:()=>Promi
  return <Card><Heading>Personal data</Heading><Muted>For when this person asks for a copy of their data, or asks you to erase it.</Muted>
  <Row><Tap label="Export their data" disabled={busy} press={()=>void save()}/>{!asking&&<Tap tone="danger" label="Erase this lead" disabled={busy} press={()=>ask(true)}/>}</Row>
  {asking&&<><Notice>This cannot be undone. It removes the lead, notes, follow-ups, consent records, message text and campaign entries, so past campaign totals go down. A STOP from this number is remembered. Copies in backups or files you exported are not removed.</Notice>
- <Field label={`Type ${lead.name} to confirm`} autoCapitalize="none" autoCorrect={false} editable={!busy} value={typed} onChangeText={type}/>
+ <Field label={fill('Type * to confirm',lead.name)} autoCapitalize="none" autoCorrect={false} editable={!busy} value={typed} onChangeText={type}/>
  <Row><Tap tone="danger" label="Erase permanently" disabled={busy||typed.trim()!==lead.name.trim()} press={()=>void erase()}/><Tap label="Keep this lead" disabled={busy} press={()=>{ask(false);type('')}}/></Row></>}</Card>
 }
 function Timeline({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boolean,send:Send}){
@@ -122,7 +122,7 @@ function Timeline({lead,writer,busy,send}:{lead:Detail,writer:boolean,busy:boole
  return <Card><Heading>Notes and activity</Heading>
  {writer&&<><Field label="Private note" placeholder="Only your team sees this" multiline maxLength={2000} editable={!busy} value={note} onChangeText={edit} style={{minHeight:72,textAlignVertical:'top'}}/>
  <Tap tone="primary" label="Add note" disabled={busy||!note.trim()} press={()=>void send('add_note',{lead:lead.id,request:request.current,note:note.trim()}).then(done=>{if(done){edit('');request.current=requestId()}})}/></>}
- {lead.activity.map(a=><View key={a.id} style={{gap:2,padding:a.kind==='note'?12:0,borderRadius:12,backgroundColor:a.kind==='note'?color.amberSoft:'transparent'}}><Body raw>{a.body}</Body>
+ {lead.activity.map(a=><View key={a.id} style={{gap:2,padding:a.kind==='note'?12:0,borderRadius:12,backgroundColor:a.kind==='note'?color.amberSoft:'transparent'}}><Body raw>{a.kind==='note'||a.kind==='stage'?a.body:sayEvent(a.body)}</Body>
  <Muted>{(a.mine===null?'System':a.mine?'You':'Teammate')+' · '+when(a.at,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Muted></View>)}
  <Muted>Latest 50 entries</Muted></Card>
 }

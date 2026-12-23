@@ -201,6 +201,6 @@ function Bubble({m,first,top,file,children}:{top?:React.ReactNode,file?:React.Re
  {top}{file}
  <View><Text selectable style={{fontSize:side?14.5:16,lineHeight:side?20:21,color:color.ink}}>{file&&/^(📷 Photo$|📄 )/u.test(m.body)?'':cleared(bare(m))}<Text>{'\u00a0'.repeat(mark?23:18)}</Text></Text>
  <View style={{position:'absolute',right:0,bottom:-4,flexDirection:'row',alignItems:'center',gap:3}}><Text style={{fontSize:11,color:color.muted}}>{time}</Text>
- {mark&&<View accessible accessibilityRole="image" accessibilityLabel={mark.label}><Icon name={mark.icon} size={15} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/></View>}</View></View>
- {mark?.bad&&<Text style={{fontSize:13,fontWeight:'600',color:color.red}}>{mark.label}</Text>}{!!m.frame?.footer&&<Muted>{m.frame.footer}</Muted>}{!!m.frame?.buttons.length&&<Buttons list={m.frame.buttons}/>}{children}</View>
+ {mark&&<View accessible accessibilityRole="image" accessibilityLabel={say(mark.label)}><Icon name={mark.icon} size={15} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/></View>}</View></View>
+ {mark?.bad&&<Text style={{fontSize:13,fontWeight:'600',color:color.red}}>{say(mark.label)}</Text>}{!!m.frame?.footer&&<Muted>{m.frame.footer}</Muted>}{!!m.frame?.buttons.length&&<Buttons list={m.frame.buttons}/>}{children}</View>
 }
