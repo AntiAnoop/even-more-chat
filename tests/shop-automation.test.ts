@@ -90,6 +90,46 @@ test('order updates use the order of their own run, and say nothing when somethi
  assert.equal(workflows.parse(await call(owner,'list_workflows($1)',[w])).length,3)
  }finally{await db.close()}
 })
+test('whoever buys gets no reminder, however the order came in',async()=>{
+ const {db,call,w,one,count,template,flow,cart,order,events,runs,sent}=await setup()
+ try{
+ const t=await template('You left {{items}}',{items:'Kit'}),id=await flow({trigger:{type:'cart'},steps:[{id:'w',type:'wait',minutes:60},{id:'t',type:'template',template:t,mapping:{items:{from:'order',part:'items'}}}]})
+ const kit=randomUUID();await call(owner,"save_product($1,$2,null,'Kit',null,'',1000,null,null,null,true,null,false)",[w,kit]);const state=async(external:string)=>(await one<{state:string}>('select state from crm_fake.carts where external=$1',[external])).state
+ const buy=async(phone:string,name='',order=randomUUID())=>{const lead=(await one<{id:string}>("select id from public.leads where phone=$1 and ($2='' or name=$2)",[phone,name])).id;await call(owner,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,lead,order,JSON.stringify([{product:kit,quantity:1}])]);return {lead,order}}
+ for(const [external,n] of [['hand',1],['outside',2],['shared',3],['other',4],['waiting',5]] as const)await cart(external,90,{phone:'+91981133002'+n})
+ // Bought before it counted as left, by hand and through the shop without the ID of the cart.
+ await buy('+919811330021');assert.equal(await order('x1',null,'+919811330022'),'matched');assert.deepEqual([await state('hand'),await state('outside')],['ordered','ordered'])
+ // Somebody added the same person a second time. The order belongs to that lead, the cart to the first.
+ await call(owner,"capture_lead($1,$2,'Second','+919811330023',null,null)",[w,randomUUID()]);await buy('+919811330023','Second');assert.equal(await state('shared'),'ordered')
+ assert.equal(await events(),2);await runAutomations(db);assert.deepEqual((await runs(id)).map(r=>r.state),['waiting','waiting'])
+ // A reminder that is already running ends, and its log says why. Nobody else's does.
+ const {lead,order:made}=await buy('+919811330025');assert.deepEqual((await runs(id)).map(r=>r.reason).sort(),['bought',null]);assert.equal(await count("crm_fake.run_log where detail='The customer already bought'"),1);assert.equal(await state('other'),'open')
+ // A cart from after the order is a new one. Sending the old order again does not end it.
+ await cart('later',-1,{phone:'+919811330025'});await call(owner,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,lead,made,JSON.stringify([{product:kit,quantity:1}])]);assert.equal(await state('later'),'open')
+ await db.query("update crm_fake.runs set run_at=now()-interval '1 minute' where state='waiting'");for(let i=0;i<3;i++)await simulatorRound(db);assert.deepEqual((await sent()).length,1)
+ assert.equal((await call<{won:number}>(owner,'shop_summary($1,7)',[w])).won,0)
+ }finally{await db.close()}
+})
+test('an order update speaks of its own state, and stops when the order was cancelled or returned',async()=>{
+ const {db,call,w,one,template,flow,runs,sent}=await setup()
+ try{
+ const t=await template('Order is {{state}}',{state:'new'}),step={id:'t',type:'template',template:t,mapping:{state:{from:'order',part:'state'}}},late={id:'w',type:'wait',minutes:60}
+ const confirmed=await flow({trigger:{type:'order',status:'confirmed'},steps:[late,step]}),direct=await flow({trigger:{type:'order',status:'packed'},steps:[step]}),cancelled=await flow({trigger:{type:'order',status:'cancelled'},steps:[step]}),returned=await flow({trigger:{type:'order',status:'returned'},steps:[step]})
+ const lead=randomUUID();await call(owner,"capture_lead($1,$2,'Nila Shopper','+919811330001',null,null)",[w,lead]);await call(owner,"record_consent($1,$2,$3,true,'Signed form')",[w,lead,randomUUID()]);const kit=randomUUID();await call(owner,"save_product($1,$2,null,'Kit',null,'',1000,null,null,null,true,null,false)",[w,kit])
+ const make=async()=>{const id=randomUUID();await call(owner,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,lead,id,JSON.stringify([{product:kit,quantity:1}])]);return id}
+ const move=async(id:string,...states:string[])=>{for(const to of states){await call(owner,'move_order($1,$2,$3,$4,true)',[w,id,(await one<{version:number}>('select version from public.orders where id=$1',[id])).version,to]);await runAutomations(db)}}
+ const due=async()=>{await db.query("update crm_fake.runs set run_at=now()-interval '1 minute' where state='waiting'");await runAutomations(db)},bodies=async()=>(await sent()).filter(x=>x.state!=='cancelled').map(x=>x.body),log=async()=>(await db.query<{detail:string}>("select detail from crm_fake.run_log where detail ~ 'the order was|The order was' order by at")).rows.map(r=>r.detail)
+ // The order moved on while this waited: the news is still about the state that started it.
+ const a=await make();await move(a,'confirmed','shipped');await due();assert.deepEqual(await bodies(),['Order is confirmed']);await db.query("update crm_fake.outbound_intents set created_at=now()-interval '2 days'")
+ // Returned: waiting news about it stops, the news of the return goes out.
+ const b=await make();await move(b,'confirmed','shipped','returned');assert.deepEqual((await runs(confirmed)).map(r=>[r.state,r.reason]),[['done',null],['stopped','order_returned']]);assert.deepEqual(await log(),['The order was returned']);assert.equal((await runs(returned))[0].state,'done')
+ // Cancelled while its message waits to leave: it does not, and its place in the limit comes back.
+ const c=await make();await move(c,'confirmed');await call(owner,'move_order($1,$2,1,$3,true)',[w,c,'packed']);await runAutomations(db);await move(c,'cancelled');assert.ok((await log()).includes('Message not sent: the order was cancelled'));assert.equal((await runs(cancelled))[0].state,'done')
+ assert.deepEqual(await bodies(),['Order is confirmed','Order is returned','Order is cancelled']);assert.equal((await runs(direct)).length,1)
+ // The last look before a message is written, should the order change without ending the run.
+ const e=await make();await move(e,'confirmed');await db.query("update public.orders set state='cancelled' where id=$1",[e]);await due();assert.equal((await runs(confirmed)).at(-1)!.reason,'order_cancelled');assert.ok((await log()).includes('Template not sent: the order was cancelled'));assert.equal((await bodies()).length,3)
+ }finally{await db.close()}
+})
 test('the shop examples need a template first, and their words fit it',()=>{
  for(const [name,example] of [['Remind about a left cart','Cart reminder'],['Order updates','Order update']] as const){
    const g:Graph=structuredClone(shopRecipes[name].graph);assert.deepEqual(problems(g),['Step 1: choose an approved template.']);assert.equal(reached(g.steps).size,g.steps.length);assert.ok(placed(tidy(g)))

@@ -240,6 +240,15 @@ test('the last item is sold once, and an outside shop is heard once',async t=>{
   assert.deepEqual(r.filter(x=>x.code),[]);assert.equal(r.filter(x=>x.v==='matched').length,1);assert.equal(await count('public.leads where phone=$1',[phone]),1)
  }
  await simulatorRound(db);assert.equal(await count("crm_fake.runs where workflow_id=$1 and state in ('ready','waiting','asking')",[flow]),0,'a reminder went on after buying');assert.equal(await count("public.orders where external like 'order%'"),10);await sound(db)
+ // Orders written by hand end the reminder too, while carts are raised, reminders run and the shop sends another cart.
+ for(let i=0;i<10;i++){
+  const phone='+91982250000'+i;await db.one("select crm_fake.receive_cart($1,$2,'Shopper',$3,$4,$5) v",[w,'hand'+i,phone,new Date(Date.now()-2*36e5),items]);const person=await db.one('select id v from public.leads where phone=$1',[phone]),id=randomUUID()
+  const r=await together(12,n=>n%4===0?db.one('select crm_fake.cart_events() v'):n%4===1?simulatorRound(db):n%4===2?db.one("select crm_fake.receive_cart($1,$2,'Shopper',$3,$4,$5) v",[w,'hand'+i,phone,new Date(Date.now()-36e5*1.5-n),items]):db.call(owner,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,person,id,JSON.stringify([{product:p,quantity:1}])]))
+  assert.deepEqual(r.filter(x=>x.code),[]);assert.equal(await db.one("select state v from crm_fake.carts where external=$1",['hand'+i]),'ordered');assert.equal(await count('public.orders where id=$1',[id]),1)
+  // Confirmed and cancelled while automations run.
+  const moves=await together(6,n=>n<2?db.call(owner,"move_order($1,$2,0,$3,true)",[w,id,n?'confirmed':'cancelled']):simulatorRound(db));assert.deepEqual([...new Set(moves.map(x=>x.why).filter(x=>x&&x!=='refresh_required'))],[]);assert.equal(wins(moves.slice(0,2)),1)
+ }
+ await simulatorRound(db);assert.equal(await count("crm_fake.runs where workflow_id=$1 and state in ('ready','waiting','asking')",[flow]),0,'a reminder went on after buying by hand');await sound(db)
 })
 // Everybody works at random for a while. Refusals are fine; deadlocks, broken rules and internal errors are not.
 async function busy(db,ms,ready=()=>{}){

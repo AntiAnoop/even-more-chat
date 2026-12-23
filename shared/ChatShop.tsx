@@ -3,7 +3,7 @@ import {View} from 'react-native'
 import {z} from 'zod'
 import type {Place} from './ChatFiles'
 import Icon from './Icon'
-import {OrderForm,Photo,ProductLine,ProductPicker} from './Order'
+import {OrderForm,OrderView,Photo,ProductLine,ProductPicker} from './Order'
 import {requestId} from './crm'
 import {useAction,useLoad} from './data'
 import {useUnsaved} from './leave'
@@ -45,9 +45,10 @@ export function SendProduct({client,workspace,thread,close,changed}:Tool){
 }
 const buyer=z.object({id:z.uuid(),name:z.string()}).nullable()
 export function NewOrder({client,workspace,thread,close,changed}:Tool){
- const who=useLoad(async()=>buyer.parse((await client.rpc('chat_buyer',{workspace,thread}).throwOnError()).data),workspace+thread,true)
+ const who=useLoad(async()=>buyer.parse((await client.rpc('chat_buyer',{workspace,thread}).throwOnError()).data),workspace+thread,true),[made,open]=useState<{id:string,told:string}|null>(null)
+ if(made)return <Inset><OrderView client={client} workspace={workspace} id={made.id} writer first={made.told} denied={changed} changed={changed}/></Inset>
  return <Inset>{who.failed?<Notice>Could not load this lead. You may no longer have access.</Notice>:!who.data?<Muted>{who.loading?'Loading…':'This chat is not linked to a lead yet.'}</Muted>:
- <OrderForm client={client} workspace={workspace} lead={who.data.id} name={who.data.name} close={close} denied={changed} saved={()=>{close();changed()}}/>}</Inset>
+ <OrderForm client={client} workspace={workspace} lead={who.data.id} name={who.data.name} close={close} denied={changed} saved={(id,told)=>{if(told)open({id,told});else close();changed()}}/>}</Inset>
 }
 // Above the words of the message. The name, price and link are in the words themselves.
 export function ProductView({client,workspace,thread,message,product}:Place & {message:string,product:z.infer<typeof productFrame>}){

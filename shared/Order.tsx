@@ -47,27 +47,35 @@ export function ProductPicker({client,workspace,word,choose,disabled=false}:Shop
 type Pick={key:string,line?:string,product?:string,name:string,price:number,quantity:string}
 const count=(q:string)=>/^[1-9]\d{0,2}$/.test(q.trim())?Number(q):0
 // A new order, or changes to one that is not confirmed yet. The server adds it up; this page only shows the sum.
-export function OrderForm({client,workspace,lead,name,start,close,saved,denied}:Shop & {lead:string,name:string,start?:Order,close:()=>void,saved:(id:string)=>void,denied:()=>void}){
+// look: loads the order again, because somebody may have changed it. latest: starts over from what is saved now.
+export function OrderForm({client,workspace,lead,name,start,close,saved,denied,look,latest}:Shop & {lead:string,name:string,start?:Order,close:()=>void,saved:(id:string,told?:string)=>void,denied:()=>void,look?:()=>void,latest?:()=>void}){
  const {busy,problem,act}=useAction(denied)
  const [items,set]=useState<Pick[]>(()=>start?.lines.map(l=>({key:l.id,line:l.id,product:l.product_id??undefined,name:l.name,price:l.price,quantity:String(l.quantity)}))??[])
  const [send,deliver]=useState(typed(start?.delivery||null)),[less,reduce]=useState(typed(start?.discount||null)),[address,place]=useState(start?.address??''),[note,write]=useState(start?.note??''),[adding,add]=useState(!start)
  // The same number is used again when the answer to a new order is lost.
- const id=useRef(start?.id??requestId())
+ const id=useRef(start?.id??requestId()),version=useRef(start?.version??null).current,stale=!!start&&start.version!==version
  const delivery=paiseOf(send),discount=paiseOf(less),wrong=items.some(i=>!count(i.quantity))||delivery===undefined||discount===undefined
  const sent=items.map(i=>i.line?{line:i.line,quantity:count(i.quantity)}:{product:i.product,quantity:count(i.quantity)}),ready=!wrong&&!!items.length
  const first=useRef(JSON.stringify([sent,delivery,discount,address,note])).current,key=ready?JSON.stringify([sent,delivery,discount]):''
  useUnsaved(JSON.stringify([sent,delivery,discount,address,note])!==first)
  const sum=useLoad(async()=>ready?quote.parse((await client.rpc('price_order',{workspace,purchase:start?.id??null,items:sent,shipping:delivery??0,discount:discount??0}).throwOnError()).data):null,key)
  const total=ready&&sum.of===key&&!sum.loading?sum.data:null
+ // A price that changed meanwhile is shown at its line too, not only in the total.
+ useEffect(()=>{if(total&&total.lines.some((l,n)=>items[n]&&l.price!==items[n].price))set(items.map((i,n)=>({...i,price:total.lines[n]?.price??i.price})))},[total])
+ useEffect(()=>{if(sum.failed)look?.()},[sum.failed])
+ // The answer to these changes was lost, but they are what is saved now.
+ const tried=useRef('')
+ useEffect(()=>{if(stale&&tried.current===JSON.stringify([start!.lines.map(l=>[l.name,l.quantity]),start!.delivery,start!.discount,start!.address,start!.note]))saved(start!.id)},[stale])
  const choose=(p:Product)=>{
    const at=items.findIndex(i=>i.product===p.id)
    set(at<0?[...items,{key:p.id,product:p.id,name:p.name,price:p.sale??p.price,quantity:'1'}]:items.map((i,n)=>n===at?{...i,quantity:String(Math.min(999,count(i.quantity)+1))}:i));add(false)
  }
  const save=async()=>{
    if(!total)return
-   const done=await act(async()=>{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:start?.version??null,items:sent,shipping:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total}).throwOnError()},
+   let exists=false;tried.current=JSON.stringify([items.map(i=>[i.name,count(i.quantity)]),delivery??0,discount??0,address.trim(),note.trim()])
+   const done=await act(async()=>{try{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:version,items:sent,shipping:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total}).throwOnError()}catch(error){exists=error instanceof Object&&'code' in error&&error.code==='23505';if(!exists)throw error}},
      {changed:'A price, a product or this order changed meanwhile. Check the new total and save again.',lost:'No confirmation received. Save again safely. The same order will not be added twice.'})
-   if(done)saved(id.current);else sum.reload()
+   if(done)saved(id.current,exists?'This order was already added, without your last changes. This is what was saved.':undefined);else{sum.reload();look?.()}
  }
  return <View style={{gap:12}}><Muted>{fill('For *',name)}</Muted>
  {items.map((i,n)=><View key={i.key} style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{flex:1,minWidth:0}}><Body strong raw>{i.name}</Body><Muted raw>{money(i.price)}</Muted></View>
@@ -80,19 +88,20 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied}:
  {(delivery===undefined||discount===undefined)&&<Muted>Enter an amount in rupees, for example 1299 or 1299.50.</Muted>}
  <Field label="Delivery address (optional)" multiline maxLength={500} editable={!busy} value={address} onChangeText={place} style={{minHeight:72,textAlignVertical:'top'}}/>
  <Field label="Note for your team (optional)" multiline maxLength={1000} editable={!busy} value={note} onChangeText={write}/>
- {ready&&(sum.failed?<Notice>This order could not be added up. The discount may be too high, or a product was hidden.</Notice>:<Row between><Body strong>Total</Body><Heading raw>{total?money(total.total):'…'}</Heading></Row>)}</>}
- {!!problem&&<Notice>{problem}</Notice>}
- <Row><Tap tone="primary" label={start?'Save changes':'Add order'} disabled={busy||!total} press={()=>void save()}/><Tap label="Cancel" hint="Cancel this order form" disabled={busy} press={close}/></Row></View>
+ {ready&&!stale&&(sum.failed?<Notice>This order could not be added up. The discount may be too high, or a product was hidden.</Notice>:<Row between><Body strong>Total</Body><Heading raw>{total?money(total.total):'…'}</Heading></Row>)}</>}
+ {stale?<><Notice>Somebody else changed this order, so your changes cannot be saved.</Notice><Row><Tap tone="primary" label="Show the latest version" press={latest!}/></Row></>:!!problem&&<Notice>{problem}</Notice>}
+ <Row><Tap tone="primary" label={start?'Save changes':'Add order'} disabled={busy||!total||stale} press={()=>void save()}/><Tap label="Cancel" hint="Cancel this order form" disabled={busy} press={close}/></Row></View>
 }
 const eventWords:Record<string,string>={made:'Order added',edited:'Items changed',delivery:'Delivery details changed'}
 const eventText=(e:Order['events'][number])=>{const s=e.kind==='state'?orderStates.find(x=>x[0]===e.detail):undefined;return s?sayAs(s[1],s[2]):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
 // Everything about one order. `writer` shows the buttons.
-export function OrderView({client,workspace,id,writer,denied,changed}:Shop & {id:string,writer:boolean,denied:()=>void,changed:()=>void}){
- const {busy,problem,act}=useAction(denied),[note,tell]=useState(''),[asking,ask]=useState(''),[restock,back]=useState(true),[editing,edit]=useState<''|'items'|'delivery'>('')
+// first: something to say about it when it opens.
+export function OrderView({client,workspace,id,writer,denied,changed,first=''}:Shop & {id:string,writer:boolean,denied:()=>void,changed:()=>void,first?:string}){
+ const {busy,problem,act}=useAction(denied),[note,tell]=useState(first),[round,again]=useState(0),[asking,ask]=useState(''),[restock,back]=useState(true),[editing,edit]=useState<''|'items'|'delivery'>('')
  const item=useLoad(async()=>order.parse((await client.rpc('get_order',{workspace,purchase:id}).throwOnError()).data),workspace+id,true),o=item.data
- const run=async(fn:string,args:Record<string,unknown>)=>{
+ const run=async(fn:string,args:Record<string,unknown>,meanwhile?:string)=>{
    let answer:unknown=null;tell('')
-   const done=await act(async()=>{answer=(await client.rpc(fn,{workspace,purchase:id,expected:o?.version,...args}).throwOnError()).data})
+   const done=await act(async()=>{answer=(await client.rpc(fn,{workspace,purchase:id,expected:o?.version,...args}).throwOnError()).data},{changed:meanwhile})
    item.reload();if(done)changed()
    return {done,answer}
  }
@@ -102,7 +111,7 @@ export function OrderView({client,workspace,id,writer,denied,changed}:Shop & {id
  }
  if(item.failed)return <><Notice>Could not load this order. You may no longer have access.</Notice><Row><Tap label="Try again" hint="Load this order again" press={item.reload}/></Row></>
  if(!o)return <Muted>Loading…</Muted>
- if(editing==='items')return <Card><Heading>Change items</Heading><OrderForm client={client} workspace={workspace} lead={o.lead_id} name={o.lead_name} start={o} denied={denied} close={()=>{edit('');item.reload()}} saved={()=>{edit('');item.reload();changed()}}/></Card>
+ if(editing==='items')return <Card><Heading>Change items</Heading><OrderForm key={round} client={client} workspace={workspace} lead={o.lead_id} name={o.lead_name} start={o} look={item.reload} latest={()=>{if(o.state==='new')again(round+1);else edit('')}} denied={denied} close={()=>{edit('');item.reload()}} saved={()=>{edit('');item.reload();changed()}}/></Card>
  const taken=o.lines.some(l=>l.taken),line=(label:string,value:string)=><Row between><Muted>{label}</Muted><Muted raw>{value}</Muted></Row>
  return <>{[problem,note].filter(Boolean).map(t=><Notice key={t}>{t}</Notice>)}
  <Card><Row between><Heading raw>{fill('Order *','#'+o.number)}</Heading><StatePill state={o.state}/></Row><Muted raw>{o.lead_name+' · '+day(o.created_at)}</Muted>{!!o.external&&<Muted raw>{fill('Number in your shop: *',o.external)}</Muted>}
@@ -112,18 +121,21 @@ export function OrderView({client,workspace,id,writer,denied,changed}:Shop & {id
  (!!o.moves.length||o.state==='new')&&<Row>{o.moves.map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={moveWords[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
  {writer&&o.state==='new'&&<Muted>Confirming takes the items out of your stock.</Muted>}</Card>
  <Card><Heading>Payment</Heading>{writer?<Row>{paidWords.map(([to,label])=><Tap key={to} label={label} selected={o.paid===to} disabled={busy||item.loading} press={()=>{if(to!==o.paid)void run('mark_order_paid',{paid:to})}}/>)}</Row>:<Body>{paidWords.find(p=>p[0]===o.paid)?.[1]}</Body>}<Muted>Only a note for your team. This app does not collect money.</Muted></Card>
- {editing==='delivery'?<Delivery key={o.version} o={o} busy={busy} close={()=>edit('')} save={async v=>{if((await run('save_delivery',v)).done)edit('')}}/>:
+ {editing==='delivery'?<Delivery o={o} busy={busy} close={()=>edit('')} save={async v=>{if((await run('save_delivery',v,'Somebody else changed this order. What you typed is still here. Check it and save again.')).done)edit('')}}/>:
  <Card><Row between><Heading>Delivery</Heading>{writer&&<Tap tone="quiet" label="Edit" hint="Edit delivery" disabled={busy} press={()=>edit('delivery')}/>}</Row>
  {!o.address&&!o.courier&&!o.tracking&&!o.note&&<Muted>No address, courier or tracking link yet.</Muted>}
  {([['Address',o.address],['Courier',o.courier],['Tracking link',o.tracking],['Note for your team',o.note]] as const).map(([label,value])=>!!value&&<View key={label} style={{gap:2}}><Muted>{label}</Muted><Body raw>{value}</Body></View>)}</Card>}
  <Card><Heading>History</Heading>{o.events.map(e=><View key={e.id}><Body raw>{eventText(e)}</Body><Muted raw>{[day(e.at),e.by==='You'||e.by==='Teammate'?say(e.by):e.by].filter(Boolean).join(' · ')}</Muted></View>)}</Card></>
 }
+// What was typed stays, whatever happens to the order meanwhile. A field nobody touched follows the order.
 function Delivery({o,busy,close,save}:{o:Order,busy:boolean,close:()=>void,save:(v:Record<string,unknown>)=>Promise<void>}){
- const [address,place]=useState(o.address),[courier,by]=useState(o.courier),[tracking,link]=useState(o.tracking??''),[note,write]=useState(o.note)
- useUnsaved(address!==o.address||courier!==o.courier||tracking!==(o.tracking??'')||note!==o.note)
- const good=goodSite(tracking.trim(),200)
- return <Card><Heading>Delivery</Heading><Field label="Address" multiline maxLength={500} editable={!busy} value={address} onChangeText={place} style={{minHeight:72,textAlignVertical:'top'}}/>
- <Field label="Courier" maxLength={60} editable={!busy} value={courier} onChangeText={by}/><Field label="Tracking link" placeholder="https://" autoCapitalize="none" keyboardType="url" maxLength={200} editable={!busy} value={tracking} onChangeText={link}/>{!good&&<Muted>The link must start with https://.</Muted>}
- <Field label="Note for your team" multiline maxLength={1000} editable={!busy} value={note} onChangeText={write}/>
- <Row><Tap tone="primary" label="Save delivery" disabled={busy||!good} press={()=>void save({address,note,courier,tracking:tracking.trim()||null})}/><Tap label="Cancel" hint="Cancel delivery" disabled={busy} press={close}/></Row></Card>
+ type Name='address'|'courier'|'tracking'|'note'
+ const now={address:o.address,courier:o.courier,tracking:o.tracking??'',note:o.note},[mine,type]=useState<Partial<Record<Name,string>>>({}),began=useRef(now).current,v={...now,...mine},names=Object.keys(now) as Name[]
+ useUnsaved(names.some(n=>v[n]!==now[n]))
+ const good=goodSite(v.tracking.trim(),200),field=(n:Name)=>({editable:!busy,value:v[n],onChangeText:(text:string)=>type({...mine,[n]:text})})
+ const theirs=(n:Name)=>now[n]!==began[n]&&v[n]!==now[n]&&<Muted raw>{now[n]?fill('Saved by somebody else: *',now[n]):say('Somebody else made this empty.')}</Muted>
+ return <Card><Heading>Delivery</Heading><Field label="Address" multiline maxLength={500} {...field('address')} style={{minHeight:72,textAlignVertical:'top'}}/>{theirs('address')}
+ <Field label="Courier" maxLength={60} {...field('courier')}/>{theirs('courier')}<Field label="Tracking link" placeholder="https://" autoCapitalize="none" keyboardType="url" maxLength={200} {...field('tracking')}/>{!good&&<Muted>The link must start with https://.</Muted>}{theirs('tracking')}
+ <Field label="Note for your team" multiline maxLength={1000} {...field('note')}/>{theirs('note')}
+ <Row><Tap tone="primary" label="Save delivery" disabled={busy||!good} press={()=>void save({address:v.address,note:v.note,courier:v.courier,tracking:v.tracking.trim()||null})}/><Tap label="Cancel" hint="Cancel delivery" disabled={busy} press={close}/></Row></Card>
 }
