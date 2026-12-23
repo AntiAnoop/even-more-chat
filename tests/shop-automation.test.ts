@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {demoDatabase,people} from '../server/demo.ts'
 import {runAutomations,simulatorRound} from '../server/automation.ts'
-import {problems,recipes,workflows,type Graph} from '../shared/automation.ts'
+import {problems,shopRecipes,workflows,type Graph} from '../shared/automation.ts'
+import {placed,reached,tidy} from '../shared/canvas.ts'
 import {starters,templates} from '../shared/marketing.ts'
 import {money,paiseOf,productRow,typed,wholeOf} from '../shared/shop.ts'
 
@@ -91,7 +92,7 @@ test('order updates use the order of their own run, and say nothing when somethi
 })
 test('the shop examples need a template first, and their words fit it',()=>{
  for(const [name,example] of [['Remind about a left cart','Cart reminder'],['Order updates','Order update']] as const){
-   const g:Graph=structuredClone(recipes[name].graph);assert.deepEqual(problems(g),['Step 1: choose an approved template.'])
+   const g:Graph=structuredClone(shopRecipes[name].graph);assert.deepEqual(problems(g),['Step 1: choose an approved template.']);assert.equal(reached(g.steps).size,g.steps.length);assert.ok(placed(tidy(g)))
    const s=starters[example],id=randomUUID(),variables=Object.keys(s.samples),t=templates.parse([{...s,id,language:'en',state:'approved',reason:null,version:0,variables}])
    g.steps[0]={id:'s1',type:'template',template:id,mapping:Object.fromEntries(variables.map(v=>[v,v==='name'?{from:'name' as const}:{from:'order' as const,part:v}]))};assert.deepEqual(problems(g,t),[])
    assert.equal(problems({...g,trigger:{type:'created'}},t).length,1)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {withDemo} from './app.mjs'
 import {showcase} from '../server/demo.ts'
-import {recipes} from '../shared/automation.ts'
+import {recipes,shopRecipes} from '../shared/automation.ts'
 import {presets} from '../shared/crm.ts'
 import {starters} from '../shared/marketing.ts'
 
@@ -26,7 +26,7 @@ const allowed=[/\S+@\S+/g,/https?:\/\/\S*/g,/\{\{\w+\}\}/g,
  /XXXX(-XXXX)+/g]                    // The shape of a recovery code.
 // Examples to start from. Their stage names and messages become the owner's own words, so they stay as they are.
 const texts=x=>typeof x==='string'?/[A-Z]/.test(x)?[x]:[]:x&&typeof x==='object'?Object.values(x).flatMap(texts):[]
-const examples=[...Object.values(presets).flat().map(s=>s[0]),...texts(Object.values(recipes)),...texts(Object.values(starters))]
+const examples=[...Object.values(presets).flat().map(s=>s[0]),...texts(Object.values({...recipes,...shopRecipes})),...texts(Object.values(starters))]
 const visible=page=>page.evaluate(()=>{
  const found=new Set,shown=e=>e.checkVisibility()&&e.getClientRects().length,walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
  for(let t;t=walk.nextNode();){const e=t.parentElement;if(!/^(SCRIPT|STYLE|NOSCRIPT)$/.test(e.tagName)&&shown(e))found.add(t.data.trim())}

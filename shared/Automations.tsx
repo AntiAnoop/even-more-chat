@@ -10,7 +10,7 @@ import FlowCanvas,{drawable} from './FlowCanvas'
 import {useBar,useWide,Told} from './Shell'
 import StepForm,{TriggerForm} from './StepForm'
 import {staff,type Member} from './Team'
-import {endings,fresh,hourName,weekdays,problems,reasons,recipes,stepId,stepNames,trial,workflows,type Graph,type Step} from './automation'
+import {endings,fresh,hourName,weekdays,problems,reasons,recipes,shopRecipes,stepId,stepNames,trial,workflows,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
@@ -40,7 +40,7 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  return <><Row><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
  {!!problem&&<Told>{problem}</Told>}
- <Card><Heading>Start from an example</Heading><Row>{Object.entries(recipes).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+say(label)} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
+ <Card><Heading>Start from an example</Heading><Row>{Object.entries({...recipes,...shopRecipes}).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+say(label)} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
  {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
  {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading raw>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}

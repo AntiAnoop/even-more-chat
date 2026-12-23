@@ -73,7 +73,8 @@ export const recipes:Record<string,{name:string,graph:Graph}>={
  'After hours':{name:'After hours reply',graph:{trigger:{type:'inbound',keyword:''},steps:[
    {id:'s1',type:'condition',test:'hours',value:'9-18',yes:'end',no:'next'},{id:'s2',type:'message',text:'Hello {{name}}, our office is closed now. We will reply after 9 am.'},{id:'s3',type:'handoff'}]}},
  'Follow up after 2 days':{name:'Two day follow-up',graph:{trigger:{type:'created'},steps:[{id:'s1',type:'wait',minutes:2880},{id:'s2',type:'task',title:'Check in with this lead',days:0}]}},
- 'Every Monday':{name:'Monday check-in',graph:{trigger:{type:'schedule',days:[1],hour:10,tag:'weekly'},steps:[{id:'s1',type:'task',title:'Check in with this lead',days:0}]}},
- // Both need an approved template, so nothing is sent before the owner chose the words.
+ 'Every Monday':{name:'Monday check-in',graph:{trigger:{type:'schedule',days:[1],hour:10,tag:'weekly'},steps:[{id:'s1',type:'task',title:'Check in with this lead',days:0}]}}}
+// Examples that need an approved template first, so they stay drafts until the owner chose one.
+export const shopRecipes:typeof recipes={
  'Remind about a left cart':{name:'Cart reminder',graph:{trigger:{type:'cart'},steps:[{id:'s1',type:'template',template:'',mapping:{}},{id:'s2',type:'wait',minutes:1440},{id:'s3',type:'task',title:'Ask about the cart',days:0}]}},
  'Order updates':{name:'Order updates',graph:{trigger:{type:'order'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
