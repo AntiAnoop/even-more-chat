@@ -13,6 +13,15 @@ type Raised=z.infer<typeof raised>[number]
 type Request=z.infer<typeof limits>[number]
 const states:[string,string][]=[['demo','practice only'],['requested','waiting for approval'],['approved','approved'],['restricted','paused'],['declined','not approved'],['closed','closed']]
 const age=(s:number)=>s<60?'under a minute':s<3600?Math.floor(s/60)+' min':s<86400?Math.floor(s/3600)+' h':Math.floor(s/86400)+' days'
+// Ages in seconds. The server reports itself after every round, and after every finished backup.
+export const service=z.object({worker:z.number().nullable(),backup:z.number().nullable()})
+const ago=(s:number)=>s<120?'just now':s<7200?`${Math.round(s/60)} minutes ago`:s<172800?`${Math.round(s/3600)} hours ago`:`${Math.round(s/86400)} days ago`
+export function Service({s}:{s:z.infer<typeof service>}){
+ const late=s.worker===null||s.worker>120,old=s.backup===null||s.backup>13*3600
+ return <Card><Row between><Heading>Server</Heading>{(late||old)&&<Pill tone="warn" label="Needs a look"/>}</Row>
+ <Muted>{s.worker===null?'The background worker has not reported yet.':`Background worker: last seen ${ago(s.worker)}.`}</Muted>
+ <Muted>{s.backup===null?'No backup has been made yet.':`Last backup: ${ago(s.backup)}.`}</Muted></Card>
+}
 export function Health({h}:{h:z.infer<typeof health>}){
  const line=(label:string,value:string|number)=><Row between><Body>{label}</Body><Body strong>{value}</Body></Row>
  return <Card><Row between><Heading>System health</Heading>{h.failed>0&&<Pill tone="bad" label="Needs a look"/>}</Row>

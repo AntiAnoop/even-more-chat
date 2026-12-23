@@ -39,3 +39,7 @@ CLAUDE.local.md
 /android/
 /phone-shots/
 *.apk
+# Settings, passwords and backups of a server
+/infra/.env
+/infra/secrets/
+/infra/backups/

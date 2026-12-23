@@ -24,7 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm audit --audit-level high
       - run: pnpm check
-  # The three jobs run side by side, so none comes near the time limit.
+  # The four jobs run side by side, so none comes near the time limit.
   screens:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -40,6 +40,24 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: node tests/browser.cjs
       - run: node --test --test-concurrency=2 tests/demo-*.mjs
+  # Starts the real server package behind HTTPS, signs up in a browser, breaks things, and restores a backup into an empty project.
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install -g pnpm@10.28.0 --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      - run: node tests/launch/rehearsal.mjs
+      - if: failure()
+        run: docker compose -f infra/compose.yaml -f tests/launch/compose.yaml logs --tail 40 || true
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 10

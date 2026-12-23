@@ -1,0 +1,16 @@
+# Copy to infra/.env on the server. Nothing in this file is secret: passwords go into infra/secrets (docs/LAUNCH.md).
+SITE_ADDRESS=app.example.com
+VITE_SUPABASE_URL=https://yourproject.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=
+VITE_APP_NAME=
+VITE_BUSINESS_NAME=
+VITE_BUSINESS_ADDRESS=
+VITE_CONTACT_EMAIL=
+# The day a lawyer approved the privacy page and terms, such as 2027-01-31. Empty: the pages say "Draft".
+VITE_LEGAL_REVIEWED_ON=
+DATABASE_HOST=
+DATABASE_PORT=5432
+# With Supabase's session pooler the user name is crm_backup.yourproject
+BACKUP_DATABASE_USER=crm_backup
+# The line that starts with age1. The other key never goes on this server.
+BACKUP_PUBLIC_KEY=
