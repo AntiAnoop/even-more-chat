@@ -51,3 +51,4 @@ Security review and heavy-use check: tests that attack every callable function w
 Hindi for the settings pages: Campaigns, Templates, Automations, Reports, Usage, Team, History and the rest.
 Automations can start on chosen days of the week at a chosen hour, for all leads or one stage or tag.
 The owner can let one person see every lead, or take away export or campaigns, under Team.
+Reports can be narrowed to one person or source and saved as a file. Campaigns and automations can be copied.

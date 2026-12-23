@@ -53,6 +53,7 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 52 | Hindi for every settings page | `shared/hindi-settings.ts`. A label before a colon is translated and its value left alone, so names and numbers stay as written |
 | 53 | Automations on chosen days | Migration 052. `schedule_events` adds one event per lead, automation and day in the workspace's time zone, so restarts and changed hours never repeat a lead |
 | 54 | Rights for one person | Migration 053. Three columns on `memberships`, checked in the five places that decide who sees a lead. A trigger resets them on a new role or leaving, and each change is in History |
+| 55 | Report filters and copies | Migration 054. `lead_report` takes a person and a source; `workspace_report` stays for older apps. Copies are new drafts, so nothing sends until it is confirmed again |
 
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
