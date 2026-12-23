@@ -4,6 +4,7 @@ import {useLoad,useAction,type Session} from './data'
 import {View} from 'react-native'
 import Icon from './Icon'
 import {Body,Card,Empty,Field,Item,Muted,Notice,Row,Tap,color,when} from './ui'
+import {say} from './say'
 
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1)
 
@@ -25,7 +26,7 @@ export default function Team({client,workspace,denied,invites}:Props & {invites:
 function Editor({person,send,busy}:{person:Member,send:(fn:string,args:Record<string,unknown>)=>void,busy:boolean}){
  const [team,setTeam]=useState(person.team_name??''),[role,setRole]=useState(person.member_role),[confirm,ask]=useState(false),[open,show]=useState(false)
  const name=team.trim(),valid=name?/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(name):role==='agent'
- return <><Item raw avatar title={person.address} label={'Access for '+person.address} detail={title(person.member_role)+' · '+(person.team_name?'Team '+person.team_name:'No team')} press={()=>show(!open)} end={<Icon name={open?'up':'down'} tint={color.muted}/>}/>
+ return <><Item raw avatar title={person.address} label={'Access for '+person.address} detail={say(title(person.member_role))+' · '+(person.team_name?say('Team')+' '+person.team_name:say('No team'))} press={()=>show(!open)} end={<Icon name={open?'up':'down'} tint={color.muted}/>}/>
  {open&&<View style={{gap:12,padding:16,paddingTop:4}}><Row>{roles.map(r=><Tap key={r} label={title(r)} hint={r} selected={r===role} disabled={busy} press={()=>setRole(r)}/>)}</Row>
  <Field label="Team name" placeholder="For example north" autoCapitalize="none" editable={!busy} maxLength={40} value={team} onChangeText={setTeam}/>
  {!valid&&<Muted>{name?'Use letters, numbers, hyphens or underscores.':'Managers and analysts need a team.'}</Muted>}
@@ -37,14 +38,14 @@ export function History({client,workspace}:Session){
  const [offset,skip]=useState(0)
  const list=useLoad(async()=>{
    const [log,team,me]=await Promise.all([client.from('access_history').select('id,event,occurred_at,actor,subject,assigned_role,assigned_team').eq('tenant_id',workspace).order('occurred_at',{ascending:false}).order('id').range(offset,offset+20).throwOnError(),client.rpc('member_scopes',{workspace}).throwOnError(),client.auth.getSession()])
-   return {log:events.parse(log.data),names:Object.fromEntries([...staff.parse(team.data).map(m=>[m.member_id,m.address]),[me.data.session?.user.id??'','you']]) as Record<string,string>}
+   return {log:events.parse(log.data),names:Object.fromEntries([...staff.parse(team.data).map(m=>[m.member_id,m.address]),[me.data.session?.user.id??'',say('you')]]) as Record<string,string>}
  },workspace+offset)
- const who=(id:string)=>list.data?.names[id]??'someone who left',log=list.data?.log??[]
+ const who=(id:string)=>list.data?.names[id]??say('someone who left'),log=list.data?.log??[]
  return <>
  {list.failed?<Notice>Could not load history. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
  {!log.length?<Empty icon="history" title="No events recorded yet."/>:<Card style={{paddingVertical:4,gap:0}}>
  {log.slice(0,20).map((e,i)=><View key={e.id} style={{flexDirection:'row',gap:12,paddingVertical:12,borderTopWidth:i?1:0,borderColor:color.line}}><View style={{flex:1,minWidth:0,gap:2}}><Body>{title(e.event)}</Body>
- <Muted>{'By '+who(e.actor)+(e.subject!==e.actor&&list.data?.names[e.subject]?' · for '+who(e.subject):'')}</Muted>{e.assigned_role!==null&&<Muted>{title(e.assigned_role)+' · '+(e.assigned_team?'Team '+e.assigned_team:'No team')}</Muted>}</View>
+ <Muted raw>{say('By')+' '+who(e.actor)+(e.subject!==e.actor&&list.data?.names[e.subject]?' · '+say('for')+' '+who(e.subject):'')}</Muted>{e.assigned_role!==null&&<Muted raw>{say(title(e.assigned_role))+' · '+(e.assigned_team?say('Team')+' '+e.assigned_team:say('No team'))}</Muted>}</View>
  <Muted>{when(e.occurred_at)}</Muted></View>)}</Card>}
  <Row>{offset>0&&<Tap label="Previous" press={()=>skip(offset-20)}/>}{log.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row></>}</>
 }

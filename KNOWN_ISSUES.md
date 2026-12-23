@@ -31,7 +31,7 @@
 | K-027 | Low | Open | PDF files keep their own document details, such as the author. Photos are cleaned |
 | K-028 | Medium | Open | No phone push notifications: they need the hosted app and a push service. Notifications inside the app work (migration 049) |
 | K-029 | High | Closed | Usage, Meta ads and unconfirmed messages failed on real Supabase: the functions were marked stable but take a row lock, and PostgREST runs those read-only. Fixed in migration 045. The demo and all database tests now apply the same rule |
-| K-030 | Medium | Open | Hindi was written by an AI and not checked by a native speaker. Settings pages such as Campaigns, Templates, Automations and Reports are still in English |
+| K-030 | Medium | Open | Hindi was written by an AI and not checked by a native speaker. It covers every page except the operator's approval pages and dates, which follow the device's language |
 | K-031 | Low | Open | Automations can start from a due follow-up but not on a repeating calendar schedule. Permissions follow the four roles; there are no custom permissions per person |
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.
