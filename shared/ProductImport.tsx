@@ -9,18 +9,13 @@ import {useAction} from './data'
 import {TOO_BIG,pickFile} from './files'
 import {useUnsaved} from './leave'
 import {fill,say} from './say'
-import {paiseOf,wholeOf} from './shop'
+import {productRow} from './shop'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap} from './ui'
 
 const reasons:Record<string,string>={repeated:'Same code appears earlier in the file',bad_code:'Code is missing or too long',bad_name:'Name is missing or too long',bad_price:'Price is not valid',bad_sale:'Sale price must be lower than the price',bad_stock:'Stock is not a whole number',bad_link:'Link must start with https://',bad_shown:'Shown must be yes or no',bad_description:'Description is too long',full:'There is no room. A workspace can have 1000 products'}
 const outcome=z.object({added:z.number(),updated:z.number(),rows:z.array(z.string())})
 const targets=[['','Skip'],['code','Code'],['name','Name'],['price','Price'],['sale','Sale price'],['stock','Stock'],['description','Description'],['link','Link'],['shown','Shown']] as const
 const guess=(header:string)=>{const h=header.toLowerCase().trim();return /^(code|sku|product code|item code)$/.test(h)?'code':/^(product |item )?(name|title)$/.test(h)?'name':/sale|offer|discounted/.test(h)?'sale':/price|mrp|rate/.test(h)?'price':/stock|quantity|qty/.test(h)?'stock':/desc/.test(h)?'description':/link|url/.test(h)?'link':/^(shown|visible|active)$/.test(h)?'shown':''}
-// What cannot be read is sent as it was written, so the server names the row.
-export const productRow=(cells:string[],map:string[])=>Object.fromEntries(map.flatMap((to,i)=>{
- const v=cells[i]??'';if(!to)return []
- return [[to,to==='price'||to==='sale'?paiseOf(v)===undefined?v:paiseOf(v):to==='stock'?wholeOf(v,1e9)===undefined?v:wholeOf(v,1e9):to==='shown'?/^(yes|true|1|shown)$/i.test(v)?true:/^(no|false|0|hidden)$/i.test(v)?false:v||null:v]]
-}))
 export default function ProductImport({client,workspace,denied,close}:Shop & {denied:()=>void,close:()=>void}){
  const {busy,problem,act,warn}=useAction(denied)
  const [text,edit]=useState(''),[table,load]=useState<string[][]|null>(null),[map,set]=useState<string[]>([]),[preview,show]=useState<z.infer<typeof outcome>|null>(null),[done,finish]=useState('')

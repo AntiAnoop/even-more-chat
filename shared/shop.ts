@@ -18,6 +18,12 @@ export const typed=(paise:number|null)=>paise===null?'':String(paise%100?(paise/
 export const wholeOf=(text:string,most:number)=>{const clean=text.replace(/[,\s]/g,'');return !clean?null:/^\d{1,9}$/.test(clean)&&Number(clean)<=most?Number(clean):undefined}
 export const goodSite=(url:string,most:number)=>!url||url.length<=most&&/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(:\d{1,5})?([/?#][^\s<>"\\]*)?$/.test(url)
 
+// One line of a file. What cannot be read is sent as it was written, so the server names the row.
+export const productRow=(cells:string[],map:string[])=>Object.fromEntries(map.flatMap((to,i)=>{
+ const v=cells[i]??'';if(!to)return []
+ return [[to,to==='price'||to==='sale'?paiseOf(v)===undefined?v:paiseOf(v):to==='stock'?wholeOf(v,1e9)===undefined?v:wholeOf(v,1e9):to==='shown'?/^(yes|true|1|shown)$/i.test(v)?true:/^(no|false|0|hidden)$/i.test(v)?false:v||null:v]]
+}))
+
 export const products=z.array(z.object({id:z.uuid(),version:z.number(),name:z.string(),code:z.string().nullable(),description:z.string(),price:z.number(),sale:z.number().nullable(),stock:z.number().nullable(),link:z.string().nullable(),shown:z.boolean(),photo:z.uuid().nullable()}))
 export type Product=z.infer<typeof products>[number]
 export const orders=z.array(z.object({id:z.uuid(),number:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),total:z.number(),items:z.string().nullable(),created_at:z.string()}))
