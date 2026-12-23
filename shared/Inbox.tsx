@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react'
+import React,{useEffect,useRef,useState} from 'react'
 import {draftOf,place} from './drafts'
 import {say} from './say'
 import {View,Text} from 'react-native'
@@ -28,7 +28,8 @@ export default function Inbox({client,workspace,role,name,open,show,lead,view,te
  const {busy,problem,act}=useAction(()=>list.reload())
  // Rows of an earlier filter or search are not shown under the new one.
  const fresh=list.data?.asked===view_+' '+words,shown=fresh?list.data!.chats:[]
- const current=list.data?.chosen?.thread_id===open?list.data.chosen:null
+ // The row that was pressed has the name already, before the server answers.
+ const current=[list.data?.chosen,...list.data?.chats??[]].find(c=>c?.thread_id===open)??null,spot=useRef(0)
  const unread=(list.data?.unread??0)-(current?.unread&&!current.done?1:0)
  useEffect(()=>{const timer=setInterval(list.reload,every);return ()=>clearInterval(timer)},[list.reload])
  useEffect(()=>{if(list.data)tell(unread)},[list.data,unread,tell])
@@ -40,7 +41,7 @@ export default function Inbox({client,workspace,role,name,open,show,lead,view,te
    list.reload()
  }
  const chip=(label:string,hint:string,value:typeof filter)=><Tap style={chipSize} label={label} hint={hint} selected={filter===value} press={()=>{pick(value);extend(50)}}/>
- const column=<Screen plain title="Chats" note={name+' · Practice mode'} actions={<IconTap icon="refresh" label="Refresh Chats" press={()=>{list.reload();free.reload()}}/>}>
+ const column=<Screen plain place={spot} top={view_+' '+words} title="Chats" note={name+' · Practice mode'} actions={<IconTap icon="refresh" label="Refresh Chats" press={()=>{list.reload();free.reload()}}/>}>
  {list.failed?<View style={{padding:16}}><Notice>Could not load conversations. Refresh to check your access.</Notice></View>:!list.data?<View style={{padding:16}}><Muted>Loading…</Muted></View>:!list.data.any&&!free.allowed?<Empty title="No conversations yet" help="Messages from leads you can access appear here."/>:<>
  {!!lead&&!found&&<View style={{paddingHorizontal:16,paddingTop:4}}><Notice tone="warn">No recent conversation with this lead. It starts when they message you.</Notice></View>}
  <View style={{paddingHorizontal:16,paddingTop:4}}><Search label="Search conversations" maxLength={100} value={search} onChangeText={text=>{find(text);extend(50)}}/></View>
@@ -48,14 +49,14 @@ export default function Inbox({client,workspace,role,name,open,show,lead,view,te
  {filter==='free'?<Waiting client={client} workspace={workspace} role={role} {...free} words={search.trim().toLowerCase()} opened={(id,name)=>{took({id,name});pick('open');show(id)}}/>:<>{!fresh?<View style={{padding:16}}><Muted>Loading…</Muted></View>:!shown.length&&(words?<Empty icon="search" title="No matches" help="Search looks at names, phone numbers and messages."/>:<Empty icon="tasksLine" title={filter==='done'?'Nothing marked as done':'All caught up'}/>)}
  {shown.map(t=>{
    const mark=t.mine&&t.state?markOf(t.state,t.progress):null,unseen=t.unread>0&&t.thread_id!==open,draft=t.thread_id===open?'':draftOf(place(workspace,t.thread_id))?.text.trim()??''
-   return <Item key={t.thread_id} avatar title={t.lead_name??'Unlinked conversation'} label={'Open conversation with '+(t.lead_name??'unlinked contact')} selected={t.thread_id===open} fresh={unseen} press={()=>show(t.thread_id)}
+   return <Item key={t.thread_id} avatar title={t.lead_name??'Unlinked conversation'} label={'Open conversation with '+(t.lead_name??say('unlinked contact'))} selected={t.thread_id===open} fresh={unseen} press={()=>show(t.thread_id)}
      detail={draft?<View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontSize:14,lineHeight:20,color:color.green}}>{say('Draft:')}</Text><View style={{flex:1,minWidth:0}}><Muted raw lines={1}>{draft}</Muted></View></View>:<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{t.opted_out&&<Text style={{fontSize:14,lineHeight:20,color:color.red}}>{say('Opted out')}</Text>}{mark&&<Icon name={mark.icon} size={17} tint={mark.bad?color.red:mark.seen?color.seen:color.muted}/>}{t.bot&&<Icon name="bot" size={16} tint={color.muted}/>}
        <View style={{flex:1,minWidth:0}}><Muted raw lines={1}>{cleared((t.preview??say('No message preview')).replace(/^\[Picture\]\s*/,'📷 '))}</Muted></View></View>}
      end={<View style={{alignItems:'flex-end',gap:4,alignSelf:'flex-start',paddingTop:4}}><Text style={{fontSize:12,lineHeight:16,color:unseen?color.green:color.muted,fontWeight:unseen?'500':'400'}}>{when(t.last_at??t.last_inbound)}</Text>{unseen&&<Badge count={t.unread}/>}</View>}/>
  })}
  {fresh&&list.data.more&&<View style={{padding:20,alignItems:'center'}}>{amount<500?<Tap label={list.loading?'Loading…':'Load more'} hint="Load more conversations" disabled={list.loading} press={()=>extend(n=>n+50)}/>:<Muted>Showing 500. Use search to find older ones.</Muted>}</View>}</>}</>}
  </Screen>
- const detail=open?<Thread key={open} client={client} workspace={workspace} role={role} id={open} named={current?.lead_name??(taken.id===open?taken.name:null)} title={current?.lead_name??(taken.id===open?taken.name:'Unlinked conversation')} back={()=>show('')} seen={list.reload} view={current?.lead_id?()=>view(current.lead_id!):undefined} trouble={problem}
+ const detail=open?<Thread key={open} client={client} workspace={workspace} role={role} id={open} named={current?.lead_name??(taken.id===open?taken.name:null)} title={current?.lead_name??(taken.id===open?taken.name:current||!list.loading?'Unlinked conversation':say('Loading…'))} back={()=>show('')} seen={list.reload} view={current?.lead_id?()=>view(current.lead_id!):undefined} trouble={problem}
    status={current&&<IconTap icon={current.done?'reopen':'tasksLine'} label={current.done?'Reopen conversation':'Mark as done'} disabled={busy} press={()=>void mark(!current.done)}/>}/>:null
  return <Split list={column} detail={detail} empty={<Empty title="Choose a conversation" help="Practice mode. Nothing is sent to WhatsApp."/>}/>
 }

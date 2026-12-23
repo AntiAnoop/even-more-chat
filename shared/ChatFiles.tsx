@@ -8,6 +8,7 @@ import {useAction,useLoad} from './data'
 import {TOO_BIG,pickFile,saveFile,type Picked} from './files'
 import {cleanBase64} from './picture'
 import {Body,Field,Muted,Notice,Row,Tap,color} from './ui'
+import {say,sayName} from './say'
 
 export type Place={client:SupabaseClient,workspace:string,thread:string}
 export const fileInfo=z.object({type:z.string(),name:z.string(),size:z.number()})
@@ -23,8 +24,8 @@ export function FileView({client,workspace,thread,message,file}:Place & {message
  const keep=()=>void act(async()=>{const f=seen.data??await fetch();await saveFile(f.name,f.type,bytes(f.data))})
  const failed=<Notice>Could not open this file. It may have been removed.</Notice>
  if(photo)return <View style={{width:260,maxWidth:'100%'}}>{seen.failed?failed:!seen.data?<View style={{height:180,borderRadius:8,backgroundColor:color.soft,alignItems:'center',justifyContent:'center'}}><Muted>Loading picture…</Muted></View>:
- <Pressable accessibilityRole="button" accessibilityLabel={'Save picture '+file.name} disabled={busy} onPress={keep}><Image source={{uri:address(seen.data.type,seen.data.data)}} accessible accessibilityLabel={'Picture '+file.name} resizeMode="cover" style={{width:'100%',aspectRatio:1.3,borderRadius:8,backgroundColor:color.soft}}/></Pressable>}{!!problem&&failed}</View>
- return <View style={{width:260,maxWidth:'100%',gap:6}}><Pressable accessibilityRole="button" accessibilityLabel={'Open file '+file.name} disabled={busy} onPress={keep} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:10,padding:10,borderRadius:8,backgroundColor:pressed?color.press:color.hover})}>
+ <Pressable accessibilityRole="button" accessibilityLabel={sayName('Save picture '+file.name)} disabled={busy} onPress={keep}><Image source={{uri:address(seen.data.type,seen.data.data)}} accessible accessibilityLabel={sayName('Picture '+file.name)} resizeMode="cover" style={{width:'100%',aspectRatio:1.3,borderRadius:8,backgroundColor:color.soft}}/></Pressable>}{!!problem&&failed}</View>
+ return <View style={{width:260,maxWidth:'100%',gap:6}}><Pressable accessibilityRole="button" accessibilityLabel={sayName('Open file '+file.name)} disabled={busy} onPress={keep} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:10,padding:10,borderRadius:8,backgroundColor:pressed?color.press:color.hover})}>
  <Icon name="templates" size={28} tint={color.red}/><View style={{flex:1,minWidth:0}}><Muted lines={1} raw>{file.name}</Muted><Muted>{busy?'Opening…':'PDF · '+size(file.size)}</Muted></View></Pressable>{!!problem&&failed}</View>
 }
 const refused:Record<string,string>={blocked:'Files to this contact are blocked. Nothing was sent.',conflict:'This file could not be matched. Check the chat before sending again.',disabled:'Sending is turned off for now.',
@@ -61,8 +62,8 @@ export default function Attach({client,workspace,thread,close,changed}:Place & {
  }
  const locked=busy||unconfirmed
  return <View style={{paddingHorizontal:16,paddingBottom:12,gap:10}}>
- {!file?<><Muted>A picture (JPEG or PNG) or a PDF, up to 1 MB.</Muted><Row><Tap tone="primary" label="Choose file" disabled={locked} press={()=>void choose()}/></Row></>:<>
- {file.type==='application/pdf'?<Row><Icon name="templates" size={28} tint={color.red}/><Body raw>{file.name}</Body></Row>:<Image source={{uri:address(file.type,file.data)}} accessible accessibilityLabel="Chosen picture" resizeMode="contain" style={{width:'100%',height:180,borderRadius:8,backgroundColor:color.soft}}/>}
+ {!file?<><Muted>A picture (JPEG or PNG), or a PDF of up to 1 MB. Large photos are made smaller.</Muted><Row><Tap tone="primary" label="Choose file" disabled={locked} press={()=>void choose()}/></Row></>:<>
+ {file.type==='application/pdf'?<Row><Icon name="templates" size={28} tint={color.red}/><Body raw>{file.name}</Body></Row>:<Image source={{uri:address(file.type,file.data)}} accessible accessibilityLabel={say('Chosen picture')} resizeMode="contain" style={{width:'100%',height:180,borderRadius:8,backgroundColor:color.soft}}/>}
  <Field label="Caption (optional)" maxLength={1000} editable={!locked} value={words} onChangeText={write}/>
  <Row><Tap tone="primary" label={busy?'Sending…':unconfirmed?'Check again':'Send file'} disabled={busy} press={()=>void send()}/><Tap label="Choose another" disabled={locked} press={()=>void choose()}/></Row></>}
  {[note,problem].filter(Boolean).map(t=><Notice key={t}>{t}</Notice>)}</View>

@@ -1,31 +1,38 @@
-import {useState,useEffect,useCallback} from 'react'
+import {useState,useEffect,useCallback,useRef} from 'react'
 import type {SupabaseClient} from '@supabase/supabase-js'
+import {isWorking,useWorking,working} from './working'
 
 export type Session={client:SupabaseClient,workspace:string,role:string}
+// The request got no answer at all, so nobody refused it. Every answer from the server, also an odd one, counts as a refusal.
+export const lost=(error:unknown)=>error instanceof TypeError||error instanceof Error&&error.name==='AuthRetryableFetchError'
 // Loads on mount and when `key` changes. A failed load hides earlier data,
-// because access may have been withdrawn.
-export function useLoad<T>(load:()=>Promise<T>,key:string){
- const [state,set]=useState<{data:T|null,failed:boolean,loading:boolean}>({data:null,failed:false,loading:true})
+// because access may have been withdrawn. keep: data stays, marked old, when there was only no answer.
+export function useLoad<T>(load:()=>Promise<T>,key:string,keep=false){
+ const [state,set]=useState<{data:T|null,failed:boolean,lost:boolean,old:boolean,loading:boolean,of:string}>({data:null,failed:false,lost:false,old:false,loading:true,of:key})
  const [round,again]=useState(0)
  useEffect(()=>{
    let active=true
    set(s=>({...s,failed:false,loading:true}))
-   load().then(data=>{if(active)set({data,failed:false,loading:false})},()=>{if(active)set({data:null,failed:true,loading:false})})
+   load().then(data=>{if(active)set({data,failed:false,lost:false,old:false,loading:false,of:key})},error=>{if(active)set(s=>keep&&lost(error)&&s.data!==null&&s.of===key?{...s,old:true,loading:false}:{data:null,failed:true,lost:lost(error),old:false,loading:false,of:key})})
    return ()=>{active=false}
    // `key` lists every input used by `load`.
  },[key,round])
+ // Opened while a change was still being saved: load again, so it shows.
+ const saving=useWorking(),early=useRef(isWorking())
+ useEffect(()=>{if(!saving&&early.current){early.current=false;again(n=>n+1)}},[saving])
  return {...state,reload:useCallback(()=>again(n=>n+1),[])}
 }
 // Runs one server command at a time and explains the result in plain words.
+// words: a better explanation when someone else changed it first, or when no answer came back.
 export function useAction(denied:()=>void){
  const [busy,lock]=useState(false),[problem,warn]=useState('')
- async function act(task:()=>Promise<void>):Promise<boolean>{
+ async function act(task:()=>Promise<void>,words:{changed?:string,lost?:string}={}):Promise<boolean>{
    if(busy)return false
-   lock(true);warn('')
+   lock(true);working(1);warn('')
    try{await task();return true}catch(error){
      const code=error instanceof Object&&'code' in error?String(error.code):''
      if(code==='42501'){denied();return false}
-     warn(code==='P0001'?'Someone else changed this first. The latest version is shown. Check it and try again.':
+     warn(words.lost&&lost(error)?words.lost:code==='P0001'?words.changed??'Someone else changed this first. The latest version is shown. Check it and try again.':
        code==='23503'?'Some leads still use a stage you removed. Choose where they should go.':
        code==='23505'?'Two items have the same name. Use different names.':
        code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
@@ -36,7 +43,7 @@ export function useAction(denied:()=>void){
        code==='22023'||code==='23514'?'Some details are not valid. Check them and try again.':
        'Could not confirm the change. Check the latest version before trying again.')
      return false
-   }finally{lock(false)}
+   }finally{lock(false);working(-1)}
  }
  return {busy,problem,act,warn}
 }

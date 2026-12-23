@@ -1,10 +1,10 @@
 import React,{useState} from 'react'
 import {View} from 'react-native'
-import {Screen} from './Shell'
+import {Screen,Told} from './Shell'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {useAction,useLoad} from './data'
-import {Health,LimitRequests,RaisedLimits,health,limits,raised} from './OperatorLimits'
+import {Health,LimitRequests,RaisedLimits,Service,health,limits,raised,service} from './OperatorLimits'
 import {when} from './say'
 import {IconTap,Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
@@ -29,7 +29,7 @@ export function OperatorButton({client,open}:{client:SupabaseClient,open:()=>voi
 
 const decisions=['approve','decline','restrict','lift'] as const
 type Decision=typeof decisions[number]
-const queue=z.object({places:z.number(),health,limits,raised:raised.default([]),
+const queue=z.object({places:z.number(),health,limits,raised:raised.default([]),service:service.optional(),
  items:z.array(z.object({id:z.uuid(),name:z.string(),state:z.enum(['requested','approved','restricted']),version:z.number(),requested_at:z.string().nullable(),closed:z.boolean(),members:z.number(),leads:z.number(),messages:z.number(),held:z.number(),stuck:z.number()})),
  recent:z.array(z.object({id:z.string(),name:z.string(),decision:z.enum(decisions),reason:z.string().nullable(),at:z.string(),mine:z.boolean()}))})
 type Item=z.infer<typeof queue>['items'][number]
@@ -68,11 +68,11 @@ export default function Operator({client,back,denied}:{client:SupabaseClient,bac
  }
  return <View style={{flex:1,width:'100%',maxWidth:720,alignSelf:'center'}}><Screen alone title="Customer approvals" back={back} backLabel="Back to workspaces" actions={<IconTap icon="refresh" label="Refresh" disabled={busy} press={()=>{tell('');list.reload()}}/>}>
  <Muted>You see names and counts only, never customers or messages.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}{!!note&&<Told tone="warn">{note}</Told>}
  {list.failed?<Notice>Could not load approvals. Refresh to check your access.</Notice>:!q?<Muted>Loading…</Muted>:<>
  <Card><Body strong>{`${q.places} of 5 places left`}</Body>{!q.places&&<Muted>No more workspaces can be approved now. Paused ones keep their place.</Muted>}</Card>
  {!q.items.some(i=>i.state==='requested')&&<Empty icon="shop" title="Nobody is waiting" help="New requests appear here."/>}
- {group('Waiting','requested')}<LimitRequests items={q.limits} busy={busy} decide={raise}/>{group('Sending paused','restricted')}{group('Approved','approved')}<RaisedLimits items={q.raised} busy={busy} lower={lower}/><Health h={q.health}/>
+ {group('Waiting','requested')}<LimitRequests items={q.limits} busy={busy} decide={raise}/>{group('Sending paused','restricted')}{group('Approved','approved')}<RaisedLimits items={q.raised} busy={busy} lower={lower}/><Health h={q.health}/>{!!q.service&&<Service s={q.service}/>}
  {!!q.recent.length&&<Card><Heading>Recent decisions</Heading>{q.recent.map(r=><React.Fragment key={r.id}><Body>{`${r.name}: ${does[r.decision].done.toLowerCase()}`}</Body>
  <Muted>{`${day(r.at)} · by ${r.mine?'you':'another operator'}${r.reason?' · '+r.reason:''}`}</Muted></React.Fragment>)}</Card>}</>}
  </Screen></View>

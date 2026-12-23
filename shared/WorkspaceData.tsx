@@ -3,8 +3,9 @@ import {z} from 'zod'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {saveFile} from './files'
-import {fill,when} from './say'
+import {fill,say,when} from './say'
 import {Card,Choice,Field,Heading,Muted,Notice,Row,Tap} from './ui'
+import {Told} from './Shell'
 
 const settings=z.object({name:z.string(),time_zone:z.string(),keep_days:z.number(),closed_at:z.string().nullable(),delete_at:z.string().nullable()})
 const files=z.array(z.object({lead:z.object({id:z.uuid()}).loose()}).loose())
@@ -29,22 +30,22 @@ export default function WorkspaceData({client,workspace,denied}:Scope){
    await saveFile('workspace-data.json','application/json',JSON.stringify(all,null,1))
    tell(`Exported ${all.length} ${all.length===1?'lead':'leads'}.`)
  })
- const s=item.data
+ const s=item.data,places=zones.map(([id,name])=>[id,say(name)] as [string,string])
  if(item.failed)return <><Notice>Could not load settings. Refresh to check your access.</Notice><Tap label="Try again" press={item.reload}/></>
  if(!s)return <><Muted>Loading…</Muted></>
- return <>{!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
+ return <>{!!problem&&<Told>{problem}</Told>}{!!note&&<Told tone="warn">{note}</Told>}
  {s.closed_at&&<Card><Heading>This workspace is closed</Heading><Notice>{fill('Everything in it is deleted permanently after *.',day(s.delete_at??s.closed_at))}</Notice><Muted>Nothing is sent and your team has no access. Incoming messages are still recorded until then, so a STOP is never lost.</Muted><Tap tone="primary" label="Reopen workspace" disabled={busy} press={()=>void send('reopen_workspace')}/></Card>}
- <Card><Choice label="Time zone" value={s.time_zone} options={zones.some(x=>x[0]===s.time_zone)?zones:[...zones,[s.time_zone,s.time_zone] as [string,string]]} disabled={busy} pick={id=>void send('save_workspace_settings',{zone:id,days:s.keep_days})}/><Muted>Used for reports and office hours in automations. Daily limits still reset at midnight UTC.</Muted></Card>
+ <Card><Choice label="Time zone" value={s.time_zone} options={zones.some(x=>x[0]===s.time_zone)?places:[...places,[s.time_zone,s.time_zone] as [string,string]]} disabled={busy} pick={id=>void send('save_workspace_settings',{zone:id,days:s.keep_days})}/><Muted>Used for reports and office hours in automations. Daily limits still reset at midnight UTC.</Muted></Card>
  <Keep key={s.keep_days} days={s.keep_days} busy={busy} save={days=>void send('save_workspace_settings',{zone:s.time_zone,days})}/>
  <Card><Heading>Export everything</Heading><Muted>One file with every lead, its notes, follow-ups, consent and messages. Conversations not linked to a lead are not included. Keep the file safe.</Muted><Tap label={busy?'Preparing…':'Export workspace data'} disabled={busy} press={save}/></Card>
  {!s.closed_at&&<Card><Heading>Close this workspace</Heading><Muted>Export your data first.</Muted>{!asking?<Row><Tap tone="danger" label="Close workspace" disabled={busy} press={()=>ask(true)}/></Row>:<>
  <Notice>Campaigns, automations, webhooks and API keys stop now, waiting replies are cancelled, and your team loses access. You can reopen it for 30 days. After that all its data is deleted and cannot be recovered. Sign-in accounts stay.</Notice>
- <Field label={`Type ${s.name} to confirm`} autoCapitalize="none" autoCorrect={false} editable={!busy} value={typed} onChangeText={type}/>
+ <Field label={fill('Type * to confirm',s.name)} autoCapitalize="none" autoCorrect={false} editable={!busy} value={typed} onChangeText={type}/>
  <Row><Tap tone="danger" label="Close it" disabled={busy||typed.trim()!==s.name.trim()} press={()=>void send('close_workspace',{typed}).then(done=>{if(done){ask(false);type('')}})}/><Tap label="Keep it open" disabled={busy} press={()=>{ask(false);type('')}}/></Row></>}</Card>}</>
 }
 function Keep({days,busy,save}:{days:number,busy:boolean,save:(days:number)=>void}){
  const [next,pick]=useState(days)
- return <Card><Heading>Keep message text for</Heading><Row>{([[30,'30 days'],[90,'90 days'],[180,'6 months'],[365,'1 year']] as const).map(([n,label])=><Tap key={n} label={label} hint={'Keep messages '+label} selected={next===n} disabled={busy} press={()=>pick(n)}/>)}</Row>
+ return <Card><Heading>Keep message text for</Heading><Row>{([[30,'30 days'],[90,'90 days'],[180,'6 months'],[365,'1 year']] as const).map(([n,label])=><Tap key={n} label={label} hint={'Keep messages '+say(label)} selected={next===n} disabled={busy} press={()=>pick(n)}/>)}</Row>
  <Muted>Older message text is removed automatically. Leads, notes and follow-ups stay.</Muted>
  {next!==days&&<>{next<days&&<Notice>{`Text older than ${next} days will be removed soon and cannot be recovered.`}</Notice>}<Row><Tap tone={next<days?'danger':'primary'} label="Save" hint="Save message time" disabled={busy} press={()=>save(next)}/><Tap label="Cancel" disabled={busy} press={()=>pick(days)}/></Row></>}</Card>
 }

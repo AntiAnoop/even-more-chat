@@ -3,8 +3,8 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop after PR 58, plus the many-at-once tests (migration 057). The full story is in docs/BUILD_LOG.md.
-- **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
+- **Based on:** develop after PR 62, plus the launch package and the audit fixes of PR 63. The full story is in docs/BUILD_LOG.md.
+- **Phase:** P6 preparation. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -60,11 +60,23 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Automations on chosen days (migration 052): `crm_fake.schedule_events` runs in every `runAutomations` round. One event per lead, automation and day, in the workspace's time zone, at most 200 leads, up to three hours late.
 - Rights for one person (migration 053): `sees_all`, `may_export`, `may_campaign` on `memberships`, set only through `set_right`. Who sees a lead is decided in `visible_lead`, `full_workspaces`, `seen_assignees`, `sender_allowed` and `member_sees`: change them together. `require_marketer` means campaigns, templates and automations; other manager tools use `require_lead_manager`.
 - `npm run demo` adds phone numbers, permissions, a template, saved replies and a PDF through `showcase`. Browser tests start without them.
+- Demo without a computer: `server/demo-core.ts` holds everything the demo does, and must stay free of Node-only features. `server/demo.ts` serves it to browsers. `mobile/inside/` packs it with the migrations into one hidden page for the Android test app, and `mobile/Inside.tsx` passes the app's requests to that page as messages. The demo runs in a worker there, because Android web engines before Chrome 115 refuse to load database parts on the main thread. The page has no network access. `tests/demo-inside.mjs` runs it in Chromium. It is part of the test build only.
+- Files over 1 MB: photos are made smaller on the device (`shared/files.ts` and `shared/files.native.ts`). PDFs are refused.
 - Android test app: `mobile/Connect.tsx` exists only when built with `EXPO_PUBLIC_PHONE_TEST=1`. It accepts private home-network addresses only (`mobile/address.ts`). `mobile/phone-test.mjs` allows plain http for that build alone, and it is signed with Expo's public debug key: never publish it. `npm run demo:phone` opens the demo, which accepts any password, to the whole Wi-Fi, so keep it to made-up data.
 - Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
 - Leaving the app: the open workspace stays in memory behind a cover (`Activity` in `shared/Root.tsx`), its timers stop, and access is checked again before it shows. So never write "is this still mounted" flags that an effect cleanup sets. Offline, 15 idle minutes, sign-out or lost access still remove everything, drafts included. `tests/demo-away.mjs` covers this.
 - Drafts (`shared/drafts.ts`): only the person's own unsent words, in memory. Dropped on sign-out, workspace switch, 15 idle minutes or losing the workspace. Never store customer data there or write it to disk.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
+
+- Server package (`infra/`, docs/LAUNCH.md): web pages behind Caddy, the worker (`server/worker.ts`) and encrypted backups, each in a container. The worker signs in as `crm_worker`, the backup as `crm_backup`; both roles come from migrations 058 and 061 and have no password. A new table or function gets its worker rights from the default privileges. `/healthz` reports trouble in one word. Nothing is deployed.
+- A build for a real server sets `VITE_SUPABASE_URL` (web/site.ts checks every setting, refuses secret keys and names with "WhatsApp"). Only such a build has the public pages of `web/pages.ts` and the wording through `about` in `shared/Root.tsx`.
+- `tests/launch/rehearsal.mjs` runs the whole package in CI: sign-up through HTTPS, worker and database outages, backup, and a restore into an empty project. A new schema or role must be added to `infra/backup.sh` and `infra/restore.sh`.
+- `crm_worker` runs `crm_fake` functions with its own rights. A function there that calls one in `public` needs that one granted (058). `tests/worker.test.ts` reads every function for this.
+- Screens: `run` in `shared/Root.tsx` keeps the workspace open when no answer came back (`lost` in `shared/data.ts`) and closes it on any other refusal. Results of an action go in `Told` (`shared/Shell.tsx`). A form with typed work calls `useUnsaved` (`shared/leave.tsx`), so leaving asks first. Browser Back closes one page at a time (`shared/back.ts`).
+- `tests/demo-hindi-words.mjs` opens pages and forms for all four roles in Hindi and fails on any English left. Names inside a phrase go through `fill` or `sayName`, a word that is also a stage name through `sayAs`, and history written by the database through `sayEvent`.
+- `app.config.js` stops a phone build whose server settings are incomplete or wrong.
+- Deleting an account (migration 061): `delete_my_account`. Refused for the owner of a workspace and for an operator.
+- Audit fixes (migrations 059 and 060, `tests/audit.test.ts`, `tests/audit-logic.test.ts`): `sender_allowed` and the STOP checks go by phone number, also after the number is changed or in a second chat. Rights survive closing and reopening. A stage event stores its stage in `body`.
 
 ## Verified for this change
 - macOS: types, all Node tests, web build, `tests/browser.cjs`, every `tests/demo-*.mjs` in headless Chromium, and Android and iOS bundle export.
@@ -74,12 +86,13 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Every tick is simulated. Nothing has been delivered to a real person.
 - The workspace export leaves out conversations that are not linked to a lead.
 - Daily limits still reset at midnight UTC, whatever the workspace time zone.
-- Deleting a closed workspace leaves sign-in accounts, because a person can belong to other workspaces.
+- Deleting a closed workspace leaves sign-in accounts. Each person deletes their own from the list of workspaces.
 - No physical phone test. The Android test app passed on a GitHub emulator (Android 14): connect, sign in, one reply sent once, leads, tasks, reports and returning from the background. iPhone evidence is JavaScript export only.
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
 The owner wants everything built and tested in practice mode first, without any Meta account. Do not ask for one. Practice gaps still open are in KNOWN_ISSUES.md and PROGRESS.md. iPhone-specific work waits, at the owner's request.
+To go online in practice mode, follow docs/LAUNCH.md with the owner: it needs a name, a domain, a server and a Supabase project, all chosen and paid by the owner.
 Live work needs P0. Follow docs/BUILD_BRIEF.md section 12.
 
 ## Checks

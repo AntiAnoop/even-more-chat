@@ -23,7 +23,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
    await page.getByLabel('Footer (optional)').fill('Demo {x}');assert.equal(await save.isDisabled(),true)
    await page.getByLabel('Footer (optional)').fill('Demo Academy');await page.getByText('Demo Academy',{exact:true}).last().waitFor();await s.fits()
    await click('Header: Picture');assert.equal(await save.isDisabled(),true)
-   await choose('Choose picture',Buffer.alloc(1024*1024+1));await page.getByText('This picture is larger than 1 MB. Choose a smaller one.').waitFor()
+   await choose('Choose picture',Buffer.alloc(1024*1024+1));await page.getByText('Could not open this picture. Choose another one.').waitFor()
    // Named and labelled as a picture, but it is not one.
    await choose('Choose picture',Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'));await page.getByText('Use a JPEG or PNG picture of up to 1 MB.').waitFor();assert.equal(await save.isDisabled(),true)
    await choose('Choose picture',png(10));await loaded();await s.fits();await picture.first().scrollIntoViewIfNeeded();await shot(page,'images-editor-'+width)

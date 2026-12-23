@@ -7,13 +7,15 @@ import {loadConfig,requestId,type Config} from './crm'
 import {edit as redraw,placed,reached,remove,tidy} from './canvas'
 import {copyName} from './Campaigns'
 import FlowCanvas,{drawable} from './FlowCanvas'
-import {useBar,useWide} from './Shell'
+import {useBar,useWide,Told} from './Shell'
 import StepForm,{TriggerForm} from './StepForm'
 import {staff,type Member} from './Team'
-import {endings,fresh,hourName,weekdays,problems,reasons,recipes,stepId,stepNames,trial,without,workflows,type Graph,type Step} from './automation'
+import {endings,fresh,hourName,weekdays,problems,reasons,recipes,stepId,stepNames,trial,workflows,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
+import {fill,say,sayEvent} from './say'
+import {useUnsaved} from './leave'
 
 type Editing={id:string,version:number|null,name:string,graph:Graph}
 export default function Automations({client,workspace,role,denied,full}:Scope & {full:(on:boolean)=>void}){
@@ -37,8 +39,8 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  const open=(name:string,graph:Graph)=>edit({id:requestId(),version:null,name,graph})
  return <><Row><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
- <Card><Heading>Start from an example</Heading><Row>{Object.entries(recipes).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
+ {!!problem&&<Told>{problem}</Told>}
+ <Card><Heading>Start from an example</Heading><Row>{Object.entries(recipes).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+say(label)} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
  {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
  {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading raw>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}
@@ -48,25 +50,26 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  {(!w.published||w.changed)&&<Tap tone="primary" label={w.published?'Publish changes':'Publish and turn on'} hint={'Publish '+w.name} disabled={busy} press={()=>void send('publish_workflow',{workflow:w.id,expected:w.version})}/>}
  {!!w.published&&<Tap label={w.enabled?'Turn off':'Turn on'} hint={(w.enabled?'Turn off ':'Turn on ')+w.name} disabled={busy} press={()=>void send('switch_workflow',{workflow:w.id,expected:w.version,active:!w.enabled})}/>}
  {!!w.recent.length&&<Tap tone="quiet" label={watching===w.id?'Hide activity':'Show activity'} hint={'Activity of '+w.name} press={()=>watch(watching===w.id?'':w.id)}/>}</Row>
- {watching===w.id&&w.recent.map(r=><View key={r.id} style={{gap:2}}><Body strong>{(r.lead_name??'Unlinked conversation')+' · '+(endings[r.state]??r.state)+(r.reason?' · '+(reasons[r.reason]??r.reason):'')}</Body>{r.log.map((l,i)=><Muted key={i}>{`${i+1}. ${l}`}</Muted>)}</View>)}</Card>)}</>
+ {watching===w.id&&w.recent.map(r=><View key={r.id} style={{gap:2}}><Body strong raw>{(r.lead_name??say('Unlinked conversation'))+' · '+say(endings[r.state]??r.state)+(r.reason?' · '+say(reasons[r.reason]??r.reason):'')}</Body>{r.log.map((l,i)=><Muted raw key={i}>{`${i+1}. ${sayEvent(l)}`}</Muted>)}</View>)}</Card>)}</>
 }
 const about=(s:Step,config:Config,templates:Template[],agents:Member[]|null)=>{
- const stage=(id:string)=>config.stages.find(x=>x.id===id)?.name??'Choose a stage'
+ const stage=(id:string)=>config.stages.find(x=>x.id===id)?.name??say('Choose a stage')
  switch(s.type){
-   case 'message':case 'ask':return s.text||'Write the message'
-   case 'template':return templates.find(t=>t.id===s.template)?.name??'Choose a template'
-   case 'condition':return s.test==='hours'?'Open from '+s.value.replace('-',' to ')+'?':s.test==='field'?(f=>f?s.value?`${f.label} is ${s.value==='true'&&f.kind==='checkbox'?'ticked':s.value}?`:f.label+' is filled in?':'Choose a field')(config.fields.find(f=>f.id===s.field)):s.test==='stage'?`Stage is ${stage(s.value)}?`:`Has the tag ${s.value||'…'}?`
-   case 'wait':return s.minutes%1440===0?`${s.minutes/1440} day${s.minutes===1440?'':'s'}`:s.minutes%60===0?`${s.minutes/60} hour${s.minutes===60?'':'s'}`:s.minutes+' minutes'
-   case 'tag':return s.tag||'Write the tag'
+   case 'message':case 'ask':return s.text||say('Write the message')
+   case 'template':return templates.find(t=>t.id===s.template)?.name??say('Choose a template')
+   case 'condition':return s.test==='hours'?fill('Open from * to *?',...s.value.split('-')):s.test==='field'?(f=>f?s.value?fill('* is *?',f.label,s.value==='true'&&f.kind==='checkbox'?say('Ticked').toLowerCase():s.value):fill('* is filled in?',f.label):say('Choose a field'))(config.fields.find(f=>f.id===s.field)):s.test==='stage'?fill('Stage is *?',stage(s.value)):fill('Has the tag *?',s.value||'…')
+   case 'wait':return say(s.minutes%1440===0?`${s.minutes/1440} day${s.minutes===1440?'':'s'}`:s.minutes%60===0?`${s.minutes/60} hour${s.minutes===60?'':'s'}`:s.minutes+' minutes')
+   case 'tag':return s.tag||say('Write the tag')
    case 'stage':return stage(s.stage)
-   case 'task':return s.title||'Write the follow-up'
-   case 'assign':return s.agent==='least'?'Whoever has the fewest open leads':agents?.find(a=>a.member_id===s.agent)?.address??'Choose an agent'
-   default:return 'The bot stops here'
+   case 'task':return s.title||say('Write the follow-up')
+   case 'assign':return s.agent==='least'?say('Whoever has the fewest open leads'):agents?.find(a=>a.member_id===s.agent)?.address??say('Choose an agent')
+   default:return say('The bot stops here')
  }
 }
 type EditorProps={full:(on:boolean)=>void,scope:Place,start:Editing,config:Config,templates:Template[],agents:Member[]|null,busy:boolean,problem:string,close:()=>void,save:(name:string,graph:Graph)=>Promise<void>,test:(graph:Graph,answers:string[],sample:Record<string,string>)=>Promise<z.infer<typeof trial>|null>}
 function Editor({full,scope,start,config,templates,agents,busy,problem,close,save,test}:EditorProps){
  const [name,rename]=useState(start.name),[graph,set]=useState(start.graph),[answers,reply]=useState<string[]>([]),[result,show]=useState<z.infer<typeof trial>|null>(null)
+ useUnsaved(name!==start.name||graph!==start.graph)
  const [listed,list]=useState(false),[picked,pick]=useState('start'),[past,keep]=useState<Graph[]>([])
  const wide=useWide(),drawing=drawable&&wide&&!listed
  // Before painting, so the page never shows squeezed beside the menu first.
@@ -85,13 +88,13 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  const checks=steps.flatMap(s=>s.type==='condition'&&s.test==='field'&&s.field?[{key:s.field+':'+s.value,field:s.field,value:s.value}]:[]).filter((c,i,all)=>all.findIndex(x=>x.field===c.field)===i)
  const run=async(said:string[])=>{const r=await test(graph,said,Object.fromEntries(checks.filter(c=>fits[c.key]!==false).map(c=>[c.field!,c.value||'Example'])));if(r){reply(said);show(r)}}
  const asked=result?.end==='asking'?steps[(result.trace.at(-1)?.step??1)-1]:undefined
- const starts=trigger.type==='schedule'?`${trigger.days?.length===7?'Every day':'Every '+(trigger.days?.map(d=>weekdays[d-1]).join(', ')||'…')} at ${hourName(trigger.hour??0)}`:trigger.type==='created'?'A lead is added':trigger.type==='due'?'A follow-up is due':trigger.type==='tag'?`The tag “${trigger.tag||'…'}” is added`:trigger.type==='stage'?'A lead reaches '+(config.stages.find(s=>s.id===trigger.stage)?.name??'a stage'):trigger.keyword?.trim()?`A customer writes “${trigger.keyword.trim()}”`:'A customer writes'
+ const starts=trigger.type==='schedule'?trigger.days?.length===7?fill('Every day at *',hourName(trigger.hour??0)):fill('Every * at *',trigger.days?.map(d=>say(weekdays[d-1])).join(', ')||'…',hourName(trigger.hour??0)):trigger.type==='created'?say('A lead is added'):trigger.type==='due'?say('A follow-up is due'):trigger.type==='tag'?fill('The tag “*” is added',trigger.tag||'…'):trigger.type==='stage'?(name=>name?fill('A lead reaches *',name):say('A lead reaches a stage'))(config.stages.find(s=>s.id===trigger.stage)?.name):trigger.keyword?.trim()?fill('A customer writes “*”',trigger.keyword.trim()):say('A customer writes')
  const title=<Field label="Automation name" maxLength={80} editable={!busy} value={name} onChangeText={rename}/>
- const notes=issues.slice(0,5).map(p=><Muted key={p}>{p}</Muted>)
+ const notes=issues.slice(0,5).map(p=><Muted key={p}>{p.split(': ').map(x=>say(x)).join(': ')}</Muted>)
  const trying=<Card><Heading>Try it</Heading><Muted>This shows the path with a sample customer. Nothing is sent or saved.</Muted>
- {checks.map(c=>{const f=config.fields.find(x=>x.id===c.field),name=`${f?.label??'Field'} ${c.value?'is '+(c.value==='true'&&f?.kind==='checkbox'?'ticked':c.value):'is filled in'}`;return <Row key={c.key}><Muted>{name}</Muted>{([['Yes',true],['No',false]] as const).map(([label,on])=><Tap key={label} label={label} hint={`Try with ${name}: ${label}`} selected={(fits[c.key]!==false)===on} disabled={busy} press={()=>{fit({...fits,[c.key]:on});show(null);reply([])}}/>)}</Row>})}
+ {checks.map(c=>{const f=config.fields.find(x=>x.id===c.field),field_=f?.label??say('Field'),name=c.value?fill('* is *',field_,c.value==='true'&&f?.kind==='checkbox'?say('Ticked').toLowerCase():c.value):fill('* is filled in',field_);return <Row key={c.key}><Muted raw>{name}</Muted>{([['Yes',true],['No',false]] as const).map(([label,on])=><Tap key={label} label={label} hint={fill('Try with *: *',name,say(label))} selected={(fits[c.key]!==false)===on} disabled={busy} press={()=>{fit({...fits,[c.key]:on});show(null);reply([])}}/>)}</Row>})}
  <Row><Tap label={result?'Start over':'Run test'} disabled={busy||!!issues.length} press={()=>void run([])}/></Row>
- {result?.trace.map((t,i)=><Body key={i}>{t.type==='answer'?'Customer: '+t.text:t.type==='retry'?'Asks again':`${t.step}. ${stepNames[t.type as Step['type']]??t.type}${t.text?': '+t.text:''}`}</Body>)}
+ {result?.trace.map((t,i)=><Body raw key={i}>{t.type==='answer'?fill('Customer: *',t.text??''):t.type==='retry'?say('Asks again'):`${t.step}. ${say(stepNames[t.type as Step['type']]??t.type)}${t.text?': '+t.text:''}`}</Body>)}
  {result&&<Pill label={endings[result.end]??result.end}/>}
  {asked?.type==='ask'&&<Row>{asked.options.map(o=><Tap raw key={o.label} label={o.label} hint={'Test answer '+o.label} disabled={busy} press={()=>void run([...answers,o.label])}/>)}<Tap tone="quiet" label="Something else" disabled={busy} press={()=>void run([...answers,'?'])}/></Row>}</Card>
  const saving=<Tap tone="primary" label="Save automation" disabled={busy||!name.trim()||!!issues.length} press={()=>void save(name.trim(),graph)}/>
@@ -101,17 +104,17 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  if(drawing){
    const drawn=placed(graph)?graph:tidy(graph),i=steps.findIndex(s=>s.id===picked)
    return <>
-   {!!problem&&<Notice>{problem}</Notice>}
+   {!!problem&&<Told>{problem}</Told>}
    <View style={{flexDirection:'row',gap:16,alignItems:'flex-start'}}><FlowCanvas graph={drawn} set={draw} picked={picked} pick={pick} about={s=>about(s,config,templates,agents)} starts={starts} types={types} busy={busy} visited={new Set((result?.trace??[]).map(t=>steps[t.step-1]?.id).filter(Boolean))}/>
    <View style={{width:320,gap:14}}>{i<0?<Card><Heading>Start</Heading>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>:
      <Card key={picked}><Row between><Heading>{`Step ${i+1} · ${stepNames[steps[i].type]}`}</Heading><Tap tone="danger" label="Remove" hint={`Remove step ${i+1}`} disabled={busy} press={()=>{draw(remove(graph,picked));pick('start')}}/></Row>{!seen.has(picked)&&<Notice tone="warn">Nothing leads to this step yet. Drag from the dot of another step to this one.</Notice>}{form(i)}</Card>}
    {notes}{trying}</View></View></>
  }
  return <>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  <Card>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>
- {steps.map((s,i)=><Card key={s.id}><Row between><Heading>{`Step ${i+1} · ${stepNames[s.type]}`}</Heading><View style={{flexDirection:'row'}}><IconTap icon="up" label={`Move step ${i+1} up`} tint={color.muted} disabled={busy||!i} press={()=>swap(i,i-1)}/><IconTap icon="down" label={`Move step ${i+1} down`} tint={color.muted} disabled={busy||i===steps.length-1} press={()=>swap(i,i+1)}/><IconTap icon="bin" label={`Remove step ${i+1}`} tint={color.muted} disabled={busy} press={()=>change({...graph,steps:without(steps,s.id)})}/></View></Row>
+ {steps.map((s,i)=><Card key={s.id}><Row between><Heading>{`Step ${i+1} · ${stepNames[s.type]}`}</Heading><View style={{flexDirection:'row'}}><IconTap icon="up" label={`Move step ${i+1} up`} tint={color.muted} disabled={busy||!i} press={()=>swap(i,i-1)}/><IconTap icon="down" label={`Move step ${i+1} down`} tint={color.muted} disabled={busy||i===steps.length-1} press={()=>swap(i,i+1)}/><IconTap icon="bin" label={`Remove step ${i+1}`} tint={color.muted} disabled={busy} press={()=>change(remove(graph,s.id))}/></View></Row>
  {!seen.has(s.id)&&<Muted>Nothing leads to this step, so it never runs.</Muted>}{form(i)}</Card>)}
- {steps.length<30&&<Card><Heading>Add a step</Heading><Row>{types.map(t=><Tap key={t} label={stepNames[t]} hint={'Add step '+stepNames[t]} disabled={busy} press={()=>change({...graph,steps:[...steps,fresh(t,stepId(steps))]})}/>)}</Row></Card>}
+ {steps.length<30&&<Card><Heading>Add a step</Heading><Row>{types.map(t=><Tap key={t} label={stepNames[t]} hint={'Add step '+say(stepNames[t])} disabled={busy} press={()=>change({...graph,steps:[...steps,fresh(t,stepId(steps))]})}/>)}</Row></Card>}
  {notes}{trying}{saving}</>
 }

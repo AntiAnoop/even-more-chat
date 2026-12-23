@@ -32,9 +32,12 @@
 | K-027 | Low | Open | PDF files keep their own document details, such as the author. Photos are cleaned |
 | K-028 | Medium | Open | No phone push notifications: they need the hosted app and a push service. Notifications inside the app work (migration 049) |
 | K-029 | High | Closed | Usage, Meta ads and unconfirmed messages failed on real Supabase: the functions were marked stable but take a row lock, and PostgREST runs those read-only. Fixed in migration 045. The demo and all database tests now apply the same rule |
-| K-030 | Medium | Open | Hindi was written by an AI and not checked by a native speaker. It covers every page and date except the operator's approval pages |
+| K-030 | Medium | Open | Hindi was written by an AI and not checked by a native speaker. It covers every page and date except the operator's approval pages, the public web pages and example texts that become the owner's own |
 | K-031 | Low | Open | A scheduled automation covers at most 200 leads a day, newest first, and is skipped if the worker is down for more than three hours. Rights per person cover seeing every lead, export and campaigns; everything else follows the role |
 | K-032 | Low | Open | The chat list reads every chat of a workspace each time: about 0.2 s with 5,000 chats and 0.8 s with 20,000, measured on the embedded database. Keep running totals per chat before a workspace grows past that |
-| K-033 | Medium | Open | The content security policy in `web/index.html` names the local servers. Hosting must put its own server address there, and send `frame-ancestors 'none'` as a real header, because a page cannot set that itself |
+| K-033 | Medium | Closed | A build for a real server writes its own address into the content security policy (`web/site.ts`), and Caddy sends `frame-ancestors 'none'` as a header |
+| K-036 | High | Open | After a restore, messages that were waiting in the backup would be sent, although some may have left before. Harmless with the practice provider. A live connection needs a hold on every restored message, and a way to reapply later STOPs and erasures |
+| K-037 | Medium | Open | Backups stay on the server until somebody copies them. An automatic copy to an independent place needs the owner's choice of place |
+| K-038 | Low | Open | Webhook secrets are readable for whoever can read the private schema, so also in a backup. Move them to a vault before live use |
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.

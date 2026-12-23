@@ -1,0 +1,66 @@
+# Runs the CRM on one server. Steps are in docs/LAUNCH.md. It stays in practice mode: nothing here can reach WhatsApp.
+name: crm
+x-careful: &careful
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+services:
+  web:
+    <<: *careful
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: web
+      args: &public
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:?}
+        VITE_APP_NAME: ${VITE_APP_NAME:?}
+        VITE_BUSINESS_NAME: ${VITE_BUSINESS_NAME:?}
+        VITE_BUSINESS_ADDRESS: ${VITE_BUSINESS_ADDRESS:-}
+        VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:?}
+        VITE_LEGAL_REVIEWED_ON: ${VITE_LEGAL_REVIEWED_ON:-}
+    environment: {SITE_ADDRESS: "${SITE_ADDRESS:?}"}
+    cap_add: [NET_BIND_SERVICE]
+    ports: ["80:80", "443:443"]
+    volumes: ["certificates:/data", "caddy:/config"]
+    mem_limit: 128m
+    pids_limit: 100
+  worker:
+    <<: *careful
+    build: {context: .., dockerfile: infra/Dockerfile, target: worker, args: *public}
+    environment:
+      PROVIDER_MODE: fake
+      DATABASE_URL_FILE: /run/secrets/worker_database_url
+      DATABASE_CA_FILE: /run/secrets/database_ca
+    secrets: [worker_database_url, database_ca]
+    healthcheck:
+      # Trouble with a backup is reported on /healthz, but it is not the worker's fault.
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/healthz').then(r=>r.text()).then(t=>process.exit(t.includes('worker')?1:0),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+    mem_limit: 256m
+    pids_limit: 100
+  backup:
+    <<: *careful
+    build: {context: .., dockerfile: infra/Dockerfile, target: backup, args: *public}
+    environment:
+      PGHOST: ${DATABASE_HOST:?}
+      PGPORT: ${DATABASE_PORT:-5432}
+      PGDATABASE: postgres
+      PGUSER: ${BACKUP_DATABASE_USER:-crm_backup}
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /run/secrets/database_ca
+      BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:?}
+    secrets: [backup_database_password, database_ca]
+    volumes: ["./backups:/backups"]
+    tmpfs: ["/tmp:size=16m"]
+    mem_limit: 256m
+    pids_limit: 100
+secrets:
+  worker_database_url: {file: ./secrets/worker_database_url}
+  backup_database_password: {file: ./secrets/backup_database_password}
+  database_ca: {file: ./secrets/database_ca}
+volumes: {certificates: {}, caddy: {}}

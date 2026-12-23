@@ -4,6 +4,7 @@ import {useLoad,useAction,type Session} from './data'
 import {View} from 'react-native'
 import Icon from './Icon'
 import {Body,Card,Empty,Field,Item,Muted,Notice,Row,Switch,Tap,color,when} from './ui'
+import {Told} from './Shell'
 import {say} from './say'
 
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1)
@@ -23,7 +24,7 @@ export default function Team({client,workspace,denied,invites}:Props & {invites:
  const send=(fn:string,args:Record<string,unknown>)=>void act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()}).then(list.reload)
  return <>
  <Muted>Agents see their own leads. Managers can update leads for their team. Analysts can only read them. Open a person to change what they may do.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {list.failed?<Notice>Could not load members. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.people.length?<Empty title="No members yet" help="Invite an agent below."/>:
  <Card style={{padding:0,paddingVertical:8,gap:0,overflow:'hidden'}}>{list.data.people.map(m=><Editor may={list.data?.may[m.member_id]} key={m.member_id+m.member_role+m.team_name} person={m} send={send} busy={busy}/>)}</Card>}
  {invites}</>

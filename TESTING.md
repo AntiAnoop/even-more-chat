@@ -12,9 +12,10 @@ Never claim an unrun test passed. Canonical criteria are in docs/BUILD_BRIEF.md 
 | `node tests/scale.mjs 5000` | Times the main screens with that many leads and 15 times as many messages. Run by hand after changing a list or report | Nothing |
 | `npm run demo` | Try the signed-in app by hand with made-up accounts. No Docker | Ports 5173 and 54321 free |
 | `npx expo export --platform android --platform ios` | Mobile bundles only, not a device test | Installed packages |
-| `bash tests/phone.sh` | The Android test app on an emulator. GitHub runs it on `phone/…` branches | Android SDK on Linux and crm-test.apk |
+| `bash tests/phone.sh` | The Android test app on an emulator: first alone in airplane mode, including a large photo, then with the demo on a computer. GitHub runs it on `phone/…` branches | Android SDK on Linux and crm-test-all.apk |
 | `node tests/local-auth.mjs` | Real local Supabase login, roles, inbox, revocation and account recovery | Docker and LOCAL_ANON_KEY; runs in CI |
 | `node --test tests/at-once.mjs` | Many people and workers at the same moment, connections cut half way, a workspace closing, and in CI a backup taken meanwhile and restored | A PostgreSQL 17 server on this computer (`AT_ONCE_URL`); runs in CI. It makes and removes its own databases |
+| `node tests/launch/rehearsal.mjs` | The server package on a throw-away machine: HTTPS sign-up, outages, encrypted backup, restore into an empty project | CI only |
 | `bash tests/capacity-ci.sh` | Quota under parallel PostgreSQL sessions | CI only |
 | `npm run fake:ingest`, `fake:worker`, `fake:reply` | Command-line simulator | Port 4782 free |
 | `npm run fake:dispatch` | Simulated sending for signed-in replies | Local Supabase stack running |

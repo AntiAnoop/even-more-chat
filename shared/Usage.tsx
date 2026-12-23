@@ -5,6 +5,7 @@ import Unconfirmed from './Unconfirmed'
 import {requestId} from './crm'
 import {useAction,useLoad,type Session} from './data'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,color} from './ui'
+import {Told} from './Shell'
 import {fill,say,when} from './say'
 
 const amount=z.number().int().nonnegative()
@@ -35,7 +36,7 @@ export default function Usage(session:Session & {denied:()=>void}){
    page.reload();return done
  }
  return <><Muted>Practice mode: nothing is sent to WhatsApp. The CRM is free, and so is a higher limit.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {page.failed?<Notice>Could not load usage. Refresh to check your access.</Notice>:!u?<Muted>Loading…</Muted>:<>
  {u.meters.map(m=><MeterCard key={m.resource} m={m} reset={`${say('Starts again at midnight UTC. In your time zone:')} ${u.resets} (${u.zone})`} campaigns={u.campaigns} busy={busy} ask={ask}/>)}
  <Card><Heading>Other limits</Heading>{u.counts.filter(c=>counted[c.name]).map(c=><Row key={c.name} between><Body>{counted[c.name]}</Body><Muted>{amountOf(c)}</Muted></Row>)}</Card></>}
@@ -58,5 +59,5 @@ function MeterCard({m,reset,campaigns,busy,ask}:{m:Meter,reset:string,campaigns:
  {m.limit!==null&&m.highest&&<Muted>This is the highest limit available now.</Muted>}
  {can&&(open?<><Field label="Why do you need more?" placeholder="Do not include customer details" maxLength={300} multiline editable={!busy} value={reason} onChangeText={text=>write(text.replace(/\s*\n\s*/g,' '))}/>
  <Row><Tap tone="primary" label="Send request" disabled={busy||!reason.trim()} press={()=>void send()}/><Tap label="Cancel" disabled={busy} press={()=>show(false)}/></Row></>:
- <Row><Tap label="Ask for more" hint={'Ask for more: '+name} disabled={busy} press={()=>{request.current=requestId();show(true)}}/></Row>)}</Card>
+ <Row><Tap label="Ask for more" hint={'Ask for more: '+say(name)} disabled={busy} press={()=>{request.current=requestId();show(true)}}/></Row>)}</Card>
 }

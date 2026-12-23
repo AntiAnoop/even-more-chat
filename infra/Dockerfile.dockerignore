@@ -1,0 +1,15 @@
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!tsconfig.json
+!shared
+!server
+!web
+!infra
+infra/.env
+infra/secrets
+infra/backups
+**/node_modules
+**/.env*

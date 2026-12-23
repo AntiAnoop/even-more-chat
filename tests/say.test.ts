@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {fill,say,sayName,speak,when} from '../shared/say.ts'
+import {fill,say,sayAs,sayEvent,sayName,speak,when} from '../shared/say.ts'
 import {hindi} from '../shared/hindi.ts'
 import {settings} from '../shared/hindi-settings.ts'
 import {presets} from '../shared/crm.ts'
@@ -18,6 +18,20 @@ test('English is untouched, and Hindi falls back to English',()=>{
    assert.equal(sayName('Open lead $& Mira'),'$& Mira की लीड खोलें');assert.equal(say('Open lead Mira'),'Open lead Mira')
  }finally{speak('en')}
 })
+test('sentences with names inside keep the names',()=>{
+ assert.equal(fill('Type * to confirm','A * B'),'Type A * B to confirm');assert.equal(sayEvent('Deal added: Open'),'Deal added: Open')
+ speak('hi')
+ try{
+   assert.equal(fill('Type * to confirm','A * B'),'पक्का करने के लिए A * B लिखें');assert.equal(fill('Every * at *','Mon','10 am'),'हर Mon को 10 am पर')
+   assert.equal(sayName('Move Mira to $& New'),'Mira को $& New में ले जाएँ');assert.equal(sayName('Edit deal Hostel'),'सौदा Hostel बदलें');assert.equal(sayName('Step 12 moves to 5 star'),'चरण 12 लीड को 5 star में ले जाए')
+   // Somebody's own words stay, even when they are words of the app.
+   assert.equal(sayEvent('Deal added: Open · Done'),'सौदा जोड़ा: Open · Done');assert.equal(sayEvent('New → Won'),'New → Won')
+   assert.equal(sayEvent('Template not sent: the lead has no phone number'),'टेम्पलेट नहीं भेजा गया: लीड का फ़ोन नंबर नहीं है')
+   assert.equal(sayEvent('Merged with duplicate: Mira\nIt also had: Stage: Visit; Another agent'),'डुप्लिकेट लीड मिलाई: Mira\nउसमें यह भी था: चरण: Visit; दूसरा एजेंट')
+   assert.equal(say('Cancelled'),'Cancelled');assert.equal(sayAs('Cancelled','Cancelled state'),'रद्द')
+ }finally{speak('en')}
+ assert.equal(sayAs('Cancelled','Cancelled state'),'Cancelled')
+})
 test('dates follow the chosen language, inside sentences too',()=>{
  const day=()=>when('2026-12-05T06:00:00Z',{day:'numeric',month:'long',timeZone:'Asia/Kolkata'})
  assert.equal(fill('Expected *','$& 5 Dec'),'Expected $& 5 Dec')
@@ -33,9 +47,12 @@ test('every translation keeps its numbers, and none is a stage name',()=>{
  const daily=readFileSync('shared/hindi.ts','utf8').replace(/\.\.\.settings,/,'').split('\n').slice(1).join('\n').replace('export const hindi:Record<string,string>=','(')+')',own=eval(daily.slice(daily.indexOf('({'))) as object
  for(const k of Object.keys(settings))assert.ok(!Object.hasOwn(own,k),'twice: '+k)
  // A translation nobody uses is usually one whose English text changed.
- const code=readdirSync('shared').filter(f=>/\.tsx?$/.test(f)&&!f.startsWith('hindi')).map(f=>readFileSync('shared/'+f,'utf8')).join('\n').replace(/\\'/g,"'").replace(/&apos;/g,"'")
- // History is written by the database, in small letters.
+ const code=readdirSync('shared').filter(f=>/\.tsx?$/.test(f)&&!f.startsWith('hindi')).map(f=>readFileSync('shared/'+f,'utf8')).concat(readFileSync('mobile/Inside.tsx','utf8')).join('\n').replace(/\\'/g,"'").replace(/&apos;/g,"'")
+ // The database writes history in small letters, and a lead's activity and reasons in whole sentences: 'Deal added: ', 'Template not sent: ' and a reason.
  const events=readdirSync('supabase/migrations').map(f=>readFileSync('supabase/migrations/'+f,'utf8')).join('\n')
- const lost=Object.keys(hindi).filter(k=>!/[#*]/.test(k)&&!code.includes(k)&&!events.includes("'"+k[0].toLowerCase()+k.slice(1))&&!k.startsWith('You are the ')&&!k.includes(' · '))
+ const written=(k:string)=>["'","E'\\n",'not sent: '].some(before=>events.includes(before+k.replace(/'/g,"''")))
+ // Three kinds of history are put together from parts in SQL, so the whole sentence is not in it.
+ const joined=(k:string)=>/^Higher daily (message|automation) limit (requested|declined by operator)$|^Webhook (removed|turned on|turned off)$/.test(k)
+ const lost=Object.keys(hindi).filter(k=>!/[#*]/.test(k)&&!code.includes(k)&&!joined(k)&&!written(k)&&!written(k[0].toLowerCase()+k.slice(1))&&!k.startsWith('You are the ')&&!k.includes(' · '))
  assert.deepEqual(lost,[])
 })

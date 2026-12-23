@@ -7,6 +7,8 @@ import {requestId} from './crm'
 import {amountOf,goodDate,rupees} from './deal'
 import {fill,when} from './say'
 import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
+import {useUnsaved} from './leave'
+import {Told} from './Shell'
 
 const deals=z.array(z.object({id:z.uuid(),title:z.string(),amount:z.number().nullable(),state:z.enum(['open','won','lost']),expected:z.string().nullable(),version:z.number()}))
 type Deal=z.infer<typeof deals>[number]
@@ -19,7 +21,7 @@ export default function Deals({client,workspace,lead,writer,denied,changed}:Pick
  const close=(d:Deal,result:Deal['state'])=>void run('close_deal',{deal:d.id,expected:d.version,result})
  const open=(list.data??[]).filter(d=>d.state==='open'),sum=open.reduce((n,d)=>n+(d.amount??0),0)
  return <Card><Row between><Heading>Deals</Heading>{sum>0&&<Muted>{rupees(sum)+' open'}</Muted>}</Row>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {list.failed?<><Notice>Could not load deals.</Notice><Row><Tap label="Try again" hint="Load deals again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length&&<Muted>No deals yet. Add one for each thing this person may buy.</Muted>}
  {list.data.map(d=>editing===d.id?<Form key={d.id+d.version} deal={d} busy={busy} close={()=>edit('')} save={async v=>{if(await run('save_deal',{deal:d.id,expected:d.version,...v}))edit('')}}/>:<View key={d.id} style={{gap:6}}>
@@ -30,6 +32,7 @@ export default function Deals({client,workspace,lead,writer,denied,changed}:Pick
 type Values={label:string,rupees:number|null,due:string|null}
 function Form({deal,busy,close,save}:{deal?:Deal,busy:boolean,close:()=>void,save:(v:Values,id:string)=>Promise<void>}){
  const [title,name]=useState(deal?.title??''),[amount,price]=useState(deal?.amount?.toString()??''),[date,by]=useState(deal?.expected??'')
+ useUnsaved(title!==(deal?.title??'')||amount!==(deal?.amount?.toString()??'')||date!==(deal?.expected??''))
  // The same number is used again when the answer to a new deal is lost.
  const id=useRef(requestId()),value=amountOf(amount),wrong=!!date.trim()&&!goodDate(date.trim())
  return <View style={{gap:8}}><Field label="Deal name" placeholder="BBA admission" maxLength={100} editable={!busy} value={title} onChangeText={name}/>

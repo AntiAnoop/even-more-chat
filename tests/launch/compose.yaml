@@ -1,0 +1,9 @@
+# Only for the rehearsal: the database is a local Supabase on the same machine, and Caddy also plays its public address.
+services:
+  web:
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["../tests/launch/api.caddy:/etc/caddy/extra/api.caddy:ro"]
+  worker:
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  backup:
+    extra_hosts: ["host.docker.internal:host-gateway"]

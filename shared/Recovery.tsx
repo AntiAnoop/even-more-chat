@@ -3,6 +3,7 @@ import {Platform,Text} from 'react-native'
 import {createClient,isAuthRetryableFetchError,type SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap,color} from './ui'
+import {say} from './say'
 import {requestId} from './crm'
 import {useAction,useLoad} from './data'
 import {saveFile} from './files'
@@ -11,8 +12,8 @@ const SIX=/^\d{6}$/
 const byHand='Without your password, or without both your authenticator and a recovery code, the app cannot let you in. Someone would have to check who you are by hand, and that is not built yet.'
 // The e-mail code opens a session of its own, in memory only. It never reaches the app's client, so it cannot
 // open workspace data or be written to the phone's secure storage. It ends when the password is changed or the screen closes.
-export function ResetPassword({server,publicKey,start,back,done}:{server:string,publicKey:string,start:string,back:()=>void,done:(email:string)=>void}){
- const [client]=useState(()=>createClient(server,publicKey,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:false,storageKey:'crm-password-reset'}}))
+export function ResetPassword({server,carry,publicKey,start,back,done}:{server:string,carry?:typeof fetch,publicKey:string,start:string,back:()=>void,done:(email:string)=>void}){
+ const [client]=useState(()=>createClient(server,publicKey,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:false,storageKey:'crm-password-reset'},...carry?{global:{fetch:carry}}:{}}))
  const [email,setEmail]=useState(start.trim()),[sent,setSent]=useState(false),[opened,setOpened]=useState(false)
  const [code,setCode]=useState(''),[password,setPassword]=useState('')
  const [factor,setFactor]=useState(''),[pin,setPin]=useState('')
@@ -75,7 +76,7 @@ export function ResetPassword({server,publicKey,start,back,done}:{server:string,
  <Muted>At least 8 characters. You will be signed out on every device.</Muted>
  {!!factor&&<><Body>This account uses two-step verification. Enter the code from your authenticator app too.</Body>
  <Field label="Authenticator code" placeholder="Six-digit code" keyboardType="number-pad" secureTextEntry maxLength={6} editable={!busy} value={pin} onChangeText={setPin}/>
- <Muted>{'A recovery code does not work here, because it needs your password. '+byHand}</Muted></>}
+ <Muted>{say('A recovery code does not work here, because it needs your password.')+' '+say(byHand)}</Muted></>}
  <Tap tone="primary" label="Change password" disabled={busy||password.length<8||(!opened&&!SIX.test(code))||(!!factor&&!SIX.test(pin))} press={()=>void run(finish)}/>
  {!opened&&<Tap label="Send a new code" disabled={busy} press={()=>void run(send)}/>}</>}
  <Tap tone="quiet" label="Back to sign in" disabled={busy} press={back}/></Card>
