@@ -51,6 +51,13 @@ grant select,insert,update,delete on all tables in schema public,crm_fake to crm
 revoke all on crm_fake.operators,crm_fake.operator_log,public.recovery_codes,public.recovery_tries from crm_worker;
 revoke all on all functions in schema crm_fake from public,anon,authenticated;
 grant execute on all functions in schema crm_fake to crm_worker;
+-- The only functions outside that schema that its jobs call with their own rights.
+do $$ declare f regprocedure; begin
+ for f in select p.oid::regprocedure from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public' and p.proname in ('consent_state','stable_id','valid_details') loop
+  execute format('grant execute on function %s to crm_worker',f);
+ end loop;
+end $$;
 grant usage on all sequences in schema public,crm_fake to crm_worker;
 -- Deleting a closed workspace also removes its operator history, which the worker cannot touch by itself.
 alter function crm_fake.delete_closed() security definer;
