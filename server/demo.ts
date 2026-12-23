@@ -78,7 +78,7 @@ async function read(req:IncomingMessage){
 // Only the filters used by the app: eq, order, offset and limit.
 async function table(tx:Transaction,name:string,url:URL){
  if(!ident.test(name))throw Error('Unsupported table')
- if(name==='tenants')return (await tx.query(`select t.id,t.name,t.activation,(select json_agg(json_build_object('role',m.role)) from public.memberships m
+ if(name==='tenants')return (await tx.query(`select t.id,t.name,t.activation,(select json_agg(json_build_object('role',m.role,'sees_all',m.sees_all,'may_export',m.may_export,'may_campaign',m.may_campaign)) from public.memberships m
    where m.tenant_id=t.id and m.user_id=auth.uid()) memberships from public.tenants t order by t.name`)).rows
  const args:unknown[]=[],where:string[]=[]
  let order='',offset=0,limit=100

@@ -21,7 +21,7 @@ await withDemo(async({demo,people,enter,open,shot})=>{
  for(const [step,mark] of [['Set your pipeline and fields, to do','Pipeline and fields'],['Invite your team, done','Team'],['Get a message template approved, to do','Templates'],['Turn on an automation, to do','Automations']]){await owner.click(step);await page.getByRole('heading',{name:mark,exact:true}).waitFor();await owner.click('Back to More');await owner.click('Home');await see(owner,'Get started')}
  await owner.click('Get your workspace approved, to do');await button(owner,'Request activation').waitFor();await owner.click('Home')
  // Asking for more.
- await owner.click('See usage');await see(owner,'0 used today · 0 on hold');await see(owner,'Limit: 50 a day. Starts again at midnight UTC, which is 5:30 am in your time zone (Asia/Kolkata).');await see(owner,'0 of 10 MB')
+ await owner.click('See usage');await see(owner,'0 used today · 0 on hold');await see(owner,'Limit: 50 a day. Starts again at midnight UTC. In your time zone: 5:30 am (Asia/Kolkata)');await see(owner,'0 of 10 MB')
  await owner.fits();await tall(owner);await shot(page,'usage-phone');await owner.click('Ask for more: Messages');assert.equal(await button(owner,'Send request').isEnabled(),false)
  await page.getByLabel('Why do you need more?').fill('Admissions week');await owner.fits();await shot(page,'usage-ask-phone');await owner.click('Send request')
  await see(owner,'Waiting for an answer');assert.equal(await button(owner,'Ask for more: Messages').count(),0)

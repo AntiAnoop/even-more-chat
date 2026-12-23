@@ -31,7 +31,7 @@ export default function Templates({client,workspace,denied}:Scope){
  <Card><Heading>Start from an example</Heading><Row>{Object.entries(starters).map(([label,s])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open({...blank,...s})}/>)}</Row></Card>
  {!list.data.length&&<Empty icon="templates" title="No templates yet" help="Write one or start from an example."/>}
  {list.data.map(t=><Card key={t.id}><Row between><Heading raw>{t.name}</Heading><Pill tone={status[t.state][1]} label={status[t.state][0]}/></Row>
- <Muted>{t.category+' · '+(languages.find(l=>l[0]===t.language)?.[1]??t.language)}</Muted><Framed client={client} workspace={workspace} of={t} ask={t.name}><Body raw>{t.body}</Body></Framed><Buttons list={t.buttons}/>{!!t.reason&&<Notice>{t.reason}</Notice>}
+ <Muted>{(t.category==='marketing'?'Marketing':'Utility')+' · '+(languages.find(l=>l[0]===t.language)?.[1]??t.language)}</Muted><Framed client={client} workspace={workspace} of={t} ask={t.name}><Body raw>{t.body}</Body></Framed><Buttons list={t.buttons}/>{!!t.reason&&<Notice>{t.reason}</Notice>}
  <Row>{t.state==='draft'&&<><Tap tone="primary" label="Submit for review" hint={'Submit '+t.name} disabled={busy||t.variables.some(v=>!t.samples[v]?.trim())} press={()=>void send('submit_template',{template:t.id,expected:t.version})}/><Tap label="Edit" hint={'Edit '+t.name} disabled={busy} press={()=>edit({id:t.id,version:t.version,draft:t})}/></>}
  {t.state!=='draft'&&<Tap label="Copy as new draft" hint={'Copy '+t.name} disabled={busy} press={()=>open(t)}/>}</Row></Card>)}</>}</>
 }

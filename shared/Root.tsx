@@ -18,7 +18,7 @@ import Operator,{OperatorButton,Review,StatePill,states} from './Operator'
 import {restoreSaved,type Vault} from './restore'
 const server='http://127.0.0.1:54321'
 type Props={publicKey?:string,vault?:Vault}
-const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(states),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst'])}))}))
+const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(states),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst']),sees_all:z.boolean().default(false),may_export:z.boolean().default(true),may_campaign:z.boolean().default(true)}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
 export default function Root({publicKey,vault}:Props){
  const [demo,show]=useState(false),scheme=useColorScheme()
@@ -74,7 +74,7 @@ function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()
    if(ticket!==generation.current)return
    requireStep(z.boolean().parse(gate.data))
    if(gate.data){setRows([]);select('');return}
-   const {data,error}=await client.from('tenants').select('id,name,activation,memberships(role)').order('name')
+   const {data,error}=await client.from('tenants').select('id,name,activation,memberships(role,sees_all,may_export,may_campaign)').order('name')
    if(error)throw error
    const list=schema.parse(data)
    const active=list.find(r=>r.id===id)
@@ -213,7 +213,8 @@ function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()
  const touched=()=>{lastActivity.current=Date.now()}
  const covered=hidden||checking
  if(user&&current&&!stepUp&&!idle&&!offline){
-   const role=current.memberships[0]?.role??'analyst'
+   const role=current.memberships[0]?.role??'analyst',rights=current.memberships[0]
+   const without=[...rights?.may_export===false?['Import and export']:[],...rights?.may_campaign===false?['Campaigns','Templates','Automations']:[]]
    const invites=<>
    <Card><Heading>Invite an agent</Heading><Muted>Up to 20 invitations per 10 minutes. No email is sent. Share the code yourself.</Muted>
    <Field label="Agent email" editable={!busy} autoCapitalize="none" keyboardType="email-address" value={recipient} onChangeText={address}/>
@@ -243,7 +244,7 @@ function Workspace({publicKey,vault,demo,talk}:Props & {publicKey:string,demo:()
    // Hidden work stays in memory but is not drawn, and its timers stop.
    return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
    {covered&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:24,backgroundColor:color.page}}><Muted>{checking&&foreground?'Checking your access…':'Workspace hidden.'}</Muted></View>}
-   <Activity mode={covered?'hidden':'visible'}><Access key={selected+'-'+role} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/></Activity>
+   <Activity mode={covered?'hidden':'visible'}><Access key={[selected,role,rights?.sees_all,...without].join('-')} without={without} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/></Activity>
    </View>
  }
  const leave=()=>{operate(false);void run(()=>refresh(''))}
