@@ -9,9 +9,9 @@ export function readPdf(bytes:Uint8Array,limit=5000):Promise<Result>{
  const until=Date.now()+limit
  if(typeof Worker!=='function')return pdfText(bytes,until)
  return new Promise(done=>{
-   const own=import.meta.url,thread=new Worker(new URL('./pdf-thread.'+(own.endsWith('.ts')?'ts':'mjs'),own),{workerData:{bytes,until},env:{},resourceLimits:{maxOldGenerationSizeMb:256},stdout:true,stderr:true})
+   const own=import.meta.url,thread=new Worker(new URL('./pdf-thread.'+(own.endsWith('.ts')?'ts':'mjs'),own),{workerData:{bytes,until},env:{},resourceLimits:{maxOldGenerationSizeMb:48,maxYoungGenerationSizeMb:4},stdout:true,stderr:true})
    const end=(result:Result)=>{clearTimeout(timer);void thread.terminate();done(result)},timer=setTimeout(()=>end({problem:'slow'}),limit)
-   thread.once('message',end);thread.once('error',()=>end({problem:'damaged'}));thread.once('exit',()=>end({problem:'damaged'}))
+   thread.once('message',end);thread.once('error',(e:Error & {code?:string})=>end({problem:e.code==='ERR_WORKER_OUT_OF_MEMORY'?'large':'damaged'}));thread.once('exit',()=>end({problem:'damaged'}))
  })
 }
 // One PDF in a round, the longest waiting first, workspaces in turn.

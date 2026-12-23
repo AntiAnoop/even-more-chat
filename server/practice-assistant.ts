@@ -45,7 +45,7 @@ const kinds:[RegExp,RegExp,RegExp|null][]=[
  [/\bhow (?:much|many|long)\b|\bkitn[aie]\b|कितन/,/\bhow (?:much|many|long)\b|\bkitn[aie]\b|कितन/,/\d/],
  [/\bhow\b(?! (?:much|many|long))|\bkaise\b|कैसे/,/\bhow\b|\bcan\b|\bkaise\b|\bprocess\b|\bsteps?\b|कैसे/,null]]
 // A question about the person's own case is not answered by a rule for everybody.
-const own=/\b(?:my|mera|meri|mere)\b (?:[a-z]+ ){0,2}(?:order|parcel|package|delivery|payment|refund|application|result|fees?|admission|seat|documents?|certificate|marks?|account|status|form)\b|(?:मेरा|मेरी|मेरे) (?:\S+ ){0,2}(?:ऑर्डर|आर्डर|पार्सल|भुगतान|पेमेंट|रिफंड|आवेदन|रिजल्ट|फीस|एडमिशन|डिलीवरी|फॉर्म|सीट)/u
+const own=/\b(?:my|mera|meri|mere)\b(?! (?:son|daughter|child|kid|brother|sister|wife|husband|friend|parents|father|mother|city|area|size|budget|beta|beti|bhai|behen|dost)\b)|(?<![\p{L}\p{M}])(?:मेरा|मेरी|मेरे)(?! (?:बेटा|बेटी|बेटे|भाई|बहन|दोस्त|शहर|साइज|बजट))/u
 const clock=/\d ?(?:am|pm|a\.m|p\.m|baje|बजे)|\d:\d\d/,money=/₹|\brs\b|\binr\b|rupee|रुप/
 type Question={words:string[],raw:Set<string>,text:string,denied:boolean}
 type Fit={part:Part,words:string,rank:number[]}
@@ -71,8 +71,9 @@ function look(q:Question,part:Part):Fit|null|'unclear'{
    return {part,words:part.text.trim(),rank:rank(part.title)}
  }
  const all=sentences(part.text).filter(s=>s!==part.title),heading=head&&head!==part.title?head:'',near=new Set(meaning(heading))
- // The title of a document may add to a piece, but never picks one.
- const hit=(text:string)=>{const w=new Set(meaning(text));return (subjects.length?subjects:q.words).some(x=>w.has(x)||near.has(x))&&holds(q,text,part.title+'\n'+heading,part)}
+ // The title of a document may add to a piece, but never picks one, and a line has to say something that its heading does not.
+ const open=q.words.filter(x=>!near.has(x))
+ const hit=(text:string)=>{const w=new Set(meaning(text));return (subjects.length?subjects:q.words).some(x=>w.has(x)||near.has(x))&&(!open.length||open.some(x=>w.has(x)))&&holds(q,text,part.title+'\n'+heading,part)}
  const out=(from:number,most:number)=>{let text=heading;for(let i=from;i<all.length&&(i===from||i<from+most&&(text+' '+all[i]).length<=300);i++)text+=text?(i>from&&/[.?!।]$/.test(text)?' ':'\n')+all[i]:all[i]
    return text.length>900?text.slice(0,900).replace(/\s+\S*$/,''):text}
  const section=!!heading&&q.words.every(w=>near.has(w))
