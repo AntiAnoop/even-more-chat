@@ -42,7 +42,8 @@ try{
  await type('Reply','No computer needed');await tap('Send reply');await keys();await shows('No computer needed')
  // A photo from the phone's own files, larger than the limit.
  await tap('Attach and more');await tap('Attach a file');await tap('Choose file');await wait(2500);shot('1b-picker')
- const photo=await shows('campus.png');adb('shell','input','tap',String(photo.x),String(photo.y))
+ // Its preview button also carries the name, so the exact name is needed.
+ const photo=await find(n=>n.text==='campus.png','the photo in the file picker');adb('shell','input','tap',String(photo.x),String(photo.y))
  await shows('Chosen picture');shot('1c-photo');await tap('Send file');await shows('Picture campus.jpg');await wait(3000);shot('1d-alone-chat')
  await tap('Back to Chats');await tap('Leads');await tap('Open lead Mira Example');await shows('Lead info');await tap('Back to Leads');await tap('More');await tap('Reports');await shows('New leads');shot('1e-alone-reports')
  adb('shell','input','keyevent','3');await wait(2500);adb('shell','monkey','-p',app,'-c','android.intent.category.LAUNCHER','1');await shows('New leads')
