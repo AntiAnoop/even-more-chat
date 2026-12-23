@@ -27,7 +27,7 @@ async function setup(){
   task_title:'Taken over',due:new Date().toISOString(),upto:new Date().toISOString(),seen:'x',done:true,active:false,allowed:true,enabled:false,given:true,proof:'Taken over',tag:'taken',put:true,recipient:'thief@demo.test',
   new_role:'owner',team_name:'taken',pending:false,zone:'Asia/Dubai',result:'won',rupees:1,command:'cancel',change:'pause',meter:'outbound',reason:'Taken over',units:1,was_sent:true,kind:'reply',lead_tags:['taken'],lead_details:{},mapping:{},variables:{name:{from:'name'},course:{from:'text',text:'MBA'}},
   allow:['leads:read'],valid_days:30,address:'https://thief.example.com/x',wanted:['lead.created'],items:[{name:'Taken over',phone:'+919811111111'}],apply:true,graph:{trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'x'}]},
-  versions:{},fields:[],stages:[{name:'Only',outcome:'open'}],data:'iVBORw0KGgo=',caption:'x',template_name:'taken',lang:'en',examples:{},questions:null,text:'x',hour:9,answers:[],tags:[],sample_details:{}}
+  versions:{},fields:[],stages:[{name:'Only',outcome:'open'}],data:'iVBORw0KGgo=',caption:'x',template_name:'taken',lang:'en',examples:{},questions:null,text:'x',hour:9,answers:[],tags:[],sample_details:{},ability:'see_all'}
  const fns=(await db.query<Fn>(`select p.proname as name,coalesce(p.proargnames[1:p.pronargs],'{}') args,array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
   from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.prorettype<>'trigger'::regtype and has_function_privilege('authenticated',p.oid,'execute') order by 1`)).rows.filter(f=>!own.includes(f.name))
  const versions:Record<string,number>={}
@@ -92,11 +92,15 @@ test('the quick check on lead lists agrees with the careful one, for everyone',a
  await call(owner,"set_access($1,$2,'agent','south')",[w,ids[agent]]);assert.equal(await check('after the agent changed team'),0)
  await call(owner,"set_access($1,$2,'agent','north')",[w,ids[agent]]);assert.equal(await check('after the agent came back'),team)
  await call(owner,'remove_agent($1,$2,false)',[w,ids[agent]]);await check('after the agent left')
+ for(const who of [manager,analyst])await call(owner,"set_right($1,$2,'see_all',true)",[w,ids[who]])
+ assert.equal(await check('when a manager and an analyst see every lead'),(await db.query('select from public.leads where tenant_id=$1',[w])).rows.length)
+ await call(owner,"set_right($1,$2,'see_all',false)",[w,ids[manager]]);await check('after the manager lost it')
  await db.query('update auth.users set email_confirmed_at=null where id=$1',[ids[owner]]);await check('with an unconfirmed e-mail')
  }finally{await db.close()}
 })
 test('an analyst can look but never change anything',async()=>{
- const {db,w,fns,run,print}=await setup()
+ const {db,call,ids,w,fns,run,print}=await setup()
+ await call(owner,"set_right($1,$2,'see_all',true)",[w,ids[analyst]])
  // Only their own "already seen" marks.
  const marks=['crm_fake.thread_reads','crm_fake.notice_reads'],before=await print(marks)
  try{

@@ -50,3 +50,4 @@ Stages have colours, a new workspace can start from your type of business, chats
 Security review and heavy-use check: tests that attack every callable function with another customer's IDs, a content security policy for the web app, and faster lead lists, board, Home, reports and export (migration 051).
 Hindi for the settings pages: Campaigns, Templates, Automations, Reports, Usage, Team, History and the rest.
 Automations can start on chosen days of the week at a chosen hour, for all leads or one stage or tag.
+The owner can let one person see every lead, or take away export or campaigns, under Team.
