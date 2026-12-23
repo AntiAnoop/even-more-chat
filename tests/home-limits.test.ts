@@ -144,6 +144,24 @@ test('the operator decides once, within the shared limit, and it is recorded',as
  assert.equal(await count('crm_fake.workspace_limits'),1)
  }finally{await db.close()}
 })
+test('the operator can bring a raised limit down, never below the standard one',async()=>{
+ const {db,ask,meter,decide,events,queue,reserve,workspace:w,call}=await setup()
+ const lower=(units:number|null,was:number|null,who=operator,kind='outbound',space=w)=>call(who,'lower_limit($1,$2,$3,$4)',[space,kind,units,was])
+ const raised=async()=>(await call<{raised:{workspace:string,resource:string,limit:number,standard:number}[]}>(operator,'operator_queue()')).raised.map(r=>[r.workspace,r.resource,r.limit,r.standard])
+ try{
+ assert.deepEqual(await raised(),[]);await decide(await ask(),80);assert.deepEqual(await raised(),[[w,'outbound',80,50]])
+ for(const who of [owner,manager,agent,analyst])await assert.rejects(lower(60,80,who),denied)
+ await assert.rejects(lower(60,80,operator,'outbound',randomUUID()),denied)
+ for(const [units,was,kind] of [[49,80,'outbound'],[80,80,'outbound'],[90,80,'outbound'],[null,80,'outbound'],[60,null,'outbound'],[60,80,'other'],[-1,80,'outbound']] as const)await assert.rejects(lower(units,was,operator,kind),invalid)
+ await assert.rejects(lower(60,70),stale);assert.equal((await meter()).limit,80)
+ assert.equal(await reserve(w,'outbound',65),'reserved')
+ await lower(60,80);await lower(60,80);assert.deepEqual([(await meter()).limit,(await meter()).left],[60,0]);assert.equal(await reserve(),'tenant_limit')
+ await lower(50,60);assert.deepEqual(await raised(),[]);assert.equal((await meter()).limit,50)
+ assert.deepEqual((await events()).slice(-2),['daily message limit lowered to 60 by operator','daily message limit lowered to 50 by operator'])
+ // The owner can ask again, and the raise counts.
+ await decide(await ask(),70);assert.equal((await meter()).limit,70);assert.equal((await queue()).limits.length,0)
+ }finally{await db.close()}
+})
 test('a raised automation limit is used when automations start',async()=>{
  const {db,call,ask,decide,count,meter,workspace:w}=await setup()
  try{

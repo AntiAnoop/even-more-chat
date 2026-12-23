@@ -53,7 +53,7 @@ function MeterCard({m,reset,campaigns,busy,ask}:{m:Meter,reset:string,campaigns:
  {m.shared&&<Muted>All workspaces share one limit. It is almost used up, so you have less left today.</Muted>}
  {m.resource==='outbound'&&m.limit!==null&&<Muted>{`Campaigns can use ${campaigns} more today. The rest is kept for replies.`}</Muted>}
  {r?.state==='open'&&<Notice tone="warn">{fill('You asked for a higher limit on *. Waiting for an answer.',day(r.at))}</Notice>}
- {r?.state==='approved'&&<Muted>{fill(`Raised to ${r.granted} a day on *.`,day(r.at))}</Muted>}
+ {r?.state==='approved'&&r.granted===m.limit&&<Muted>{fill(`Raised to ${r.granted} a day on *.`,day(r.at))}</Muted>}
  {r?.state==='declined'&&<Notice tone="warn">{`${fill('Not raised on *.',day(r.at))} ${say('Reason:')} ${r.answer}`}</Notice>}
  {m.limit!==null&&m.highest&&<Muted>This is the highest limit available now.</Muted>}
  {can&&(open?<><Field label="Why do you need more?" placeholder="Do not include customer details" maxLength={300} multiline editable={!busy} value={reason} onChangeText={text=>write(text.replace(/\s*\n\s*/g,' '))}/>

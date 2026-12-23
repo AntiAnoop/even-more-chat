@@ -8,6 +8,8 @@ const kind=z.enum(['outbound','automation'])
 export const health=z.object({waiting:z.number(),failed:z.number(),oldest_seconds:z.number().nullable(),queued:z.number(),held:z.number(),unconfirmed:z.number(),
  shared:z.array(z.object({resource:kind,limit:z.number(),used:z.number(),held:z.number()})),workspaces:z.record(z.string(),z.number())})
 export const limits=z.array(z.object({id:z.uuid(),workspace:z.uuid(),name:z.string(),state:z.string(),why:z.string(),at:z.string(),resource:kind,limit:z.number().nullable(),used:z.number(),held:z.number(),highest:z.number().nullable()}))
+export const raised=z.array(z.object({workspace:z.uuid(),name:z.string(),resource:kind,limit:z.number(),standard:z.number()}))
+type Raised=z.infer<typeof raised>[number]
 type Request=z.infer<typeof limits>[number]
 const states:[string,string][]=[['demo','practice only'],['requested','waiting for approval'],['approved','approved'],['restricted','paused'],['declined','not approved'],['closed','closed']]
 const age=(s:number)=>s<60?'under a minute':s<3600?Math.floor(s/60)+' min':s<86400?Math.floor(s/3600)+' h':Math.floor(s/86400)+' days'
@@ -37,4 +39,16 @@ function Asked({item,busy,decide}:{item:Request,busy:boolean,decide:Decide}){
  <Field key="decline" label="Reason for the owner" placeholder="Do not include customer details" maxLength={300} editable={!busy} value={value} onChangeText={write}/>}
  {asking==='raise'&&<Muted>{`Choose ${now+1} to ${top}. All workspaces together still stay within ${top}.`}</Muted>}
  <Row><Tap tone={asking==='raise'?'primary':'danger'} label={asking==='raise'?'Confirm: raise limit':'Confirm: decline request'} disabled={busy||!valid} press={()=>void decide(item,asking==='raise'?units:null,asking==='raise'?null:value.trim())}/><Tap label="Cancel" disabled={busy} press={()=>start('')}/></Row></>}</Card>
+}
+type Lower=(item:Raised,units:number)=>Promise<void>
+export function RaisedLimits({items,busy,lower}:{items:Raised[],busy:boolean,lower:Lower}){
+ return !!items.length&&<><Heading>{`Raised limits (${items.length})`}</Heading>{items.map(i=><Higher key={i.workspace+i.resource+i.limit} item={i} busy={busy} lower={lower}/>)}</>
+}
+function Higher({item,busy,lower}:{item:Raised,busy:boolean,lower:Lower}){
+ const [open,show]=useState(false),[value,write]=useState(''),units=/^\d{1,9}$/.test(value.trim())?Number(value):-1
+ return <Card><Heading raw>{item.name}</Heading><Body>{`${meterNames[item.resource]}: ${item.limit} a day now`}</Body><Muted>{`Standard limit: ${item.standard} a day`}</Muted>
+ {!open?<Row><Tap label="Lower limit" hint={`Lower limit: ${item.name}, ${meterNames[item.resource]}`} disabled={busy} press={()=>{write(String(item.standard));show(true)}}/></Row>:<>
+ <Field label="New limit a day" keyboardType="number-pad" maxLength={9} editable={!busy} value={value} onChangeText={write}/>
+ <Muted>{`Choose ${item.standard} to ${item.limit-1}. It counts at once. If more is already used today, sending stops until midnight UTC.`}</Muted>
+ <Row><Tap tone="danger" label="Confirm: lower limit" disabled={busy||units<item.standard||units>=item.limit} press={()=>void lower(item,units)}/><Tap label="Cancel" disabled={busy} press={()=>show(false)}/></Row></>}</Card>
 }
