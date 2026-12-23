@@ -1,6 +1,8 @@
 # Only for the rehearsal: the database is a local Supabase on the same machine, and Caddy also plays its public address.
 services:
   web:
+    # Only this machine's own address. GitHub's machines keep port 443 of another local address for themselves.
+    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes: ["../tests/launch/api.caddy:/etc/caddy/extra/api.caddy:ro"]
   worker:

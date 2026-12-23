@@ -51,12 +51,13 @@ await withDemo(async({demo,people,enter})=>{
  await call(owner,'save_ad_form($1,$2,$3,$4,true,null)',[w,form,'Spring form',ids[people.agent]]);await call(owner,'practice_ad_lead($1,$2,$3)',[w,form,randomUUID()]);await call(owner,'practice_ad_chat($1,$2)',[w,randomUUID()])
  await call(owner,'create_webhook($1,$2,$3)',[w,'https://hooks.example.com/crm',['lead.created']]);await call(owner,'create_api_key($1,$2,$3,30)',[w,'Site',['leads:write']])
  // The file typed below: its column names and its rows, and the same example under the empty box.
- const left=new Map,typed=[]
+ const left=new Map,typed=[],theirs=new Set // Words somebody wrote stay theirs, also in the moment after they are removed.
  const walk=async(who,width,most)=>{
    const s=await enter(people[who],width),{page,click}=s;await click('More');await click('Language: English');await click('Language हिन्दी');await page.getByText('भाषा',{exact:true}).first().waitFor()
    const check=async where=>{
      await page.waitForTimeout(60)
-     const own=(await db.query(written)).rows.map(r=>Object.values(r)[0]).concat(examples,typed).filter(x=>x?.length>1).flatMap(x=>[x,x.split('\n')[0],x.toLowerCase()]).sort((a,b)=>b.length-a.length)
+     for(const r of (await db.query(written)).rows)theirs.add(Object.values(r)[0])
+     const own=[...theirs].concat(examples,typed).filter(x=>x?.length>1).flatMap(x=>[x,x.split('\n')[0],x.toLowerCase()]).sort((a,b)=>b.length-a.length)
      for(const text of await visible(page)){
        if(!/[A-Za-z]{2}/.test(text))continue
        let rest=text;for(const x of own)rest=rest.replaceAll(x,' ');for(const x of allowed)rest=rest.replace(x,' ')
