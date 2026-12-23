@@ -20,7 +20,9 @@ language sql stable security definer set search_path='' as $$
   'worker',(select floor(extract(epoch from clock_timestamp()-s.at))::int from crm_fake.service s where s.what='worker'),
   'backup',(select floor(extract(epoch from clock_timestamp()-s.at))::int from crm_fake.service s where s.what='backup'),
   'waiting',(select floor(extract(epoch from clock_timestamp()-min(j.queued_at)))::int from crm_fake.jobs j where j.finished_at is null and j.failed_at is null),
-  'failed',(select count(*)::int from crm_fake.jobs j where j.finished_at is null and j.failed_at is not null))
+  'failed',(select count(*)::int from crm_fake.jobs j where j.finished_at is null and j.failed_at is not null),
+  -- Without a daily limit for messages and automations, every one of them is refused.
+  'limits',(select count(distinct p.resource)=2 from crm_fake.capacity_policy p where p.resource in ('outbound','automation') and p.effective_at<=clock_timestamp()))
 $$;
 -- As 056, with the state of the service.
 create or replace function public.operator_queue() returns jsonb
@@ -49,6 +51,13 @@ grant select,insert,update,delete on all tables in schema public,crm_fake to crm
 revoke all on crm_fake.operators,crm_fake.operator_log,public.recovery_codes,public.recovery_tries from crm_worker;
 revoke all on all functions in schema crm_fake from public,anon,authenticated;
 grant execute on all functions in schema crm_fake to crm_worker;
+-- The only functions outside that schema that its jobs call with their own rights.
+do $$ declare f regprocedure; begin
+ for f in select p.oid::regprocedure from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public' and p.proname in ('consent_state','stable_id','valid_details') loop
+  execute format('grant execute on function %s to crm_worker',f);
+ end loop;
+end $$;
 grant usage on all sequences in schema public,crm_fake to crm_worker;
 -- Deleting a closed workspace also removes its operator history, which the worker cannot touch by itself.
 alter function crm_fake.delete_closed() security definer;

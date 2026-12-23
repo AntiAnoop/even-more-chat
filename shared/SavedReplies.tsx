@@ -5,6 +5,8 @@ import {requestId} from './crm'
 import {useAction,useLoad} from './data'
 import {allowance} from './PickUp'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Row,Switch,Tap} from './ui'
+import {useUnsaved} from './leave'
+import {Told} from './Shell'
 
 export const savedReplies=z.array(z.object({id:z.uuid(),name:z.string(),body:z.string(),version:z.number()}))
 type Saved=z.infer<typeof savedReplies>[number]
@@ -18,7 +20,7 @@ export default function SavedReplies({client,workspace,role,denied}:Scope){
  const send=async(fn:string,args:Record<string,unknown>)=>{const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()});list.reload();return done}
  return <>{role==='owner'&&<PickUpSetting client={client} workspace={workspace} role={role} denied={denied}/>}
  <Muted>Short texts your team can put into a chat. Nothing is sent until someone presses send.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {editing?<Editor key={editing.id} start={editing} taken={(list.data??[]).filter(r=>r.id!==editing.id).map(r=>r.name.toLowerCase())} busy={busy} close={()=>edit(null)} save={async(label,message)=>{if(await send('save_saved_reply',{reply:editing.id,expected:editing.version<0?null:editing.version,label,message}))edit(null)}}/>:
  <Row><Tap tone="primary" label="New saved reply" disabled={busy||!list.data||list.data.length>=100} press={()=>edit({id:requestId(),name:'',body:'',version:-1})}/></Row>}
  {list.failed?<Notice>Could not load saved replies. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
@@ -30,6 +32,7 @@ export default function SavedReplies({client,workspace,role,denied}:Scope){
 }
 function Editor({start,taken,busy,close,save}:{start:Saved,taken:string[],busy:boolean,close:()=>void,save:(name:string,body:string)=>Promise<void>}){
  const [name,call]=useState(start.name),[body,write]=useState(start.body)
+ useUnsaved(name!==start.name||body!==start.body)
  const same=taken.includes(name.trim().toLowerCase()),bad=badBraces(body)
  return <Card><Heading>{start.version<0?'New saved reply':'Edit saved reply'}</Heading>
  <Field label="Short name" placeholder="Fees" maxLength={40} editable={!busy} value={name} onChangeText={call}/>

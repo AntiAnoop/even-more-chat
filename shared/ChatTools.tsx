@@ -38,10 +38,10 @@ export default function ChatTools({role,name,linked,reply,panel,open,note,draft,
  if(!panel||!reply&&panel!=='template'&&panel!=='file')return null
  if(panel==='menu'){
    const all:[boolean,IconName,string,()=>void][]=[[reply==='open','clip','Attach a file',()=>open('file')],[reply==='open','chatsLine','Saved replies',()=>open('replies')],[reply==='open'||reply==='window_closed','templates','Send a template',()=>open('template')],[linked,'note','Add a team note',()=>{close();note()}],[linked,'tag','Tags',()=>open('tags')],[linked&&(role==='owner'||role==='manager'),'person','Assign this chat',()=>open('assign')]]
-   return <View style={{alignSelf:'flex-start',minWidth:240,paddingVertical:8,borderRadius:16,backgroundColor:color.card,shadowColor:'#0b141a',shadowOpacity:.16,shadowRadius:12,shadowOffset:{width:0,height:2},elevation:6}}>{all.filter(x=>x[0]).map(([,icon,label,press])=><Item key={label} icon={icon} title={label} press={press}/>)}</View>
+   return <View testID="panel" style={{alignSelf:'flex-start',minWidth:240,paddingVertical:8,borderRadius:16,backgroundColor:color.card,shadowColor:'#0b141a',shadowOpacity:.16,shadowRadius:12,shadowOffset:{width:0,height:2},elevation:6}}>{all.filter(x=>x[0]).map(([,icon,label,press])=><Item key={label} icon={icon} title={label} press={press}/>)}</View>
  }
  const title=panel==='replies'?'Saved replies':panel==='file'?'Attach a file':panel==='template'?'Send a template':panel==='tags'?'Tags':'Assign this chat'
- return <View style={{borderRadius:16,borderWidth:1,borderColor:color.line,backgroundColor:color.card,overflow:'hidden',display:reply?'flex':'none'}}>
+ return <View testID="panel" style={{borderRadius:16,borderWidth:1,borderColor:color.line,backgroundColor:color.card,overflow:'hidden',display:reply?'flex':'none'}}>
  {panel!=='template'&&<Bar title={title} close={close}/>}
  {panel==='template'?<Sending {...place} tall={tall*.55} close={close} changed={changed} lead={lead}/>:panel==='file'?<ScrollView style={{maxHeight:tall*.55}} keyboardShouldPersistTaps="handled"><Attach {...place} close={close} changed={changed}/></ScrollView>:<ScrollView style={{maxHeight:tall*.45}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
  {panel==='replies'?<Choose {...place} choose={text=>{write(draft.trim()?draft.trimEnd()+'\n'+fillName(text,name):fillName(text,name));close()}} room={4096-draft.length} name={name}/>:panel==='tags'?<Tags {...place} changed={changed}/>:<Assign {...place} close={close} changed={changed}/>}</ScrollView>}</View>

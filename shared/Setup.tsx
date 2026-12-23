@@ -1,9 +1,11 @@
-import React,{useState} from 'react'
+import React,{useRef,useState} from 'react'
 import {Pressable,View} from 'react-native'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
 import {kinds,loadConfig,outcomes,presets,shades,starter,type Config,type Shade} from './crm'
-import {Body,Card,Field,Dot,Heading,IconTap,Muted,Notice,Row,Tap,color} from './ui'
+import {Body,Card,Field,Dot,Heading,IconTap,Muted,Notice,Row,Tap,color,pressed} from './ui'
+import {Told} from './Shell'
+import {useUnsaved} from './leave'
 import {fill,say,sayName} from './say'
 
 type Stage={id?:string,name:string,outcome:typeof outcomes[number],color?:Shade|null}
@@ -12,20 +14,22 @@ const move=<T,>(list:T[],from:number,to:number)=>{const next=[...list];const [it
 export default function Setup({client,workspace,denied}:Scope){
  const {busy,problem,act}=useAction(denied)
  const [saved,tell]=useState('')
- const current=useLoad(()=>loadConfig(client,workspace),workspace)
+ const current=useLoad(()=>loadConfig(client,workspace),workspace,true)
  const save=async(fn:string,args:Record<string,unknown>,done:string)=>{
    tell('')
    if(await act(async()=>{await client.rpc(fn,{workspace,expected:current.data?.version,...args}).throwOnError()}))tell(done)
    current.reload()
  }
  return <>
- {!!problem&&<Notice>{problem}</Notice>}{!!saved&&<Notice tone="warn">{saved}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}{!!saved&&<Told tone="warn">{saved}</Told>}
  {current.failed?<Notice>Could not load settings. Refresh to check your access.</Notice>:!current.data?<Muted>Loading…</Muted>:<>
- <Pipeline key={'p'+current.data.version} config={current.data} busy={busy} save={(stages,replacement)=>void save('save_pipeline',{stages,replacement},'Pipeline saved.')}/>
- <Fields key={'f'+current.data.version} config={current.data} busy={busy} save={fields=>void save('save_fields',{fields},'Fields saved.')}/></>}</>
+ {/* Saving one of the two keeps what was typed in the other. */}
+ <Pipeline key={'p'+JSON.stringify(current.data.stages)} config={current.data} busy={busy} save={(stages,replacement)=>void save('save_pipeline',{stages,replacement},'Pipeline saved.')}/>
+ <Fields key={'f'+JSON.stringify(current.data.fields)} config={current.data} busy={busy} save={fields=>void save('save_fields',{fields},'Fields saved.')}/></>}</>
 }
 function Pipeline({config,busy,save}:{config:Config,busy:boolean,save:(stages:Stage[],replacement:string|null)=>void}){
  const [stages,set]=useState<Stage[]>(config.stages),[target,pick]=useState(''),[painting,paint]=useState(-1)
+ useUnsaved(JSON.stringify(stages)!==JSON.stringify(config.stages))
  const names=stages.map(s=>s.name.trim()),removed=config.stages.filter(s=>!stages.some(n=>n.id===s.id||!n.id&&n.name.trim()===s.name))
  const replacement=names.includes(target)?target:''
  const valid=stages.length>0&&names.every(Boolean)&&new Set(names).size===names.length&&(!removed.length||!!replacement)
@@ -44,10 +48,11 @@ function Pipeline({config,busy,save}:{config:Config,busy:boolean,save:(stages:St
  <Tap tone="primary" label="Save pipeline" disabled={busy||!valid} press={()=>save(stages.map(s=>({...s,name:s.name.trim()})),removed.length?replacement:null)}/></Card>
 }
 // A round colour button. Without a colour it is an empty ring.
-const Swatch=({label,shade,on,disabled,press}:{label:string,shade?:Shade|null,on:boolean,disabled:boolean,press:()=>void})=><Pressable accessibilityRole="button" accessibilityLabel={sayName(label)} accessibilityState={{selected:on,disabled}} disabled={disabled} onPress={press} style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:on?color.press:'transparent'}}>
+const Swatch=({label,shade,on,disabled,press}:{label:string,shade?:Shade|null,on:boolean,disabled:boolean,press:()=>void})=><Pressable accessibilityRole="button" accessibilityLabel={sayName(label)} accessibilityState={{selected:on,disabled}} {...pressed(on)} disabled={disabled} onPress={press} style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:on?color.press:'transparent'}}>
  {shade?<Dot shade={shade} size={20}/>:<View style={{width:20,height:20,borderRadius:10,borderWidth:2,borderColor:color.outline}}/>}</Pressable>
 function Fields({config,busy,save}:{config:Config,busy:boolean,save:(fields:(Omit<Column,'options'> & {options:string[]})[])=>void}){
  const [columns,set]=useState<Column[]>(config.fields.map(f=>({...f,options:f.options.join(', ')})))
+ const first=useRef(columns).current;useUnsaved(JSON.stringify(columns)!==JSON.stringify(first))
  const options=(c:Column)=>c.kind==='select'?c.options.split(',').map(o=>o.trim()).filter(Boolean):[]
  const labels=columns.map(c=>c.label.trim())
  const valid=labels.every(Boolean)&&new Set(labels).size===labels.length&&columns.every(c=>c.kind!=='select'||options(c).length)

@@ -12,7 +12,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  assert.equal(await page.getByRole('button',{name:'Save automation',exact:true}).isEnabled(),false)
  await call(people.owner,"save_template($1,$2,null,'visit_note','en','utility','Hello {{name}}, see you at {{place}}.',$3)",[w,template,JSON.stringify({name:'Sam',place:'Pune'})])
  await call(people.owner,'submit_template($1,$2,0)',[w,template]);await db.query('select crm_fake.review_templates()')
- await click('Back to Automations');await click('Refresh Automations');await click('New automation')
+ await click('Back to Automations');await click('Leave');await click('Refresh Automations');await click('New automation')
  await page.getByLabel('Automation name').fill('Two day note');await click('A lead is added')
  await click('Add step Send template');await click('Step 1 uses template visit_note')
  await page.getByText('Step 1: choose what fills each part of the template.').waitFor()

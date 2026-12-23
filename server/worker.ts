@@ -21,13 +21,14 @@ export function settings(env:Record<string,string|undefined>,read=(file:string)=
  const number=(name:string,standard:number,low:number,high:number)=>{const v=Number(env[name]||standard);if(!Number.isInteger(v)||v<low||v>high)throw Error(name+' is not valid');return v}
  return {url,ca,port:number('HEALTH_PORT',8080,1024,65535),pause:number('WORKER_PAUSE_MS',2000,200,60000),backupHours:number('BACKUP_ALERT_HOURS',13,0,200)}
 }
-export type State={waiting:number|null,failed:number,backup:number|null}
+export type State={waiting:number|null,failed:number,backup:number|null,limits:boolean}
 // What is wrong, in one word each. Nothing about customers. Empty means healthy.
 export function troubles(state:State|null,sinceRound:number,backupHours:number){
  const found:string[]=[]
  if(!state||sinceRound>60)found.push('worker')
  if(state&&(state.waiting??0)>60)found.push('queue')
  if(state&&state.failed>0)found.push('failed-jobs')
+ if(state&&!state.limits)found.push('limits')
  if(state&&backupHours&&(state.backup===null||state.backup>backupHours*3600))found.push('backup')
  return found
 }

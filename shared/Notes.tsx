@@ -54,7 +54,7 @@ export function NoteComposer({client,workspace,thread,changed,hidden,open,show}:
    if(done){edit('');show(false);changed()}
  }
  if(hidden||!open)return null
- return <View style={{padding:12,gap:10,borderRadius:12,borderWidth:1,borderStyle:'dashed',borderColor:color.amber,backgroundColor:color.amberSoft}}>
+ return <View testID="panel" style={{padding:12,gap:10,borderRadius:12,borderWidth:1,borderStyle:'dashed',borderColor:color.amber,backgroundColor:color.amberSoft}}>
  <Heading>Team note</Heading><Muted>Only your team sees this. It is never sent to the customer.</Muted>
  {!!problem&&<Notice>{problem}</Notice>}
  <Field label="Note for your team" placeholder="Write a note" multiline maxLength={2000} editable={!busy&&!unconfirmed} value={text} onChangeText={edit} style={{minHeight:72,textAlignVertical:'top'}}/>

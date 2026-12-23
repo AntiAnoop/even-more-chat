@@ -5,6 +5,7 @@ import {useLoad,useAction} from './data'
 import {saveFile} from './files'
 import {fill,say,when} from './say'
 import {Card,Choice,Field,Heading,Muted,Notice,Row,Tap} from './ui'
+import {Told} from './Shell'
 
 const settings=z.object({name:z.string(),time_zone:z.string(),keep_days:z.number(),closed_at:z.string().nullable(),delete_at:z.string().nullable()})
 const files=z.array(z.object({lead:z.object({id:z.uuid()}).loose()}).loose())
@@ -32,7 +33,7 @@ export default function WorkspaceData({client,workspace,denied}:Scope){
  const s=item.data,places=zones.map(([id,name])=>[id,say(name)] as [string,string])
  if(item.failed)return <><Notice>Could not load settings. Refresh to check your access.</Notice><Tap label="Try again" press={item.reload}/></>
  if(!s)return <><Muted>Loading…</Muted></>
- return <>{!!problem&&<Notice>{problem}</Notice>}{!!note&&<Notice tone="warn">{note}</Notice>}
+ return <>{!!problem&&<Told>{problem}</Told>}{!!note&&<Told tone="warn">{note}</Told>}
  {s.closed_at&&<Card><Heading>This workspace is closed</Heading><Notice>{fill('Everything in it is deleted permanently after *.',day(s.delete_at??s.closed_at))}</Notice><Muted>Nothing is sent and your team has no access. Incoming messages are still recorded until then, so a STOP is never lost.</Muted><Tap tone="primary" label="Reopen workspace" disabled={busy} press={()=>void send('reopen_workspace')}/></Card>}
  <Card><Choice label="Time zone" value={s.time_zone} options={zones.some(x=>x[0]===s.time_zone)?places:[...places,[s.time_zone,s.time_zone] as [string,string]]} disabled={busy} pick={id=>void send('save_workspace_settings',{zone:id,days:s.keep_days})}/><Muted>Used for reports and office hours in automations. Daily limits still reset at midnight UTC.</Muted></Card>
  <Keep key={s.keep_days} days={s.keep_days} busy={busy} save={days=>void send('save_workspace_settings',{zone:s.time_zone,days})}/>

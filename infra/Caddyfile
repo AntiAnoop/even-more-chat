@@ -1,0 +1,27 @@
+{
+	admin off
+}
+{$SITE_ADDRESS} {
+	root * /srv
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "frame-ancestors 'none'"
+		X-Frame-Options DENY
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cache-Control no-cache
+		-Server
+	}
+	# For an uptime check. Answers "ok", or 503 and one word for what is wrong. Nothing about customers.
+	handle /healthz {
+		reverse_proxy worker:8080
+	}
+	handle {
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} {path}.html
+		file_server
+	}
+}
+import /etc/caddy/extra/*.caddy
