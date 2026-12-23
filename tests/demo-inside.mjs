@@ -4,6 +4,7 @@ import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
+import {deflateSync} from 'node:zlib'
 import {chromium} from 'playwright-core'
 import {buildInside} from '../mobile/inside/build.mjs'
 
@@ -43,6 +44,11 @@ test('the demo runs inside one page, without a server or the internet',async t=>
  assert.equal((await rpc('add_knowledge_file',{entry:crypto.randomUUID(),label:'Parking.pdf',data:Buffer.from(pdf).toString('base64')})).status,200)
  let read;for(let i=0;i<40&&(!read||read.state==='waiting');i++){await new Promise(r=>setTimeout(r,300));read=(await rpc('assistant_page')).value.entries.find(e=>e.title==='Parking.pdf')}
  assert.deepEqual([read.state,read.problem,read.preview],['ready',null,'Parking costs 700 rupees a month.'])
+ // One that unpacks to 200 MB is refused here too, where nothing can be ended from outside.
+ const packed=deflateSync(deflateSync(Buffer.alloc(200e6,32),{level:9}),{level:9}),bomb=Buffer.concat([Buffer.from('%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 200]/Contents 4 0 R>>\nendobj\n4 0 obj\n<</Length '+packed.length+'/Filter[/FlateDecode/FlateDecode]>>stream\n'),packed,Buffer.from('\nendstream\nendobj\ntrailer<</Size 5/Root 1 0 R>>\n%%EOF')])
+ assert.equal((await rpc('add_knowledge_file',{entry:crypto.randomUUID(),label:'Bomb.pdf',data:bomb.toString('base64')})).status,200)
+ let big;for(let i=0;i<60&&(!big||big.state==='waiting');i++){await new Promise(r=>setTimeout(r,300));big=(await rpc('assistant_page')).value.entries.find(e=>e.title==='Bomb.pdf')}
+ assert.deepEqual([big.state,big.problem],['failed','large'])
  const question=crypto.randomUUID();await rpc('ask_assistant',{thread:null,request:question,kind:'test',words:'What does parking cost?',lang:'en',instead:null})
  let answer;for(let i=0;i<40&&(!answer||answer.state==='waiting');i++){await new Promise(r=>setTimeout(r,300));answer=(await rpc('assistant_result',{request:question})).value}
  assert.equal(answer.answer,'Hello! Parking costs 700 rupees a month.')

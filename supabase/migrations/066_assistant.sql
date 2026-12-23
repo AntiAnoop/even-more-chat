@@ -426,7 +426,7 @@ begin
    given=(select coalesce(array_agg((p->>'id')::uuid),'{}') from jsonb_array_elements(parts) p),digests=(select coalesce(jsonb_object_agg(p->>'id',p->>'digest'),'{}') from jsonb_array_elements(parts) p) where x.tenant_id=w and x.id=q.id;
  return jsonb_build_object('token',claim,'kind',q.kind,'lang',q.lang,'brand',s.brand,'question',coalesce(asked,''),'recent',to_jsonb(coalesce(recent,'{}')),'messages',messages,'parts',parts,
   'customer',case when q.kind='summary' then (select l.name from crm_fake.threads h join public.leads l on l.tenant_id=h.tenant_id and l.id=h.lead_id where h.tenant_id=w and h.id=q.thread_id) end,
-  'file',q.message_id is not null and exists(select from crm_fake.chat_files f left join crm_fake.inbound i on i.tenant_id=f.tenant_id and i.id=f.id where f.tenant_id=w and f.thread_id=q.thread_id and (f.id=q.message_id or i.id is not null and (since is null or i.received_at>since))),
+  'file',q.message_id is not null and exists(select from crm_fake.chat_files f left join crm_fake.inbound i on i.tenant_id=f.tenant_id and i.id=f.id where f.tenant_id=w and f.thread_id=q.thread_id and (f.id=q.message_id or q.kind='reply' and i.received_at>s.answers_at and (since is null or i.received_at>since))),
   'earlier',earlier,
   'before',case when q.kind='reply' then crm_fake.last_sources(w,q.thread_id) else '[]' end);
 end $$;
