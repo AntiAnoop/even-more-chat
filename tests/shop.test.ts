@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {demoDatabase,people} from '../server/demo.ts'
-import {money,paiseOf,productRow} from '../shared/shop.ts'
+import {readCsv} from '../shared/csv.ts'
+import {guessColumns,money,paiseOf,productRow,wholeOf} from '../shared/shop.ts'
 
 const {owner,manager,agent,analyst}=people,denied={code:'42501'},invalid={code:'22023'},stale={code:'P0001'},full={code:'54000'},closed={code:'55000'}
 export const pixel='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',other='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
@@ -114,7 +115,9 @@ test('orders add up, move only sensibly and take stock once',async()=>{
  await assert.rejects(quote([{product:hidden,quantity:1}]),stale);await assert.rejects(quote(items,0,0,analyst),denied)
  const dear=await product('Dear',{price:1000000000});await assert.rejects(quote([{product:dear,quantity:999}]),invalid)
  await assert.rejects(buy(mira.id,items,214899),stale);await assert.rejects(buy(mira.id,items,214900,{who:analyst}),denied)
- const id=randomUUID(),o={id,delivery:4900,discount:1000,address:'12 Example Road',who:agent};await buy(mira.id,items,218800,o);await buy(mira.id,items,218800,o);await assert.rejects(buy(mira.id,items.slice(1),15000,{id,who:agent}),invalid)
+ const id=randomUUID(),o={id,delivery:4900,discount:1000,address:'12 Example Road',who:agent};await buy(mira.id,items,218800,o);await buy(mira.id,items,218800,o);const twice={code:'23505',message:'order_exists'}
+ for(const [other,sum,more] of [[[{product:b,quantity:2},{product:a,quantity:2}],213800,{}],[[...items].reverse(),218800,{}],[items,218800,{delivery:3900,discount:0}],[items,218800,{address:'Elsewhere'}]] as [object[],number,object][])await assert.rejects(buy(mira.id,other,sum,{...o,...more}),twice)
+ await assert.rejects(buy(mira.id,items,218800,{...o,who:owner}),invalid);assert.equal((await rows('select 1 from public.orders')).length,1)
  let now=await get(id,agent);assert.deepEqual([now.number,now.state,now.total,now.subtotal,now.version,now.moves],[1001,'new',218800,214900,0,['confirmed','cancelled']]);assert.equal(await stock(a),3)
  // Editing keeps the agreed price of a line, although the product became dearer.
  await product('Hoodie',{code:'HD',price:150000,stock:3},owner,a,0);await buy(mira.id,[{line:now.lines[0].id,quantity:3}],299850,{id,expected:0,who:agent});await assert.rejects(buy(mira.id,[{line:now.lines[0].id,quantity:3}],299850,{id,expected:1}),stale)
@@ -143,6 +146,9 @@ test('orders add up, move only sensibly and take stock once',async()=>{
  // Export needs its own right.
  await assert.rejects(call(analyst,'export_orders($1,null)',[w]),denied);await db.query('update public.memberships set may_export=false where user_id=$1',[ids[agent]]);await call(owner,'export_orders($1,null)',[w])
  assert.equal((await rows("select 1 from public.access_history where event='orders exported'")).length,1)
+ // Dates are those of the workspace, not of the server: late in the evening it is already tomorrow in India.
+ await db.query("update public.orders set created_at='2026-12-23T20:00:00Z'");const dates=async()=>(await as<{created_at:string}>(owner,'select distinct created_at from public.export_orders($1,null)',[w])).map(r=>r.created_at)
+ assert.deepEqual(await dates(),['2026-12-24 01:30']);await db.query("update public.tenants set time_zone='Asia/Dubai' where id=$1",[w]);assert.deepEqual(await dates(),['2026-12-24 00:00'])
  }finally{await db.close()}
 })
 test('an outside shop brings each cart and order once, and joins the person by phone',async()=>{
@@ -183,4 +189,14 @@ test('rupees typed by a person or a file become whole paise, or are refused',()=
  assert.deepEqual(['1299','1,299.50','₹ 10.5','','1.999','-1','ten','0.1'].map(paiseOf),[129900,129950,1050,null,undefined,undefined,undefined,10]);assert.deepEqual([129900,129950,5].map(money),['₹1,299','₹1,299.50','₹0.05'])
  assert.deepEqual(productRow(['A-1','Bag','1,299.50','','12','हाँ','extra'],['code','name','price','sale','stock','shown','']),{code:'A-1',name:'Bag',price:129950,sale:null,stock:12,shown:true})
  assert.deepEqual(productRow(['ten','2.5','maybe'],['price','stock','shown']),{price:'ten',stock:'2.5',shown:'maybe'});assert.deepEqual([productRow(['नहीं'],['shown']),productRow([''],['shown'])],[{shown:false},{shown:null}])
+})
+test('amounts as people write them, and commas in odd places are not guessed',()=>{
+ for(const [text,paise] of [['1,299/-',129900],['Rs. 1,299',129900],['Rs. 1,299.50/-',129950],['₹1,20,000',12000000],['120,000',12000000],['1,20,000.50',12000050],['12,50',undefined],['1,2,3',undefined],['1.299,50',undefined],['1299,',undefined],['12,0000',undefined]] as const)assert.equal(paiseOf(text),paise,text)
+ assert.equal(wholeOf('1,20,000',1e6),120000);assert.equal(wholeOf('12,50',1e6),undefined);assert.equal(wholeOf(' ',1e6),null)
+})
+test('a file keeps its own row numbers, and its price columns are understood',()=>{
+ assert.deepEqual(readCsv('\r\ncode,name\n\nA,"two\nlines"\n,,\n,bad'),{rows:[['code','name'],['A','two\nlines'],['','bad']],at:[2,4,6]})
+ for(const [heads,found] of [['Code;Item;MRP;Selling Price;Stock','code;name;price;sale;stock'],['SKU;Title;Selling price','code;name;price'],['Offer price;MRP','sale;price'],['Price;Sale price','price;sale'],['sale_price;price','sale;price'],['MRP (incl. of all taxes);Price','price;sale'],['Selling price;Offer price','price;sale'],
+  ['Offer price','price'],['Cost price;Wholesale price;Price;Discount %;GST rate',';;price;;'],['Price;Price','price;'],['Image link;Product link;Qty',';link;stock']])assert.equal(guessColumns(heads.split(';')).join(';'),found,heads)
+ const map=['code','price','sale'];assert.deepEqual(productRow(['A','999','799'],map),{code:'A',price:99900,sale:79900});assert.deepEqual(productRow(['A','999','999'],map),{code:'A',price:99900,sale:null})
 })

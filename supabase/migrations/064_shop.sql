@@ -293,13 +293,24 @@ end $$;
 create function public.save_order(workspace uuid,lead uuid,purchase uuid,expected integer,items jsonb,shipping bigint,discount bigint,address text,note text,agreed bigint) returns void language plpgsql security definer set search_path='' as $$
 declare old public.orders; place text:=btrim(coalesce(address,''),E' \t\r\n'); words text:=btrim(coalesce(note,''),E' \t\r\n'); goods numeric; due bigint; lines jsonb;
 begin
+ if not crm_fake.shop_member(workspace) then raise insufficient_privilege; end if;
+ -- Buying ends the reminders. Numbers and runs come before the lead, as everywhere.
+ if expected is null then
+   perform 1 from crm_fake.numbers n where n.tenant_id=workspace order by n.phone for update;
+   if not exists(select from public.orders o where o.tenant_id=workspace and o.id=purchase) then
+     perform crm_fake.buy_carts(workspace,lead,(select l.phone from public.leads l where l.tenant_id=workspace and l.id=lead),clock_timestamp());
+   end if;
+ end if;
  perform public.require_lead_editor(workspace,lead);
  if purchase is null or length(place)>500 or length(words)>1000 or place||words ~ '[\u0001-\u0008\u000B\u000C\u000E-\u001F]' or agreed is null then raise invalid_parameter_value; end if;
  select * into old from public.orders o where o.tenant_id=workspace and o.id=purchase for update;
  if expected is null and found then
    -- The same new order sent again after a lost answer.
-   if old.lead_id=lead and old.created_by=auth.uid() and old.total=agreed and old.address=place and old.note=words then return; end if;
-   raise invalid_parameter_value;
+   if old.lead_id<>lead or old.created_by is distinct from auth.uid() then raise invalid_parameter_value; end if;
+   if (old.total,old.delivery,old.discount,old.address,old.note)=(agreed,shipping,save_order.discount,place,words) and jsonb_typeof(items)='array'
+     and (select jsonb_agg(jsonb_build_object('product',l.product_id,'quantity',l.quantity) order by l.place) from public.order_lines l where l.tenant_id=workspace and l.order_id=purchase)=items then return; end if;
+   -- Changed after the first try had arrived: not saved, and the person is told.
+   raise exception 'order_exists' using errcode='23505';
  end if;
  if expected is not null then
    if old.id is null or old.lead_id<>lead then raise insufficient_privilege; end if;
@@ -333,8 +344,15 @@ begin
 end $$;
 -- Returns the products there is not enough of. Then nothing changed.
 create function public.move_order(workspace uuid,purchase uuid,expected integer,next_state text,restock boolean) returns text[] language plpgsql security definer set search_path='' as $$
-declare o public.orders:=crm_fake.own_order(workspace,purchase,expected); short text[];
+declare o public.orders; short text[];
 begin
+ if not crm_fake.shop_member(workspace) then raise insufficient_privilege; end if;
+ -- What earlier states started is no longer true. Before the order and its lead are locked, because runs come first.
+ if next_state in ('cancelled','returned') then
+   perform 1 from crm_fake.numbers n where n.tenant_id=workspace order by n.phone for update;
+   perform crm_fake.end_event_runs(workspace,e.id,'order_'||next_state) from (select v.id from public.order_events v where v.tenant_id=workspace and v.order_id=purchase and v.kind in ('made','state') order by v.id) e;
+ end if;
+ o:=crm_fake.own_order(workspace,purchase,expected);
  if next_state is null or restock is null or not next_state=any(crm_fake.order_moves(o.state)) then raise invalid_parameter_value; end if;
  perform 1 from public.products p where p.tenant_id=workspace and p.id in (select l.product_id from public.order_lines l where l.tenant_id=workspace and l.order_id=purchase) order by p.id for update;
  if next_state='confirmed' then
@@ -451,14 +469,14 @@ begin
  if minutes is null or minutes not between 15 and 4320 then raise invalid_parameter_value; end if;
  insert into crm_fake.shop_settings(tenant_id,cart_minutes) values(workspace,minutes) on conflict(tenant_id) do update set cart_minutes=minutes;
 end $$;
-create function public.export_orders(workspace uuid,after uuid) returns table(id uuid,number bigint,created_at timestamptz,state text,paid text,lead_name text,phone text,items text,subtotal bigint,delivery bigint,discount bigint,total bigint,address text,note text,courier text,tracking text)
+create function public.export_orders(workspace uuid,after uuid) returns table(id uuid,number bigint,created_at text,state text,paid text,lead_name text,phone text,items text,subtotal bigint,delivery bigint,discount bigint,total bigint,address text,note text,courier text,tracking text)
 language plpgsql security definer set search_path='' as $$
 begin
  if not public.verified_member() or not exists(select from public.memberships m where m.tenant_id=workspace and m.user_id=auth.uid() and m.active and m.role<>'analyst' and m.may_export) then raise insufficient_privilege; end if;
  if after is null or not exists(select from public.access_history h where h.tenant_id=workspace and h.actor=auth.uid() and h.event='orders exported' and h.occurred_at>clock_timestamp()-interval '1 hour') then
    insert into public.access_history(tenant_id,actor,subject,event) values(workspace,auth.uid(),auth.uid(),'orders exported');
  end if;
- return query select o.id,o.number,o.created_at,o.state,o.paid,l.name,l.phone,crm_fake.line_text(workspace,o.id),o.subtotal,o.delivery,o.discount,o.total,o.address,o.note,o.courier,o.tracking
+ return query select o.id,o.number,to_char(o.created_at at time zone (select t.time_zone from public.tenants t where t.id=workspace),'YYYY-MM-DD HH24:MI'),o.state,o.paid,l.name,l.phone,crm_fake.line_text(workspace,o.id),o.subtotal,o.delivery,o.discount,o.total,o.address,o.note,o.courier,o.tracking
  from public.orders o join public.leads l on l.tenant_id=o.tenant_id and l.id=o.lead_id where o.tenant_id=workspace and (after is null or o.id>after) and public.visible_lead(workspace,l.assigned) order by o.id limit 500;
 end $$;
 
@@ -494,19 +512,32 @@ end $$;
 create function crm_fake.shop_details_ok(external text,person text,dial text,at timestamptz) returns boolean language sql stable set search_path='' as $$
  select coalesce(length(external) between 1 and 100 and external !~ '[[:cntrl:]]' and length(btrim(person)) between 1 and 100 and person !~ '[[:cntrl:]]' and dial ~ '^[+][1-9][0-9]{7,14}$' and at between clock_timestamp()-interval '90 days' and clock_timestamp()+interval '5 minutes',false)
 $$;
--- Ends what a cart started. Called with the workspace's numbers locked, so no new run can begin meanwhile.
-create function crm_fake.end_cart_runs(w uuid,cart uuid,why text) returns void language plpgsql set search_path='' as $$
+-- Ends what a cart or a state of an order started. Called with the workspace's numbers locked, so no new run can begin meanwhile.
+create function crm_fake.end_event_runs(w uuid,event uuid,why text) returns void language plpgsql set search_path='' as $$
 declare r record; item record;
 begin
- update crm_fake.automation_events e set done_at=clock_timestamp() where e.tenant_id=w and e.id=cart and e.done_at is null;
- for r in select x.id from crm_fake.runs x where x.tenant_id=w and x.event_id=cart and x.state in ('ready','waiting','asking') order by x.id for update loop
+ update crm_fake.automation_events e set done_at=clock_timestamp() where e.tenant_id=w and e.id=event and e.done_at is null;
+ for r in select x.id from crm_fake.runs x where x.tenant_id=w and x.event_id=event and x.state in ('ready','waiting','asking') order by x.id for update loop
    perform crm_fake.end_run(w,r.id,'stopped',why);
+   insert into crm_fake.run_log(tenant_id,run_id,detail) values(w,r.id,case why when 'bought' then 'The customer already bought' when 'cart_emptied' then 'The cart was emptied' when 'order_cancelled' then 'The order was cancelled' else 'The order was returned' end);
  end loop;
  -- A message locked by the sender is already leaving.
- for item in select o.id,o.run_id from crm_fake.outbound_intents o join crm_fake.runs x on x.tenant_id=o.tenant_id and x.id=o.run_id where o.tenant_id=w and x.event_id=cart and o.state='queued' order by o.id for update of o skip locked loop
+ for item in select o.id,o.run_id from crm_fake.outbound_intents o join crm_fake.runs x on x.tenant_id=o.tenant_id and x.id=o.run_id where o.tenant_id=w and x.event_id=event and o.state='queued' order by o.id for update of o skip locked loop
    if crm_fake.resolve_capacity(w,'outbound',item.id,'released')<>'released' then raise exception 'reservation_mismatch'; end if;
    update crm_fake.outbound_intents set state='cancelled' where tenant_id=w and id=item.id;
-   insert into crm_fake.run_log(tenant_id,run_id,detail) values(w,item.run_id,case why when 'bought' then 'Message not sent: the customer already bought' else 'Message not sent: the cart was emptied' end);
+   insert into crm_fake.run_log(tenant_id,run_id,detail) values(w,item.run_id,case why when 'bought' then 'Message not sent: the customer already bought' when 'cart_emptied' then 'Message not sent: the cart was emptied'
+     when 'order_cancelled' then 'Message not sent: the order was cancelled' else 'Message not sent: the order was returned' end);
+ end loop;
+end $$;
+create function crm_fake.end_cart_runs(w uuid,cart uuid,why text) returns void language sql set search_path='' as $$select crm_fake.end_event_runs(w,cart,why)$$;
+-- Somebody bought: every cart they left before that is done, also under another lead with the same phone.
+-- Called with the workspace's numbers locked and before any lead is.
+create function crm_fake.buy_carts(w uuid,person uuid,dial text,bought timestamptz) returns void language plpgsql set search_path='' as $$
+declare c record;
+begin
+ for c in select x.id from crm_fake.carts x where x.tenant_id=w and x.state='open' and x.touched_at<=bought and x.lead_id in (select l.id from public.leads l where l.tenant_id=w and (l.id=person or l.phone=dial)) order by x.id for update loop
+   perform crm_fake.end_cart_runs(w,c.id,'bought');
+   update crm_fake.carts x set state='ordered',ordered_at=clock_timestamp(),reminded=crm_fake.cart_reminded(w,x.id) where x.tenant_id=w and x.id=c.id;
  end loop;
 end $$;
 -- The one way in for a cart. The same cart again brings its latest contents. An empty list means it was emptied.
@@ -546,16 +577,17 @@ begin
    or length(place)>500 or length(words)>1000 or place||words ~ '[\u0001-\u0008\u000B\u000C\u000E-\u001F]' or money not in ('unpaid','paid','cod') then return 'refused'; end if;
  subtotal:=crm_fake.shop_total(clean); send:=coalesce(details->>'delivery','0')::bigint; less:=coalesce(details->>'discount','0')::bigint;
  if send>1000000000 or less>subtotal+send or subtotal+send-less>100000000000 then return 'refused'; end if;
- if basket is not null then perform crm_fake.end_cart_runs(w,basket,'bought'); end if;
+ if basket is not null then
+   perform crm_fake.end_cart_runs(w,basket,'bought');
+   update crm_fake.carts c set state='ordered',ordered_at=clock_timestamp(),reminded=crm_fake.cart_reminded(w,c.id) where c.tenant_id=w and c.id=basket and c.state<>'ordered';
+ end if;
+ perform crm_fake.buy_carts(w,null,dial,at);
  known:=exists(select from public.leads l where l.tenant_id=w and l.phone=dial);
  target:=crm_fake.shop_person(w,key,person,dial,at,updates,evidence);
  insert into crm_fake.shop_seen(tenant_id,id) values(w,key);
  if basket is not null then
-   update crm_fake.carts c set state='ordered',ordered_at=clock_timestamp(),reminded=crm_fake.cart_reminded(w,c.id) where c.tenant_id=w and c.id=basket and c.state<>'ordered';
-   -- cart_events may have raised it while this waited for the cart.
-   if found then perform crm_fake.end_cart_runs(w,basket,'bought');
-   -- The order came before its cart: the cart will then be too late to remind anybody.
-   else insert into crm_fake.shop_seen(tenant_id,id) values(w,basket) on conflict do nothing; end if;
+   -- The order may come before its cart: the cart will then be too late to remind anybody.
+   insert into crm_fake.shop_seen(tenant_id,id) values(w,basket) on conflict do nothing;
  end if;
  -- Products before lines, always in the same order.
  perform 1 from public.products p where p.tenant_id=w and lower(p.code) in (select lower(i->>'code') from jsonb_array_elements(clean) i) order by p.id for share;
@@ -568,14 +600,19 @@ begin
 end $$;
 -- Once per cart: it waited long enough and nobody bought. Older than seven days is too late to be polite.
 create or replace function crm_fake.cart_events() returns integer language plpgsql set search_path='' as $$
-declare c record; n integer:=0;
+declare place record; c record; n integer:=0;
 begin
- for c in select x.tenant_id,x.id,x.lead_id from crm_fake.carts x join public.tenants t on t.id=x.tenant_id left join crm_fake.shop_settings s on s.tenant_id=x.tenant_id
-   where x.state='open' and x.left_at is null and t.closed_at is null and x.touched_at>clock_timestamp()-interval '7 days' and x.touched_at<=clock_timestamp()-make_interval(mins=>coalesce(s.cart_minutes,60))
-   order by x.tenant_id,x.id limit 200 for update of x skip locked loop
-   update crm_fake.carts x set left_at=clock_timestamp() where x.tenant_id=c.tenant_id and x.id=c.id;
-   if public.consent_state(c.tenant_id,c.lead_id)<>'stopped' then perform crm_fake.raise_event(c.tenant_id,c.id,'cart',c.lead_id,null); end if;
-   n:=n+1;
+ for place in select x.tenant_id as id,coalesce(max(s.cart_minutes),60) as minutes from crm_fake.carts x join public.tenants t on t.id=x.tenant_id left join crm_fake.shop_settings s on s.tenant_id=x.tenant_id
+   where x.state='open' and x.left_at is null and t.closed_at is null and x.touched_at>clock_timestamp()-interval '7 days' and x.touched_at<=clock_timestamp()-make_interval(mins=>coalesce(s.cart_minutes,60)) group by x.tenant_id order by x.tenant_id loop
+   exit when n>=200;
+   -- Numbers first, as an arriving cart or order does, so neither waits for the other.
+   perform 1 from crm_fake.numbers x where x.tenant_id=place.id order by x.phone for update;
+   for c in select x.id,x.lead_id from crm_fake.carts x where x.tenant_id=place.id and x.state='open' and x.left_at is null and x.touched_at>clock_timestamp()-interval '7 days' and x.touched_at<=clock_timestamp()-make_interval(mins=>place.minutes)
+     order by x.id limit 200-n for update skip locked loop
+     update crm_fake.carts x set left_at=clock_timestamp() where x.tenant_id=place.id and x.id=c.id;
+     if public.consent_state(place.id,c.lead_id)<>'stopped' then perform crm_fake.raise_event(place.id,c.id,'cart',c.lead_id,null); end if;
+     n:=n+1;
+   end loop;
  end loop;
  return n;
 end $$;

@@ -7,22 +7,37 @@ export const moveWords:Record<string,string>={confirmed:'Confirm order',packed:'
 export const paidWords:[string,string][]=[['unpaid','Not paid yet'],['paid','Paid'],['cod','Cash on delivery']]
 // Money is whole paise everywhere: ₹1,299 or ₹1,299.50.
 export const money=(paise:number)=>'₹'+(paise/100).toLocaleString('en-IN',{minimumFractionDigits:paise%100?2:0,maximumFractionDigits:2})
-// "1,299.50" and "₹1299" are accepted. Null is empty, undefined is not an amount. Counted without fractions, so nothing is rounded.
+// Takes out spaces and commas. Undefined when the commas are in odd places: 12,50 may mean 12.50 or 1250. 1,20,000 and 120,000 are both fine.
+const grouped=(text:string)=>{const t=text.replace(/\s/g,''),whole=t.split('.')[0];return !t.includes(',')||/^(\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})*,\d{3})$/.test(whole)&&!t.slice(whole.length).includes(',')?t.replace(/,/g,''):undefined}
+// "1,299.50", "₹1299", "Rs. 1,299" and "1,299/-" are accepted. Null is empty, undefined is not an amount. Counted without fractions, so nothing is rounded.
 export function paiseOf(text:string){
- const clean=text.replace(/^\s*(₹|rs\.?|inr)/i,'').replace(/[,\s]/g,'')
- if(!clean)return null
+ const clean=grouped(text.replace(/^\s*(₹|rs\.?|inr)/i,'').replace(/\/[-–=]\s*$/,''))
+ if(clean==='')return null
+ if(!clean)return undefined
  const m=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(clean)
  return m?Number(m[1])*100+Number((m[2]??'').padEnd(2,'0')):undefined
 }
 export const typed=(paise:number|null)=>paise===null?'':String(paise%100?(paise/100).toFixed(2):paise/100)
-export const wholeOf=(text:string,most:number)=>{const clean=text.replace(/[,\s]/g,'');return !clean?null:/^\d{1,9}$/.test(clean)&&Number(clean)<=most?Number(clean):undefined}
+export const wholeOf=(text:string,most:number)=>{const clean=grouped(text);return clean===''?null:!clean?undefined:/^\d{1,9}$/.test(clean)&&Number(clean)<=most?Number(clean):undefined}
 export const goodSite=(url:string,most:number)=>!url||url.length<=most&&/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(:\d{1,5})?([/?#][^\s<>"\\]*)?$/.test(url)
 
 // One line of a file. What cannot be read is sent as it was written, so the server names the row.
-export const productRow=(cells:string[],map:string[])=>Object.fromEntries(map.flatMap((to,i)=>{
+export const productRow=(cells:string[],map:string[])=>sold(Object.fromEntries(map.flatMap((to,i)=>{
  const v=cells[i]??'';if(!to)return []
  return [[to,to==='price'||to==='sale'?paiseOf(v)===undefined?v:paiseOf(v):to==='stock'?wholeOf(v,1e9)===undefined?v:wholeOf(v,1e9):to==='shown'?/^(yes|true|1|shown|हाँ|हां)$/i.test(v)?true:/^(no|false|0|hidden|नहीं)$/i.test(v)?false:v||null:v]]
-}))
+})))
+// The same price twice, as in files with an MRP for everything, is no sale.
+const sold=(row:Record<string,unknown>)=>typeof row.sale==='number'&&row.sale===row.price?{...row,sale:null}:row
+// What each column holds, from its heading. The price printed on the pack (MRP) is the price, and what customers really pay the sale price.
+export function guessColumns(headers:string[]){
+ const amount=(h:string)=>/cost|purchase|buying|wholesale|delivery|shipping|percent|%|(gst|tax) rate|qty|quantity|stock|date/.test(h)?0:/\bmrp\b|m\.r\.p|(list|regular|original|full|old) price|compare/.test(h)?1:/sell/.test(h)?3:/\b(sale|offer|discounted|(discount|special|deal) price)\b/.test(h)?4:/price|rate\b/.test(h)?2:0
+ const heads=headers.map(h=>h.toLowerCase().trim().replace(/[_-]+/g,' ')),ranked=heads.map((h,i)=>({i,rank:amount(h)})).filter(x=>x.rank).sort((a,b)=>a.rank-b.rank||a.i-b.i),price=ranked[0],sale=ranked.at(-1)
+ const used=new Set<string>()
+ return heads.map((h,i)=>{
+   const t=i===price?.i?'price':sale&&sale.rank>price!.rank&&i===sale.i?'sale':amount(h)?'':/^((product|item) )?(code|sku)$|^sku (code|id)$/.test(h)?'code':/^((product|item)( name| title)?|name|title)$/.test(h)?'name':/stock|quantity|\bqty\b|inventory/.test(h)?'stock':/desc/.test(h)?'description':/link|url/.test(h)&&!/image|photo|picture/.test(h)?'link':/^(shown|visible|active)$/.test(h)?'shown':''
+   if(!t||used.has(t))return '';used.add(t);return t
+ })
+}
 
 export const products=z.array(z.object({id:z.uuid(),version:z.number(),name:z.string(),code:z.string().nullable(),description:z.string(),price:z.number(),sale:z.number().nullable(),stock:z.number().nullable(),link:z.string().nullable(),shown:z.boolean(),photo:z.uuid().nullable()}))
 export type Product=z.infer<typeof products>[number]

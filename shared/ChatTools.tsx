@@ -11,6 +11,7 @@ import {fillName,savedReplies} from './SavedReplies'
 import {loadConfig,requestId} from './crm'
 import {useAction,useLoad} from './data'
 import type {IconName} from './icons'
+import {leaving} from './leave'
 import {templates,type Rule} from './marketing'
 import {Body,Empty,Field,Heading,IconTap,Item,Muted,Notice,Row,Search,Tap,color} from './ui'
 import {say} from './say'
@@ -46,7 +47,7 @@ export default function ChatTools({role,name,linked,tools,reply,panel,open,note,
  }
  const title=titles[panel]?titles[panel]:panel==='replies'?'Saved replies':panel==='file'?'Attach a file':panel==='template'?'Send a template':panel==='tags'?'Tags':'Assign this chat'
  return <View testID="panel" style={{borderRadius:16,borderWidth:1,borderColor:color.line,backgroundColor:color.card,overflow:'hidden',display:reply?'flex':'none'}}>
- {panel!=='template'&&<Bar title={title} close={close}/>}
+ {panel!=='template'&&<Bar title={title} close={()=>leaving(close)}/>}
  {panel==='template'?<Sending {...place} tall={tall*.55} close={close} changed={changed} lead={lead}/>:panel==='file'?<ScrollView style={{maxHeight:tall*.55}} keyboardShouldPersistTaps="handled"><Attach {...place} close={close} changed={changed}/></ScrollView>:panel==='product'||panel==='order'||panel==='suggest'||panel==='summary'?<ScrollView style={{maxHeight:tall*.55}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>{panel==='product'?<SendProduct {...place} linked={linked} close={close} changed={changed}/>:panel==='order'?<NewOrder {...place} linked={linked} close={close} changed={changed}/>:panel==='suggest'?<Suggest {...place} close={close} write={text=>write(draft.trim()?draft.trimEnd()+'\n'+text:text)}/>:<Summary {...place} linked={linked} close={close} changed={changed}/>}</ScrollView>:<ScrollView style={{maxHeight:tall*.45}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
  {panel==='replies'?<Choose {...place} choose={text=>{write(draft.trim()?draft.trimEnd()+'\n'+fillName(text,name):fillName(text,name));close()}} room={4096-draft.length} name={name}/>:panel==='tags'?<Tags {...place} changed={changed}/>:<Assign {...place} close={close} changed={changed}/>}</ScrollView>}</View>
 }

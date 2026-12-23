@@ -3,9 +3,9 @@ create function crm_fake.state_words(state text,lang text) returns text language
  select case when lang like 'hi%' then case state when 'new' then 'मिल गया' when 'confirmed' then 'पक्का' when 'packed' then 'पैक हुआ' when 'shipped' then 'भेजा गया' when 'delivered' then 'पहुँच गया' when 'cancelled' then 'रद्द' else 'वापस आया' end
   else case state when 'new' then 'received' else state end end
 $$;
--- The run knows its order or cart by the event that started it. Null: there is nothing to say, so the message is not sent.
+-- The run knows its order or cart by the event that started it, and speaks of the state it started with. Null: there is nothing to say, so the message is not sent.
 create function crm_fake.order_part(w uuid,event uuid,part text,lang text) returns text language sql stable set search_path='' as $$
- select coalesce((select case part when 'number' then o.number::text when 'items' then crm_fake.line_text(w,o.id) when 'total' then crm_fake.rupees(o.total) when 'state' then crm_fake.state_words(o.state,lang) when 'tracking' then o.tracking end
+ select coalesce((select case part when 'number' then o.number::text when 'items' then crm_fake.line_text(w,o.id) when 'total' then crm_fake.rupees(o.total) when 'state' then crm_fake.state_words(e.detail,lang) when 'tracking' then o.tracking end
    from public.order_events e join public.orders o on o.tenant_id=e.tenant_id and o.id=e.order_id where e.tenant_id=w and e.id=event),
   (select case part when 'items' then crm_fake.cart_text(c.items) when 'total' then crm_fake.rupees(c.total) when 'link' then c.link end from crm_fake.carts c where c.tenant_id=w and c.id=event))
 $$;
@@ -121,7 +121,7 @@ AS $function$
   when 'template_unavailable' then 'the template is no longer approved' when 'template_changed' then 'the template changed after publishing. Publish again to use it'
   when 'human_replied' then 'a person replied' when 'number_off' then 'no WhatsApp number is turned on' when 'chat_busy' then 'another automation is active in this chat'
   when 'missing_data' then 'the lead has no value for part of the message' when 'same_phone' then 'this automation already sent it to this phone number today' when 'too_long' then 'the message is too long with this lead''s details'
-  when 'bought' then 'the customer already bought' when 'cart_emptied' then 'the cart was emptied'
+  when 'bought' then 'the customer already bought' when 'cart_emptied' then 'the cart was emptied' when 'order_cancelled' then 'the order was cancelled' when 'order_returned' then 'the order was returned'
   when 'paused' then 'sending is paused for this workspace' when 'closed' then 'this workspace is closed'
   else 'daily limit reached' end
 $function$;
@@ -139,6 +139,8 @@ begin
  if why is null and chat is distinct from x.thread_id and exists(select from crm_fake.runs r where r.tenant_id=w and r.thread_id=chat and r.id<>x.id
    and r.state in ('ready','waiting','asking')) then why:='chat_busy'; end if;
  if why is null then select case c.state when 'ordered' then 'bought' when 'emptied' then 'cart_emptied' end into why from crm_fake.carts c where c.tenant_id=w and c.id=x.event_id; end if;
+ -- Cancelled or returned since: earlier news about this order is no longer true.
+ if why is null then select 'order_'||o.state into why from public.order_events v join public.orders o on o.tenant_id=v.tenant_id and o.id=v.order_id where v.tenant_id=w and v.id=x.event_id and o.state in ('cancelled','returned') and v.detail<>o.state; end if;
  if why is not null then return why; end if;
  select * into t from public.templates where tenant_id=w and id=(s->>'template')::uuid;
  msg:=crm_fake.template_message(t,crm_fake.fill_order(w,x.event_id,s->'mapping',t.language),lead);

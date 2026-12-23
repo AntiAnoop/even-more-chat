@@ -18,7 +18,7 @@ const waits:[number,string][]=[[15,'15 minutes'],[30,'30 minutes'],[60,'1 hour']
 const arrived:Record<string,string>={created:'It arrived, with a new lead.',matched:'It arrived and joined a lead you already have.',updated:'It arrived.',exists:'This one had already arrived.',refused:'It was refused.'}
 export default function Orders({client,workspace,role,denied}:Session & {denied:()=>void}){
  const {busy,problem,act}=useAction(denied),{text,type,search}=useTyped(),editor=role==='owner'||role==='manager'
- const [view,filter]=useState(''),[offset,skip]=useState(0),[days,choose]=useState(30),[open,show]=useState(''),[adding,add]=useState(false),[note,tell]=useState('')
+ const [view,filter]=useState(''),[offset,skip]=useState(0),[days,choose]=useState(30),[open,show]=useState(''),[told,warnFirst]=useState(''),[adding,add]=useState(false),[note,tell]=useState('')
  const left=view==='left',asked=[search,view,offset].join('|')
  const list=useLoad(async()=>left?{orders:[],carts:carts.parse((await client.rpc('list_carts',{workspace,skip:offset}).throwOnError()).data)}:{carts:[],orders:orders.parse((await client.rpc('list_orders',{workspace,search,in_state:view,skip:offset}).throwOnError()).data)},workspace+asked)
  const sums=useLoad(async()=>totals.parse((await client.rpc('shop_summary',{workspace,days}).throwOnError()).data),workspace+days,true),now=useLoad(async()=>setting.parse((await client.rpc('shop_settings',{workspace}).throwOnError()).data),workspace,true)
@@ -38,10 +38,10 @@ export default function Orders({client,workspace,role,denied}:Session & {denied:
      ...rows.map(r=>[String(r.number),r.created_at,r.state,r.paid,r.lead_name,r.phone??'',r.items??'',typed(r.subtotal),typed(r.delivery),typed(r.discount),typed(r.total),r.address,r.note,r.courier,r.tracking??''])]))
    tell(rows.length===1?'Exported 1 order.':`Exported ${rows.length} orders.`)
  })
- const back=()=>{show('');add(false);reload()}
+ const back=()=>{show('');warnFirst('');add(false);reload()}
  useBar(open||adding?{title:open?'Order details':'New order',back,backLabel:'Back to Orders'}:{refresh:reload,refreshLabel:'Refresh Orders'})
- if(open)return <OrderView client={client} workspace={workspace} id={open} writer={role!=='analyst'} denied={denied} changed={()=>{}}/>
- if(adding)return <ForWhom client={client} workspace={workspace} denied={denied} close={back} saved={id=>{add(false);show(id)}}/>
+ if(open)return <OrderView client={client} workspace={workspace} id={open} writer={role!=='analyst'} denied={denied} changed={()=>{}} first={told}/>
+ if(adding)return <ForWhom client={client} workspace={workspace} denied={denied} close={back} saved={(id,told='')=>{add(false);warnFirst(told);show(id)}}/>
  const t=sums.data,rows=list.data?left?list.data.carts:list.data.orders:[]
  return <><Row><Tap tone="primary" label="New order" press={()=>add(true)}/>{now.data?.may_export&&<Tap label="Export orders" disabled={busy} press={save}/>}</Row>
  {!!problem&&<Told>{problem}</Told>}{!!note&&<Told key={note} tone="warn">{note}</Told>}
@@ -60,7 +60,7 @@ export default function Orders({client,workspace,role,denied}:Session & {denied:
  {role==='owner'&&<Card><Heading>Try it</Heading><Muted>No outside shop is connected. These buttons bring a made-up cart or order, as a real shop would.</Muted><Row><Tap label="Try a left cart" disabled={busy} press={()=>void practice('practice_cart')}/><Tap label="Try an order from your shop" disabled={busy} press={()=>void practice('practice_order')}/></Row></Card>}</>
 }
 // First the person, then the order: an order always belongs to a lead.
-function ForWhom({client,workspace,denied,close,saved}:Shop & {denied:()=>void,close:()=>void,saved:(id:string)=>void}){
+function ForWhom({client,workspace,denied,close,saved}:Shop & {denied:()=>void,close:()=>void,saved:(id:string,told?:string)=>void}){
  const {text,type,search}=useTyped(),[lead,pick]=useState<{id:string,name:string}|null>(null)
  const list=useLoad(async()=>summary.parse((await client.rpc('find_leads',{workspace,search,in_stage:null,skip:0}).throwOnError()).data),workspace+search)
  if(lead)return <Card><OrderForm client={client} workspace={workspace} lead={lead.id} name={lead.name} denied={denied} close={()=>leaving(close)} saved={saved}/></Card>

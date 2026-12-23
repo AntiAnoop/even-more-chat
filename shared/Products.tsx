@@ -19,7 +19,7 @@ export default function Products({client,workspace,role,denied}:Session & {denie
  const [kind,filter]=useState(''),[offset,skip]=useState(0),[open,show]=useState<{id:string,product?:Product}|null>(null),[importing,bring]=useState(false)
  const asked=[search,kind,offset].join('|')
  const list=useLoad(async()=>products.parse((await client.rpc('list_products',{workspace,search,kind,skip:offset}).throwOnError()).data),workspace+asked)
- const send=async(fn:string,args:Record<string,unknown>)=>{const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()});list.reload();return done}
+ const send=async(fn:string,args:Record<string,unknown>)=>{const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()},{same:'Another product already has this code. Use a different code.'});list.reload();return done}
  useBar(open||importing?{}:{refresh:list.reload,refreshLabel:'Refresh Products'})
  if(importing)return <ProductImport client={client} workspace={workspace} denied={denied} close={()=>{bring(false);list.reload()}}/>
  if(open&&editor)return <Editor key={open.id} client={client} workspace={workspace} id={open.id} start={open.product} busy={busy} problem={problem} close={()=>show(null)} save={async v=>{if(await send('save_product',v))show(null)}} remove={async p=>{if(await send('remove_product',{product:p.id,expected:p.version}))show(null)}}/>
@@ -47,7 +47,7 @@ function Editor({client,workspace,id,start,busy,problem,close,save,remove}:Shop 
  const now=JSON.stringify([name,code,about,price,sale,counted,stock,link,shown,photo?photo.data.length:photo]),first=useRef(now).current
  useUnsaved(now!==first)
  const p=paiseOf(price),s=paiseOf(sale),n=counted?wholeOf(stock,1000000):null,good=goodSite(link.trim(),500)
- const wrongPrice=p===undefined||p!==null&&p>1e9,wrongSale=s===undefined||s!==null&&!wrongPrice&&p!==null&&s>=p!,ok=!!name.trim()&&p!==null&&!wrongPrice&&!wrongSale&&good&&(!counted||typeof n==='number')
+ const tooHigh=!!p&&p>1e9||!!s&&s>1e9,wrongPrice=p===undefined||p!==null&&p>1e9,wrongSale=s===undefined||s!==null&&!wrongPrice&&p!==null&&s>=p!,ok=!!name.trim()&&p!==null&&!wrongPrice&&!wrongSale&&good&&(!counted||typeof n==='number')
  useBar({title:start?'Edit product':'New product',back:close,backLabel:'Back to Products',locked:busy})
  const choose=async()=>{
    tell('')
@@ -62,9 +62,9 @@ function Editor({client,workspace,id,start,busy,problem,close,save,remove}:Shop 
  return <>{!!problem&&<Told>{problem}</Told>}
  <Card><Field label="Product name" maxLength={100} editable={!busy} value={name} onChangeText={call}/>
  <View style={{flexDirection:'row',gap:12}}><View style={{flex:1}}><Field label="Price" placeholder="₹1,299" keyboardType="decimal-pad" maxLength={16} editable={!busy} value={price} onChangeText={cost}/></View><View style={{flex:1}}><Field label="Sale price (optional)" keyboardType="decimal-pad" maxLength={16} editable={!busy} value={sale} onChangeText={cut}/></View></View>
- {wrongPrice||s===undefined?<Muted>Enter an amount in rupees, for example 1299 or 1299.50.</Muted>:wrongSale?<Muted>The sale price must be lower than the price.</Muted>:p!==null&&s!==null&&<Muted raw>{fill('Customers see * instead of *.',money(s!),money(p!))}</Muted>}
+ {tooHigh?<Muted raw>{fill('The highest price is *.',money(1e9))}</Muted>:wrongPrice||s===undefined?<Muted>Enter an amount in rupees, for example 1299 or 1299.50.</Muted>:wrongSale?<Muted>The sale price must be lower than the price.</Muted>:p!==null&&s!==null&&<Muted raw>{fill('Customers see * instead of *.',money(s!),money(p!))}</Muted>}
  <Switch label="Count the stock" help="Confirming an order takes items out. Leave it off if you always have enough." on={counted} set={count} disabled={busy}/>
- {counted&&<><Field label="How many you have" keyboardType="numeric" maxLength={9} editable={!busy} value={stock} onChangeText={have}/>{n===undefined&&<Muted>Write a whole number, up to 1000000.</Muted>}</>}
+ {counted&&<><Field label="How many you have" keyboardType="numeric" maxLength={9} editable={!busy} value={stock} onChangeText={have}/>{typeof n!=='number'&&<Muted>{n===null?'Write how many you have, or turn off counting.':'Write a whole number, up to 1000000.'}</Muted>}</>}
  <Field label="Code (optional)" placeholder="HD-01" autoCapitalize="none" maxLength={40} editable={!busy} value={code} onChangeText={mark}/><Muted>Your own short code. A file import finds the product by it.</Muted>
  <Field label="Description (optional)" multiline maxLength={1000} editable={!busy} value={about} onChangeText={write} style={{minHeight:96,textAlignVertical:'top'}}/>
  <Field label="Link (optional)" placeholder="https://" autoCapitalize="none" keyboardType="url" maxLength={500} editable={!busy} value={link} onChangeText={site}/>{!good&&<Muted>The link must start with https://.</Muted>}
