@@ -13,6 +13,7 @@ const written=`select name from tenants union select unnest(array[name,phone,sou
  union select unnest(array[name,body,header_text,footer]) from templates union select value from templates,jsonb_each_text(samples) union select name from workflows union select unnest(array[name,tag]) from campaigns
  union select v#>>'{}' from (select jsonb_path_query(draft,'$.steps[*].**.text') v from workflows union all select jsonb_path_query(draft,'$.steps[*].**.label') from workflows union all select jsonb_path_query(draft,'$.steps[*].title') from workflows) x
  union select body from crm_fake.inbound union select body from crm_fake.outbound_intents union select body from crm_fake.thread_notes
+ union select unnest(array[title,body]) from crm_fake.assistant_entries union select unnest(array[question,answer]) from crm_fake.assistant_requests union select jsonb_path_query(sources,'$[*].title')#>>'{}' from crm_fake.assistant_requests union select v from crm_fake.assistant_settings,lateral unnest(array[notice,brand->>'name',brand->>'about',brand->'always'->>0,brand->'never'->>0]) v
  union select name from crm_fake.chat_files union select name from crm_fake.ad_forms union select unnest(array[campaign,adset,ad]) from crm_fake.ad_leads union select url from crm_fake.webhooks union select name from api_keys union select hint from api_keys`
 // Allowed, with the reason: brands and technical terms Hindi speakers know by these letters, e-mail addresses, units and clock times.
 const allowed=[/\S+@\S+/g,/https?:\/\/\S*/g,/\{\{\w+\}\}/g,
@@ -80,7 +81,10 @@ await withDemo(async({demo,people,enter})=>{
    await home();await click('और');await leave();await check('और')
    const all=await names(),pages=all.slice(all.indexOf('होम'),all.findIndex(x=>x.startsWith('भाषा')))
    assert.ok(pages.length>1,'pages for '+who)
-   for(const name of pages){await home();await click('और');await leave();await page.getByRole('button',{name,exact:true}).last().click();await leave();await page.waitForTimeout(250);await check(name);if(!['होम','सूचनाएँ'].includes(name))await press(name,all)}
+   for(const name of pages){await home();await click('और');await leave();await page.getByRole('button',{name,exact:true}).last().click();await leave();await page.waitForTimeout(250);await check(name)
+     // Every form of the assistant, because pressing at random may miss one.
+     if(name==='एआई सहायक')for(const x of ['अपने बिज़नेस की जानकारी बदलें','जवाब जोड़ें','रद्द करें','जानकारी जोड़ें','रद्द करें','दस्तावेज़ जोड़ें','खुद जवाब दे','कब जवाब दे: किसी भी समय','कब जवाब दे सिर्फ़ इस समय में']){await button(x).click({timeout:5000});await check(name+' > '+x)}
+     if(!['होम','सूचनाएँ'].includes(name))await press(name,all)}
    await page.close()
  }
  await Promise.all([walk('manager',390,14),walk('agent',390,8),walk('analyst',1280,4)])

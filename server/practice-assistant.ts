@@ -22,12 +22,12 @@ function fit(asked:string[],part:Part){
  return {part,cover:hits/asked.length,score:hits/asked.length+asked.filter(w=>title.has(w)).length/asked.length/2}
 }
 const ENOUGH=.6
-function quote(asked:string[],{kind,text}:Part){
+function quote(asked:string[],{kind,title,text}:Part){
  if(kind==='answer'||kind==='product')return text.trim()
- const all=sentences(text),hits=all.map(s=>{const w=new Set(wordsOf(s));return asked.filter(a=>w.has(a)).length}),best=hits.indexOf(Math.max(...hits))
+ const all=sentences(text).filter(s=>s!==title),hits=all.map(s=>{const w=new Set(wordsOf(s));return asked.filter(a=>w.has(a)).length}),best=hits.indexOf(Math.max(...hits))
  let out=all[best]??''
  // One more sentence often finishes the thought.
- if(all[best+1]&&(out+' '+all[best+1]).length<=300)out+=' '+all[best+1]
+ if(all[best+1]&&(out+' '+all[best+1]).length<=300)out+=(/[.?!।]$/.test(out)?' ':'\n')+all[best+1]
  return out.length>900?out.slice(0,900).replace(/\s+\S*$/,''):out
 }
 const guess=(text:string)=>Math.ceil(text.length/4)
@@ -48,9 +48,9 @@ const promises=/(?:^|\s)(?:i|we)(?:'ll| will| shall| can)\s|will (?:send|call|sh
 const piece=(text:string)=>{const one=text.replace(/\s+/g,' ').trim();if(one.length<=130)return '“'+one+'”';let cut=one.slice(0,130).replace(/\s+\S*$/,'');while(/\d\S*$/.test(cut)&&cut.includes(' '))cut=cut.replace(/\s+\S*$/,'');return '“'+cut+'…”'}
 function summary(input:Input):Output{
  const say=label[input.lang],from=(who:string)=>input.messages.filter(m=>m.from===who).map(m=>m.text),last=input.messages.map(m=>m.from).lastIndexOf('team')
- const asked=from('customer').filter(t=>asks.test(t)),open=input.messages.slice(last+1).map(m=>m.text).filter(t=>asks.test(t)),said=from('team').flatMap(sentences).filter(t=>promises.test(t))
+ const open=input.messages.slice(last+1).map(m=>m.text).filter(t=>asks.test(t)),asked=from('customer').filter(t=>asks.test(t)&&!open.includes(t)),said=from('team').flatMap(sentences).filter(t=>promises.test(t))
  const line=(name:string,list:string[],most:number)=>list.length?[name+': '+[...new Set(list)].slice(-most).map(piece).join(' ')]:[]
- const answer=[...input.customer?[say.who+': '+input.customer]:[],...line(say.asked,asked,3),...!asked.length?line(say.last,input.messages.slice(-1).map(m=>m.text),1):[],...line(say.open,open,2),...line(say.promised,said,2)].join('\n')
+ const answer=[...input.customer?[say.who+': '+input.customer]:[],...line(say.asked,asked,3),...!asked.length&&!open.length?line(say.last,input.messages.slice(-1).map(m=>m.text),1):[],...line(say.open,open,3),...line(say.promised,said,2)].join('\n')
  return {answer,sources:[],sure:true,reason:'',other:false,tokens:count(input,answer)}
 }
 export const practice:Provider={name:'practice',answer:async input=>input.task==='summary'?summary(input):reply(input)}

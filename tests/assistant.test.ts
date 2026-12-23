@@ -129,7 +129,7 @@ test('suggestions, another way, summaries, and what was used',async()=>{
  const send=async(body:string)=>assert.equal(await call(agent,'demo_reply($1,$2,$3,$4)',[w,mira.id,randomUUID(),body]),'queued'),row=(id:string)=>db.query<{edited:boolean|null}>('select edited from crm_fake.assistant_requests where id=$1',[id]).then(r=>r.rows[0].edited)
  await call(agent,'use_suggestion($1,$2)',[w,first.id]);await send(first.answer);assert.equal(await row(first.id),false);await call(agent,'use_suggestion($1,$2)',[w,next.id]);await send('We will call you tomorrow with the details.');assert.equal(await row(next.id),true)
  await round();await write('Mira Example','What about the hostel?');await write('Mira Example','And is there a bus?')
- const sum=await ask(agent,'summary',mira.id);assert.equal(sum.state,'done');assert.match(sum.answer,/^Customer: Mira Example\nAsked: .*hostel.*bus/s);assert.match(sum.answer,/Still open: “What about the hostel\?” “And is there a bus\?”/);assert.match(sum.answer,/We said: “We will call you tomorrow/)
+ const sum=await ask(agent,'summary',mira.id);assert.equal(sum.state,'done');assert.match(sum.answer,/^Customer: Mira Example\nAsked: .*BBA admissions/);assert.match(sum.answer,/Still open: “What about the hostel\?” “And is there a bus\?”/);assert.match(sum.answer,/We said: “We will call you tomorrow/)
  assert.match((await ask(agent,'summary',mira.id,null,'hi')).answer,/^ग्राहक: Mira Example\nपूछा/)
  // The same request twice counts once; somebody else's ID is refused.
  const id=randomUUID();for(let i=0;i<2;i++)await call(agent,'ask_assistant($1,$2,$3,$4,null,$5,null)',[w,mira.id,id,'suggest','en']);assert.equal(await one('select count(*)::int v from crm_fake.assistant_requests where id=$1',[id]),1)
