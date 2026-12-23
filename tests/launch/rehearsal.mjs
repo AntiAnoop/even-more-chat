@@ -86,7 +86,7 @@ const talk=async(who,text)=>{
 say('Synthetic question');await talk(owner,'Synthetic answer');step('The worker delivered a practice reply')
 
 // Things that break.
-compose('stop','worker');assert.match(health(),/ 502$/);say('While the worker was away');compose('start','worker')
+compose('stop','worker');assert.match(health(),/^502$/);say('While the worker was away');compose('start','worker')
 await until('Health after the worker returned',()=>health()==='ok 200');await until('The missed message',async()=>(await chats(owner))[0].preview==='While the worker was away')
 run('docker',['restart','supabase_db_crm-local']);await until('Health after the database restarted',()=>health()==='ok 200',90)
 db("update crm_fake.service set at=now()-interval '14 hours' where what='backup'");await until('A warning about an old backup',()=>health()==='backup 503');step('Outages are noticed and recovered from')
