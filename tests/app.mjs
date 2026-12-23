@@ -32,7 +32,7 @@ export async function withDemo(work){
      const page=await browser.newPage({viewport:{width,height:800}})
      page.setDefaultTimeout(12000)
      if(port!==54321)await page.route('http://127.0.0.1:54321/**',route=>route.continue({url:route.request().url().replace(':54321/',`:${port}/`)}))
-     const errors=[];page.on('pageerror',e=>errors.push(e.message))
+     const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(/Content Security Policy/.test(m.text()))errors.push(m.text())})
      const click=name=>page.getByRole('button',{name,exact:true}).click()
      await page.goto(web.url+'/')
      await page.getByLabel('Email',{exact:true}).fill(email)

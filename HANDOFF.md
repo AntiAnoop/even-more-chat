@@ -3,7 +3,7 @@
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
 - **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop after PR 48, plus migration 050. The full story is in docs/BUILD_LOG.md.
+- **Based on:** develop after PR 49, plus migration 051. The full story is in docs/BUILD_LOG.md.
 - **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -55,6 +55,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Hindi: `shared/ui.tsx` and `Shell.tsx` pass their words through `say`, which looks up the exact English phrase in `shared/hindi.ts`. Mark customer or owner text with `raw` so it is never translated. Changing an English phrase needs the same change there; `tests/say.test.ts` finds leftovers. The choice stays on the device (`shared/prefs.ts`). Settings pages are in `shared/hindi-settings.ts`. In `Label: value` only the label is translated. Operator pages stay English.
 - Extras (migration 050): `pipeline_stages.color` (a stage saved without a colour keeps its own); `start_workspace` for a business type; `chat_tags` and `tag_chat`; `lead_matches` is the one lead search rule, custom fields included; campaigns filter on one field through a second `save_campaign` with two more arguments, so older apps still work.
 - Follow-up trigger: `crm_fake.due_events` runs at the start of `runAutomations`, which a hosted worker must call. The event has the follow-up's ID, so it counts once. `tasks.automated` marks follow-ups made by automations; they never start one, which prevents loops. `workflows.enabled_at` keeps older ones out.
+- Access check (migration 051): the policy on `leads` and the big lists use `full_workspaces()` and `seen_assignees()`, worked out once per request. `visible_lead` is the same rule for one row. Change all three together; `tests/isolation.test.ts` compares them.
 - `npm run demo` adds phone numbers, permissions, a template, saved replies and a PDF through `showcase`. Browser tests start without them.
 - Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
 - Leaving the app: the open workspace stays in memory behind a cover (`Activity` in `shared/Root.tsx`), its timers stop, and access is checked again before it shows. So never write "is this still mounted" flags that an effect cleanup sets. Offline, 15 idle minutes, sign-out or lost access still remove everything, drafts included. `tests/demo-away.mjs` covers this.
