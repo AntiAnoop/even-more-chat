@@ -55,6 +55,7 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 54 | Rights for one person | Migration 053. Three columns on `memberships`, checked in the five places that decide who sees a lead. A trigger resets them on a new role or leaving, and each change is in History |
 | 55 | Report filters and copies | Migration 054. `lead_report` takes a person and a source; `workspace_report` stays for older apps. Copies are new drafts, so nothing sends until it is confirmed again |
 | 56 | Drafts | `shared/drafts.ts`, in memory only. Holds the person's own words and the ID of an unconfirmed send, so a retry cannot send twice. Customer data still disappears offline |
+| 57 | GitHub checks in three jobs | The screen tests moved out of `verify` into `screens`, because together they passed the 10-minute limit. The same tests run |
 
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
