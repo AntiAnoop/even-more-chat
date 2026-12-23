@@ -22,7 +22,8 @@ await withDemo(async({demo,people,enter,shot})=>{
  await p.keyboard.press('Enter');await button(name).waitFor();await wait(200);assert.ok(Math.abs((await button(name).boundingBox()).y-y)<3);assert.equal(await focused(),name)
  // The stage stands on the line of the name. A name without spaces stays inside its card.
  await p.getByLabel('Search leads').fill('Rajlak');const long=p.getByRole('button',{name:/^Open lead Rajlak/});await long.waitFor();await shot(p,'moving-leads');await long.click()
- const title=await p.getByRole('heading',{name:/^Rajlak/}).boundingBox();assert.ok(title.x>=16&&title.x+title.width<=344);await s.fits();await shot(p,'moving-long-name');await click('Back to Leads')
+ const place=()=>p.getByRole('heading',{name:/^Rajlak/}).boundingBox();let title=await place();for(let i=0,old;i<20&&old!==title.x;i++){old=title.x;await wait(100);title=await place()} // The page slides in first.
+ assert.ok(title.x>=16&&title.x+title.width<=344);await s.fits();await shot(p,'moving-long-name');await click('Back to Leads')
  await click('Tasks');await p.getByText('Overdue (100+)').waitFor()
  // What is chosen or open is said aloud.
  const has=async(name,attribute)=>button(name).getAttribute(attribute)

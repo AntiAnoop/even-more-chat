@@ -88,7 +88,8 @@ say('Synthetic question');await talk(owner,'Synthetic answer');step('The worker 
 // Things that break.
 compose('stop','worker');assert.match(health(),/^502$/);say('While the worker was away');compose('start','worker')
 await until('Health after the worker returned',()=>health()==='ok 200');await until('The missed message',async()=>(await chats(owner))[0].preview==='While the worker was away')
-run('docker',['restart','supabase_db_crm-local']);await until('Health after the database restarted',()=>health()==='ok 200',90)
+run('docker',['restart','supabase_db_crm-local']);const back=await until('The database',()=>db('select clock_timestamp()'))
+await until('A round of work after the restart',()=>db(`select at>'${back}' from crm_fake.service where what='worker'`)==='t',90);await until('Health after the database restarted',()=>health()==='ok 200',90)
 db("update crm_fake.service set at=now()-interval '14 hours' where what='backup'");await until('A warning about an old backup',()=>health()==='backup 503');step('Outages are noticed and recovered from')
 
 // A backup that dies halfway is never kept or reported.
