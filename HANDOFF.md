@@ -4,7 +4,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 
 - **Updated:** 23 December 2026, Claude Code
 - **Based on:** develop after PR 62, plus the launch package and the audit fixes of PR 63. The full story is in docs/BUILD_LOG.md.
-- **Phase:** P5. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
+- **Phase:** P6 preparation. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -73,6 +73,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - `tests/launch/rehearsal.mjs` runs the whole package in CI: sign-up through HTTPS, worker and database outages, backup, and a restore into an empty project. A new schema or role must be added to `infra/backup.sh` and `infra/restore.sh`.
 - `crm_worker` runs `crm_fake` functions with its own rights. A function there that calls one in `public` needs that one granted (058). `tests/worker.test.ts` reads every function for this.
 - Screens: `run` in `shared/Root.tsx` keeps the workspace open when no answer came back (`lost` in `shared/data.ts`) and closes it on any other refusal. Results of an action go in `Told` (`shared/Shell.tsx`). A form with typed work calls `useUnsaved` (`shared/leave.tsx`), so leaving asks first. Browser Back closes one page at a time (`shared/back.ts`).
+- `tests/demo-hindi-words.mjs` opens pages and forms for all four roles in Hindi and fails on any English left. Names inside a phrase go through `fill` or `sayName`, a word that is also a stage name through `sayAs`, and history written by the database through `sayEvent`.
 - `app.config.js` stops a phone build whose server settings are incomplete or wrong.
 - Deleting an account (migration 061): `delete_my_account`. Refused for the owner of a workspace and for an operator.
 - Audit fixes (migrations 059 and 060, `tests/audit.test.ts`, `tests/audit-logic.test.ts`): `sender_allowed` and the STOP checks go by phone number, also after the number is changed or in a second chat. Rights survive closing and reopening. A stage event stores its stage in `body`.
