@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import type {Scope} from './Leads'
-import {say} from './say'
+import {say,when} from './say'
 import {useLoad,useAction} from './data'
 import {dueIn,leadCount,loadConfig,requestId,type Config} from './crm'
 import {Buttons} from './Templates'
@@ -43,7 +43,7 @@ export default function Campaigns({client,workspace,denied}:Scope){
  {!data.templates.length&&<Notice tone="warn">You need an approved template first. Create one in Templates.</Notice>}
  {!data.campaigns.length&&<Empty icon="campaigns" title="No campaigns yet"/>}
  {data.campaigns.map(c=><Card key={c.id}><Row between><Heading raw>{c.name}</Heading><Pill tone={status[c.state][1]} label={status[c.state][0]}/></Row>
- <Muted>{'Template '+c.template_name+(c.scheduled_at?' · '+new Date(c.scheduled_at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')}</Muted>
+ <Muted>{'Template '+c.template_name+(c.scheduled_at?' · '+when(c.scheduled_at,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'')}</Muted>
  {results.filter(([k])=>c.counts[k]).map(([k,label])=><Body key={k}>{`${label}: ${c.counts[k]}`}</Body>)}
  {!!c.counts.sent&&<Muted>{`Delivered: ${c.reach.delivered} · Read: ${c.reach.read}${c.reach.failed?' · Not delivered: '+c.reach.failed:''}`}</Muted>}
  {!!c.counts.unknown&&<Muted>The owner can settle unconfirmed messages in Usage.</Muted>}

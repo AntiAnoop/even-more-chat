@@ -21,6 +21,21 @@ async function setup(){
  const queue=()=>call<Queue>(operator,'operator_queue()'),events=async()=>(await db.query<{event:string}>("select event from public.access_history where tenant_id=$1 and event like '%limit%' order by occurred_at",[w])).rows.map(r=>r.event)
  return {...demo,waiting,home,usage,meter,ask,decide,reserve,campaigns,count,queue,events}
 }
+test('a chat without a lead waits too, for people who see every chat, and an erased one never does',async()=>{
+ const {db,call,home,workspace:w}=await setup()
+ try{
+ const report=async(who=owner)=>(await call<{unanswered:number}>(who,'workspace_report($1,7)',[w])).unanswered
+ const one=async(sql:string)=>(await db.query<{id:string}>(sql,[w])).rows[0].id
+ await db.query("update crm_fake.threads set lead_id=null where tenant_id=$1 and lead_id=(select id from public.leads where tenant_id=$1 and name='Arjun Example')",[w])
+ assert.equal((await home()).waiting,4);assert.equal(await report(),4)
+ for(const who of [manager,agent]){assert.equal((await home(who)).waiting,3);assert.equal(await report(who),3)}
+ // Narrowed to one person, the report is about leads only.
+ const by=await call<{unanswered:number}>(owner,'lead_report($1,7,$2,null)',[w,await one("select assigned id from public.leads where tenant_id=$1 and name='Mira Example'")]);assert.equal(by.unanswered,3)
+ const lead=(await db.query<{id:string,version:number}>("select id,version from public.leads where tenant_id=$1 and name='Mira Example'",[w])).rows[0]
+ await call(owner,'erase_lead($1,$2,$3)',[w,lead.id,lead.version])
+ assert.equal((await home()).waiting,3);assert.equal(await report(),3)
+ }finally{await db.close()}
+})
 test('Home counts only leads the caller can see, in the workspace time zone',async()=>{
  const {db,ids,call,home,workspace:w,waiting}=await setup()
  const task=(lead:string,at:string)=>db.query(`insert into public.tasks(tenant_id,id,lead_id,title,due_at,created_by) select tenant_id,gen_random_uuid(),id,'Call',${at},$2 from public.leads where tenant_id=$3 and name=$1`,[lead,ids[owner],w])
@@ -127,6 +142,24 @@ test('the operator decides once, within the shared limit, and it is recorded',as
  // A standard limit above the raised one applies to everyone.
  await db.exec("insert into crm_fake.capacity_policy values('outbound',clock_timestamp(),500,200)");assert.equal((await meter()).limit,200)
  assert.equal(await count('crm_fake.workspace_limits'),1)
+ }finally{await db.close()}
+})
+test('the operator can bring a raised limit down, never below the standard one',async()=>{
+ const {db,ask,meter,decide,events,queue,reserve,workspace:w,call}=await setup()
+ const lower=(units:number|null,was:number|null,who=operator,kind='outbound',space=w)=>call(who,'lower_limit($1,$2,$3,$4)',[space,kind,units,was])
+ const raised=async()=>(await call<{raised:{workspace:string,resource:string,limit:number,standard:number}[]}>(operator,'operator_queue()')).raised.map(r=>[r.workspace,r.resource,r.limit,r.standard])
+ try{
+ assert.deepEqual(await raised(),[]);await decide(await ask(),80);assert.deepEqual(await raised(),[[w,'outbound',80,50]])
+ for(const who of [owner,manager,agent,analyst])await assert.rejects(lower(60,80,who),denied)
+ await assert.rejects(lower(60,80,operator,'outbound',randomUUID()),denied)
+ for(const [units,was,kind] of [[49,80,'outbound'],[80,80,'outbound'],[90,80,'outbound'],[null,80,'outbound'],[60,null,'outbound'],[60,80,'other'],[-1,80,'outbound']] as const)await assert.rejects(lower(units,was,operator,kind),invalid)
+ await assert.rejects(lower(60,70),stale);assert.equal((await meter()).limit,80)
+ assert.equal(await reserve(w,'outbound',65),'reserved')
+ await lower(60,80);await lower(60,80);assert.deepEqual([(await meter()).limit,(await meter()).left],[60,0]);assert.equal(await reserve(),'tenant_limit')
+ await lower(50,60);assert.deepEqual(await raised(),[]);assert.equal((await meter()).limit,50)
+ assert.deepEqual((await events()).slice(-2),['daily message limit lowered to 60 by operator','daily message limit lowered to 50 by operator'])
+ // The owner can ask again, and the raise counts.
+ await decide(await ask(),70);assert.equal((await meter()).limit,70);assert.equal((await queue()).limits.length,0)
  }finally{await db.close()}
 })
 test('a raised automation limit is used when automations start',async()=>{

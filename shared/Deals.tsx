@@ -5,11 +5,12 @@ import type {Session} from './data'
 import {useAction,useLoad} from './data'
 import {requestId} from './crm'
 import {amountOf,goodDate,rupees} from './deal'
+import {fill,when} from './say'
 import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
 const deals=z.array(z.object({id:z.uuid(),title:z.string(),amount:z.number().nullable(),state:z.enum(['open','won','lost']),expected:z.string().nullable(),version:z.number()}))
 type Deal=z.infer<typeof deals>[number]
-const day=(d:string)=>new Date(d+'T00:00:00').toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'})
+const day=(d:string)=>when(d+'T00:00:00',{day:'numeric',month:'short',year:'numeric'})
 const tones={open:'warn',won:'good',lost:'bad'} as const,words={open:'Open',won:'Won',lost:'Lost'}
 export default function Deals({client,workspace,lead,writer,denied,changed}:Pick<Session,'client'|'workspace'> & {lead:string,writer:boolean,denied:()=>void,changed:()=>void}){
  const list=useLoad(async()=>deals.parse((await client.rpc('lead_deals',{workspace,lead}).throwOnError()).data),workspace+lead)
@@ -22,7 +23,7 @@ export default function Deals({client,workspace,lead,writer,denied,changed}:Pick
  {list.failed?<><Notice>Could not load deals.</Notice><Row><Tap label="Try again" hint="Load deals again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length&&<Muted>No deals yet. Add one for each thing this person may buy.</Muted>}
  {list.data.map(d=>editing===d.id?<Form key={d.id+d.version} deal={d} busy={busy} close={()=>edit('')} save={async v=>{if(await run('save_deal',{deal:d.id,expected:d.version,...v}))edit('')}}/>:<View key={d.id} style={{gap:6}}>
- <Row between><View style={{flex:1,minWidth:140}}><Body strong raw>{d.title}</Body><Muted>{[d.amount===null?'No amount':rupees(d.amount),d.expected&&'Expected '+day(d.expected)].filter(Boolean).join(' · ')}</Muted></View><Pill tone={tones[d.state]} label={words[d.state]}/></Row>
+ <Row between><View style={{flex:1,minWidth:140}}><Body strong raw>{d.title}</Body><Muted>{[d.amount===null?'No amount':rupees(d.amount),d.expected&&fill('Expected *',day(d.expected))].filter(Boolean).join(' · ')}</Muted></View><Pill tone={tones[d.state]} label={words[d.state]}/></Row>
  {writer&&<Row>{d.state==='open'?<><Tap label="Won" hint={'Mark won '+d.title} disabled={busy} press={()=>close(d,'won')}/><Tap label="Lost" hint={'Mark lost '+d.title} disabled={busy} press={()=>close(d,'lost')}/></>:<Tap label="Reopen" hint={'Reopen deal '+d.title} disabled={busy} press={()=>close(d,'open')}/>}<Tap label="Edit" hint={'Edit deal '+d.title} tone="quiet" disabled={busy} press={()=>edit(d.id)}/></Row>}</View>)}
  {writer&&(editing==='new'?<Form busy={busy} close={()=>edit('')} save={async (v,id)=>{if(await run('save_deal',{deal:id,expected:null,...v}))edit('')}}/>:list.data.length<50&&<Row><Tap label="Add deal" disabled={busy} press={()=>edit('new')}/></Row>)}</>}</Card>
 }

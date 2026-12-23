@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef} from 'react'
 import {draftOf,keepDraft,place as slotOf} from './drafts'
-import {say} from './say'
+import {say,when} from './say'
 import {Platform,Pressable,ScrollView,Text,TextInput,View,type ScrollViewInstance} from 'react-native'
 import Icon from './Icon'
 import Wallpaper from './Wallpaper'
@@ -52,7 +52,7 @@ function join(old:Data|null,next:Data):Data{
  const before=old.items.filter(m=>!fresh.has(key(m)))
  return {...next,items:[...before,...next.items],notes:before.length?[...notesBefore(old.notes,next.items[0].at),...next.notes]:next.notes,more:before.length?old.more:next.more}
 }
-const dayName=(at:string)=>{const d=new Date(at),n=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);return n===0?'Today':n===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'})}
+const dayName=(at:string)=>{const d=new Date(at),n=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);return n===0?'Today':n===1?'Yesterday':when(d.getTime(),{day:'numeric',month:'long',year:'numeric'})}
 const lostReply='No confirmation received. Check again to retry safely. The same reply will not be queued twice.'
 type Props={role:string,client:SupabaseClient,workspace:string,id:string,title:string,named:string|null,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
 export default function Thread({role,client,workspace,id,title,named,back,seen,view,status,trouble}:Props){
@@ -194,7 +194,7 @@ function bare({body,frame}:Data['items'][number]){
 }
 function Bubble({m,first,top,file,children}:{top?:React.ReactNode,file?:React.ReactNode,m:Data['items'][number],first:boolean,children:React.ReactNode}){
  const side=useWide(),round=side?7.5:12,mine=m.direction==='out',back=mine?color.mine:color.them,mark=m.state&&markOf(m.state,m.progress)
- const time=new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+ const time=when(m.at,{hour:'numeric',minute:'2-digit'})
  return <View style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:side?'65%':'82%',marginTop:first?12:2,borderRadius:round,borderTopRightRadius:mine&&first?0:round,borderTopLeftRadius:!mine&&first?0:round,paddingHorizontal:9,paddingTop:6,paddingBottom:8,gap:4,backgroundColor:back,...lift}}>
  {first&&<View aria-hidden style={{position:'absolute',top:0,[mine?'right':'left']:-8,width:0,height:0,borderTopWidth:12,borderTopColor:back,borderLeftWidth:mine?0:8,borderRightWidth:mine?8:0,borderLeftColor:'transparent',borderRightColor:'transparent'}}/>}
  {m.bot&&first&&<Text style={{fontSize:13,lineHeight:18,fontWeight:'500',color:color.green}}>{say('Bot')}</Text>}
