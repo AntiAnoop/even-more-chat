@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {demoDatabase,people} from '../server/demo.ts'
+import {demoDatabase,people,showcase} from '../server/demo.ts'
 import {runAutomations,simulatorRound,tidy} from '../server/automation.ts'
 import {workflows} from '../shared/automation.ts'
 
@@ -208,5 +208,12 @@ test('practice leads can say yes, say no or stay silent',async()=>{
  await save(asks,null);await assert.rejects(send('maybe'),invalid)
  for(const [said,verdict] of [['yes','given'],['no','declined'],['nothing','unanswered'],[null,'unanswered']] as const){await send(said);assert.equal((await view()).recent[0].permission,verdict,String(said))}
  await call(owner,'practice_ad_lead($1,$2,$3)',[w,form,randomUUID()]);await save({},0);await send('yes');assert.equal((await view()).recent[0].permission,null)
+ }finally{await db.close()}
+})
+test('the demo shows one yes with a welcome and one no without',async()=>{
+ const demo=await demoDatabase(),{db,call,workspace:w}=demo
+ try{
+ await showcase(demo);await simulatorRound(db);const {forms:[form],recent}=await call<Overview>(owner,'ad_overview($1)',[w])
+ assert.equal(form.welcome.state,'on');assert.deepEqual(recent.map(r=>[r.lead,r.permission,r.welcome?.message??r.welcome?.reason]).sort(),[['Nisha Example','given','sent'],['Varun Example','declined','no_consent']])
  }finally{await db.close()}
 })
