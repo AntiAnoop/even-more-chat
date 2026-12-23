@@ -3,11 +3,11 @@ import {ScrollView,StatusBar,View,useColorScheme} from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 import Icon from '../shared/Icon'
 import {Safe} from '../shared/safe'
-import {Body,Card,Field,Muted,Notice,Pill,Tap,Title,color,paint} from '../shared/ui'
+import {Body,Card,Field,Heading,Muted,Notice,Pill,Tap,Title,color,paint} from '../shared/ui'
 import {address} from './address'
 
 const key='crm.test.address'
-export default function Connect({open}:{open:(server:string)=>void}){
+export default function Connect({open,inside}:{open:(server:string)=>void,inside:()=>void}){
  const scheme=useColorScheme();paint(scheme)
  const [text,write]=useState(''),[busy,wait]=useState(false),[problem,tell]=useState('')
  useEffect(()=>{SecureStore.getItemAsync(key).then(old=>{if(old)write(now=>now||old)},()=>{})},[])
@@ -26,10 +26,14 @@ export default function Connect({open}:{open:(server:string)=>void}){
  }
  return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><ScrollView keyboardShouldPersistTaps="handled" style={{flex:1,backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:72,gap:14}}>
  <View style={{alignItems:'center',gap:12,paddingBottom:8}}><View style={{width:88,height:88,borderRadius:44,alignItems:'center',justifyContent:'center',backgroundColor:color.on}}><Icon name="chats" size={42} tint={color.onInk}/></View>
- <Title>Connect to the demo</Title><View><Pill tone="warn" label="Test version · made-up data only"/></View></View>
+ <Title>CRM Test</Title><View><Pill tone="warn" label="Test version · made-up data only"/></View></View>
  {!!problem&&<Notice>{problem}</Notice>}
- <Card><Body>Start the demo on your computer and join the same Wi-Fi.</Body>
+ <Card><Heading>On this phone</Heading><Body>Try everything right here. You need no computer, Wi-Fi or account.</Body>
+ <Tap tone="primary" label="Start" disabled={busy} press={inside}/>
+ <Muted>Your changes are gone when the app closes.</Muted></Card>
+ <Card><Heading>With your computer</Heading><Body>Start the demo on your computer and join the same Wi-Fi.</Body>
  <Field label="Computer address" placeholder="192.168.1.5" keyboardType="decimal-pad" autoCorrect={false} editable={!busy} value={text} onChangeText={write}/>
- <Tap tone="primary" label={busy?'Connecting…':'Connect'} disabled={busy||!text.trim()} press={()=>void connect()}/>
- <Muted>Never type a real password or a real customer here.</Muted></Card></ScrollView></Safe>
+ <Tap label={busy?'Connecting…':'Connect'} disabled={busy||!text.trim()} press={()=>void connect()}/>
+</Card>
+ <Muted>Never type a real password or a real customer here.</Muted></ScrollView></Safe>
 }

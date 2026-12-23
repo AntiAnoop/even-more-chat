@@ -18,10 +18,10 @@ import Operator,{OperatorButton,Review,StatePill,states} from './Operator'
 
 import {restoreSaved,type Vault} from './restore'
 const local='http://127.0.0.1:54321'
-type Props={publicKey?:string,vault?:Vault,server?:string}
+type Props={publicKey?:string,vault?:Vault,server?:string,send?:typeof fetch /* asks something other than a server, as the test app does */}
 const schema=z.array(z.object({id:z.uuid(),name:z.string(),activation:z.enum(states),memberships:z.array(z.object({role:z.enum(['owner','agent','manager','analyst']),sees_all:z.boolean().default(false),may_export:z.boolean().default(true),may_campaign:z.boolean().default(true)}))}))
 const roster=z.array(z.object({member_id:z.uuid(),address:z.string(),pending:z.boolean()}))
-export default function Root({publicKey,vault,server=local}:Props){
+export default function Root({publicKey,vault,server=local,send}:Props){
  const [demo,show]=useState(false),scheme=useColorScheme()
  const [language,choose]=useState(()=>recall()??'en')
  paint(scheme);speak(language)
@@ -29,14 +29,14 @@ export default function Root({publicKey,vault,server=local}:Props){
  const talk=<Choice label="Language" value={language} options={tongues} pick={next=>{remember(next);choose(next)}}/>
  if(!publicKey)return <App/>
  if(demo)return <View style={{flex:1,paddingTop:40}}><Tap label="Back to sign in" press={()=>show(false)}/><App/></View>
- return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><Workspace publicKey={publicKey} vault={vault} server={server} demo={()=>show(true)} talk={talk}/></Safe>
+ return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><Workspace publicKey={publicKey} vault={vault} server={server} send={send} demo={()=>show(true)} talk={talk}/></Safe>
 }
 // The time zone of this device, as far as it says. India otherwise.
 const zoneHere=()=>{try{const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;return zone&&zone!=='UTC'?zone:'Asia/Kolkata'}catch{return 'Asia/Kolkata'}}
-function Workspace({publicKey,vault,server,demo,talk}:Props & {publicKey:string,server:string,demo:()=>void,talk:React.ReactNode}){
+function Workspace({publicKey,vault,server,send,demo,talk}:Props & {publicKey:string,server:string,demo:()=>void,talk:React.ReactNode}){
  const edge=useSafe()
  const [client]=useState(()=>createClient(server,publicKey,{
-   auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}
+   auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true},...send?{global:{fetch:send}}:{}
  }))
  const [trade,deal]=useState('')
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
@@ -255,7 +255,7 @@ function Workspace({publicKey,vault,server,demo,talk}:Props & {publicKey:string,
  <View style={{alignItems:'center',gap:12,paddingBottom:8}}><View style={{width:88,height:88,borderRadius:44,alignItems:'center',justifyContent:'center',backgroundColor:color.on}}><Icon name={user?'shop':'chats'} size={42} tint={color.onInk}/></View>
  <Title>{user?'Your workspaces':'Sign in'}</Title><View><Pill tone="warn" label="Practice mode · test accounts only"/></View></View>
  {!!message&&<Notice tone="warn">{message}</Notice>}
- {!user&&forgot?<ResetPassword server={server} publicKey={publicKey} start={email} back={()=>recover(false)} done={address=>{recover(false);setEmail(address);setPassword('');setMessage('Password changed. You are signed out everywhere. Sign in with your new password.')}}/>:!user?<Card>{retryRestore&&action('Retry saved session',restore)}
+ {!user&&forgot?<ResetPassword server={server} carry={send} publicKey={publicKey} start={email} back={()=>recover(false)} done={address=>{recover(false);setEmail(address);setPassword('');setMessage('Password changed. You are signed out everywhere. Sign in with your new password.')}}/>:!user?<Card>{retryRestore&&action('Retry saved session',restore)}
  <Field label="Email" editable={!busy} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail}/>
  <Field label="Password" editable={!busy} secureTextEntry value={password} onChangeText={setPassword}/>
  {action('Sign in',()=>login(false),!email.trim()||!password,'primary')}

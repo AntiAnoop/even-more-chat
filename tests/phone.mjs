@@ -32,7 +32,24 @@ const back=async()=>{adb('shell','input','keyevent','4');await wait(700)}
 const keys=async()=>{if(/mInputShown=true/.test(adb('shell','dumpsys','input_method')))await back()}
 try{
  adb('shell','monkey','-p',app,'-c','android.intent.category.LAUNCHER','1')
- await shows('Connect to the demo');shot('1-connect')
+ await shows('With your computer');shot('1-start')
+ // First everything on the phone alone, with no connection at all.
+ adb('shell','cmd','connectivity','airplane-mode','enable');await wait(1500)
+ const from=Date.now();await tap('Start');await field('Email');console.log('demo ready after',Date.now()-from,'ms')
+ await type('Email','owner@demo.test');await type('Password','demo');await keys();await tap('Sign in')
+ await tap('Open workspace');await shows('Mira Example');shot('1a-alone-chats')
+ await tap('Open conversation with Mira Example');await shows('Hello, are BBA admissions open')
+ await type('Reply','No computer needed');await tap('Send reply');await keys();await shows('No computer needed')
+ // A photo from the phone's own files, larger than the limit.
+ await tap('Attach and more');await tap('Attach a file');await tap('Choose file');await wait(2500);shot('1b-picker')
+ const photo=await shows('campus.png');adb('shell','input','tap',String(photo.x),String(photo.y))
+ await shows('Chosen picture');shot('1c-photo');await tap('Send file');await shows('Picture campus.jpg');await wait(3000);shot('1d-alone-chat')
+ await tap('Back to Chats');await tap('Leads');await tap('Open lead Mira Example');await shows('Lead info');await tap('Back to Leads');await tap('More');await tap('Reports');await shows('New leads');shot('1e-alone-reports')
+ adb('shell','input','keyevent','3');await wait(2500);adb('shell','monkey','-p',app,'-c','android.intent.category.LAUNCHER','1');await shows('New leads')
+ assert.ok(!adb('logcat','-d','-s','AndroidRuntime:E').includes('Process: '+app),'The app crashed')
+ // Then the other way, with the demo on a computer.
+ adb('shell','am','force-stop',app);adb('shell','cmd','connectivity','airplane-mode','disable');await wait(5000)
+ adb('shell','monkey','-p',app,'-c','android.intent.category.LAUNCHER','1');await shows('With your computer')
  await type('Computer address','8.8.8.8');await keys();await tap('Connect');await shows('Type the four numbers');shot('2-refused')
  const box=await field('Computer address');adb('shell','input','tap',String(box.x),String(box.y));adb('shell','input','keyevent','KEYCODE_MOVE_END',...Array(9).fill('KEYCODE_DEL'));await wait(400)
  adb('shell','input','text','10.0.2.2');await keys();await tap('Connect')

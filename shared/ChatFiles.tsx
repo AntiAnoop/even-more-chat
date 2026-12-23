@@ -61,7 +61,7 @@ export default function Attach({client,workspace,thread,close,changed}:Place & {
  }
  const locked=busy||unconfirmed
  return <View style={{paddingHorizontal:16,paddingBottom:12,gap:10}}>
- {!file?<><Muted>A picture (JPEG or PNG) or a PDF, up to 1 MB.</Muted><Row><Tap tone="primary" label="Choose file" disabled={locked} press={()=>void choose()}/></Row></>:<>
+ {!file?<><Muted>A picture (JPEG or PNG), or a PDF of up to 1 MB. Large photos are made smaller.</Muted><Row><Tap tone="primary" label="Choose file" disabled={locked} press={()=>void choose()}/></Row></>:<>
  {file.type==='application/pdf'?<Row><Icon name="templates" size={28} tint={color.red}/><Body raw>{file.name}</Body></Row>:<Image source={{uri:address(file.type,file.data)}} accessible accessibilityLabel="Chosen picture" resizeMode="contain" style={{width:'100%',height:180,borderRadius:8,backgroundColor:color.soft}}/>}
  <Field label="Caption (optional)" maxLength={1000} editable={!locked} value={words} onChangeText={write}/>
  <Row><Tap tone="primary" label={busy?'Sending…':unconfirmed?'Check again':'Send file'} disabled={busy} press={()=>void send()}/><Tap label="Choose another" disabled={locked} press={()=>void choose()}/></Row></>}
