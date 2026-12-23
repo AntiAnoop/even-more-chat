@@ -25,7 +25,9 @@
 | K-021 | Low | Closed | A conversation holds at most 500 team notes (migration 040) |
 | K-023 | Low | Open | Losing the connection keeps unsent replies and team notes, but still removes other unfinished work, such as a half-made campaign, because access cannot be confirmed offline |
 | K-022 | Low | Open | White text on WhatsApp's green is about 3:1, below WCAG AA. Owner's choice, see ADR 011 |
-| K-024 | Low | Open | Two agents picking up a chat at the same instant is covered by one conditional update, but tested only one after the other |
+| K-024 | Low | Closed | Two agents picking up a chat at the same instant: tested on a real PostgreSQL server in `tests/at-once.mjs`, one always wins |
+| K-034 | Medium | Closed | Receiving a message, replying, merging, erasing, closing and automation events locked records in different orders, so under load the database sometimes cancelled one (`40P01`). Nothing was lost or sent twice. One order since migration 057 |
+| K-035 | High | Open | The security checks are automated and were written by the same tools as the app. Before real customers: an independent review or penetration test, and a repeat of the load test on the real host |
 | K-025 | Low | Closed | Template buttons, pictures and footers are drawn in chat bubbles (migration 047) |
 | K-027 | Low | Open | PDF files keep their own document details, such as the author. Photos are cleaned |
 | K-028 | Medium | Open | No phone push notifications: they need the hosted app and a push service. Notifications inside the app work (migration 049) |
