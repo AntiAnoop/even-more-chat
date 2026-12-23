@@ -3,7 +3,7 @@ import {Text,View} from 'react-native'
 import {z} from 'zod'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
-import {useBar} from './Shell'
+import {useBar,Told} from './Shell'
 import {when} from './say'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
 
@@ -23,7 +23,7 @@ export default function Webhooks({client,workspace,denied}:Scope){
  useBar({refresh:list.reload,refreshLabel:'Refresh Webhooks'})
  return <>
  <Muted>Tell another tool when something happens to a lead. In practice mode nothing leaves this app.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {!!secret&&<Card><Notice tone="warn">Copy this signing secret now. It is shown only once.</Notice><Text selectable style={{fontSize:15,fontWeight:'600',color:color.ink}}>{secret}</Text><Tap label="I have copied it" press={()=>reveal('')}/></Card>}
  <Card><Heading>New webhook</Heading><Field label="Address" placeholder="https://hooks.example.com/crm" autoCapitalize="none" autoCorrect={false} maxLength={500} editable={!busy} value={address} onChangeText={edit}/>
  <Body strong>Send when</Body><Row>{kinds.map(([id,label])=><Tap key={id} label={label} selected={wanted.includes(id)} disabled={busy} press={()=>want(wanted.includes(id)?wanted.filter(w=>w!==id):[...wanted,id])}/>)}</Row>

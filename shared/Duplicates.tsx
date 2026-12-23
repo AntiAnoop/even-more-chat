@@ -3,7 +3,7 @@ import {View} from 'react-native'
 import {z} from 'zod'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
-import {useBar} from './Shell'
+import {useBar,Told} from './Shell'
 import {fill,when} from './say'
 import {Body,Card,Empty,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
@@ -19,7 +19,7 @@ export default function Duplicates({client,workspace,denied}:Scope){
  useBar({refresh:list.reload,refreshLabel:'Refresh Duplicate leads'})
  return <>
  <Muted>Leads with exactly the same phone number. Family members can share a number, so check before you merge.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {list.failed?<Notice>Could not load duplicates. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty icon="merge" title="No duplicates found"/>:
  list.data.map(g=>{const kept=g.leads.find(l=>l.id===keep);return <Card key={g.phone}><Heading raw>{g.phone}</Heading>
  {g.leads.map(l=><View key={l.id} style={{gap:4}}><Row><Body strong raw>{l.name}</Body><Pill raw label={l.stage}/></Row>

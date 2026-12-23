@@ -5,8 +5,9 @@ import {requestId} from './crm'
 import {View} from 'react-native'
 import {badBraces,goodLink,languages,placeholders,starters,templates,words,type Button,type Template} from './marketing'
 import {FooterField,Framed,HeaderChoice,badHeader,line} from './TemplateHeader'
-import {useBar} from './Shell'
+import {useBar,Told} from './Shell'
 import {Body,Card,Choice,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
+import {useUnsaved} from './leave'
 
 type Draft=Pick<Template,'name'|'language'|'category'|'body'|'samples'|'buttons'|'header'|'footer'>
 const blank:Draft={name:'',language:'en',category:'marketing',body:'',samples:{},buttons:[],header:{type:'none'},footer:''}
@@ -21,12 +22,12 @@ export default function Templates({client,workspace,denied}:Scope){
  }
  const open=(draft:Draft)=>edit({id:requestId(),version:null,draft})
  useBar(editing?{}:{refresh:list.reload,refreshLabel:'Refresh Templates'})
- if(editing)return <Editor scope={{client,workspace,denied}} key={editing.id} start={editing.draft} busy={busy} problem={problem} close={()=>edit(null)} save={async d=>{
+ if(editing)return <Editor scope={{client,workspace,denied}} key={editing.id} fresh={editing.version===null} start={editing.draft} busy={busy} problem={problem} close={()=>edit(null)} save={async d=>{
    if(await send('save_template',{template:editing.id,expected:editing.version,template_name:d.name,lang:d.language,kind:d.category,message:d.body,examples:d.samples,choices:d.buttons,top:d.header,bottom:d.footer}))edit(null)
  }}/>
  return <><Row><Tap label="New template" tone="primary" press={()=>open(blank)}/></Row>
  <Muted>Review is simulated here. Real templates need approval from Meta.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {list.failed?<Notice>Could not load templates. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
  <Card><Heading>Start from an example</Heading><Row>{Object.entries(starters).map(([label,s])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open({...blank,...s})}/>)}</Row></Card>
  {!list.data.length&&<Empty icon="templates" title="No templates yet" help="Write one or start from an example."/>}
@@ -38,17 +39,17 @@ export default function Templates({client,workspace,denied}:Scope){
 export function Buttons({list}:{list:Button[]}){
  return <>{list.map(b=><View key={b.text} style={{borderWidth:1,borderColor:color.line,borderRadius:10,padding:10,alignItems:'center'}}><Body strong raw>{b.text}</Body>{b.type==='link'&&<Muted raw>{b.url}</Muted>}</View>)}</>
 }
-function Editor({scope,start,busy,problem,close,save}:{scope:Pick<Scope,'client'|'workspace'|'denied'>,start:Draft,busy:boolean,problem:string,close:()=>void,save:(draft:Draft)=>Promise<void>}){
+function Editor({scope,fresh,start,busy,problem,close,save}:{scope:Pick<Scope,'client'|'workspace'|'denied'>,fresh:boolean,start:Draft,busy:boolean,problem:string,close:()=>void,save:(draft:Draft)=>Promise<void>}){
  const [d,set]=useState<Draft>({name:start.name,language:start.language,category:start.category,body:start.body,samples:start.samples,buttons:start.buttons,header:start.header,footer:start.footer})
+ const first=useRef(JSON.stringify(d)).current;useUnsaved(JSON.stringify(d)!==first)
  const names=placeholders(d.body),bad=badBraces(d.body)
- const shown=useRef(start.name)
  const labels=d.buttons.map(b=>b.text.trim().toLowerCase())
  const badButtons=d.buttons.some(b=>!b.text.trim()||/[{}]/.test(b.text)||(b.type==='link'&&!goodLink(b.url.trim())))||new Set(labels).size<labels.length
  const change=(i:number,next:Button)=>set({...d,buttons:d.buttons.map((b,n)=>n===i?next:b)})
  const example=names.reduce((text,n)=>text.split(`{{${n}}}`).join(d.samples[n]?.trim()||`[${words(n)}]`),d.body)
- useBar({title:shown.current?'Edit template':'New template',back:close,backLabel:'Back to Templates',locked:busy})
+ useBar({title:fresh?'New template':'Edit template',back:close,backLabel:'Back to Templates',locked:busy})
  return <>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  <Card><Field label="Template name" placeholder="fee_reminder" autoCapitalize="none" maxLength={60} editable={!busy} value={d.name} onChangeText={v=>set({...d,name:v.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_/,'')})}/>
  <Body strong>Type</Body><Row>{(['marketing','utility'] as const).map(c=><Tap key={c} label={c==='marketing'?'Marketing':'Utility'} selected={d.category===c} disabled={busy} press={()=>set({...d,category:c})}/>)}</Row>
  <Muted>Offers and promotions are always marketing. Utility is only for things the customer already asked for or booked.</Muted>

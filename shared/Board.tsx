@@ -5,6 +5,7 @@ import {useAction,useLoad} from './data'
 import {dueText,late,shades,summary} from './crm'
 import type {Scope} from './Leads'
 import {Avatar,Body,Dot,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
+import {Told} from './Shell'
 
 type Card=z.infer<typeof summary>[number]
 const board=z.array(z.object({stage:z.string(),outcome:z.string(),color:z.enum(shades).nullish().catch(null),total:z.number(),leads:summary}))
@@ -79,7 +80,7 @@ export default function Board({client,workspace,role,denied,search,turn,open,add
  {l.next_due&&<Text style={{fontSize:13,color:late(l.next_due)?color.red:color.amber}}>{dueText(l.next_due)}</Text>}</>
  const shell={backgroundColor:color.card,borderRadius:14,borderWidth:1,borderColor:color.line,padding:12,gap:8}
  return <View ref={root} style={{flex:1,minHeight:0}}>
- {!!problem&&<View style={{padding:16}}><Notice>{problem}</Notice></View>}
+ {!!problem&&<Told>{problem}</Told>}
  <ScrollView testID="stages" horizontal style={{flex:1}} contentContainerStyle={{gap:12,paddingHorizontal:16,paddingBottom:16}}>{columns.map(c=><View key={c.stage} testID={'stage:'+c.stage} style={{width:280,borderRadius:16,backgroundColor:color.page,borderWidth:2,borderColor:over===c.stage?color.accent:'transparent'}}>
  <View style={{flexDirection:'row',alignItems:'center',gap:8,padding:12,paddingBottom:8}}><Dot shade={c.color} size={10}/><Heading raw>{c.stage}</Heading><Muted>{String(c.total)}</Muted>{c.outcome!=='open'&&<View style={{marginLeft:'auto'}}><Pill tone={c.outcome==='won'?'good':'bad'} label={c.outcome==='won'?'Won':'Lost'}/></View>}</View>
  <ScrollView style={{flex:1}} contentContainerStyle={{gap:8,paddingHorizontal:8,paddingBottom:8}}>

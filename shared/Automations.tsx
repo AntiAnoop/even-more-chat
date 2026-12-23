@@ -7,13 +7,14 @@ import {loadConfig,requestId,type Config} from './crm'
 import {edit as redraw,placed,reached,remove,tidy} from './canvas'
 import {copyName} from './Campaigns'
 import FlowCanvas,{drawable} from './FlowCanvas'
-import {useBar,useWide} from './Shell'
+import {useBar,useWide,Told} from './Shell'
 import StepForm,{TriggerForm} from './StepForm'
 import {staff,type Member} from './Team'
 import {endings,fresh,hourName,weekdays,problems,reasons,recipes,stepId,stepNames,trial,workflows,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
+import {useUnsaved} from './leave'
 
 type Editing={id:string,version:number|null,name:string,graph:Graph}
 export default function Automations({client,workspace,role,denied,full}:Scope & {full:(on:boolean)=>void}){
@@ -37,7 +38,7 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  const open=(name:string,graph:Graph)=>edit({id:requestId(),version:null,name,graph})
  return <><Row><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  <Card><Heading>Start from an example</Heading><Row>{Object.entries(recipes).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+label} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
  {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
  {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading raw>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
@@ -67,6 +68,7 @@ const about=(s:Step,config:Config,templates:Template[],agents:Member[]|null)=>{
 type EditorProps={full:(on:boolean)=>void,scope:Place,start:Editing,config:Config,templates:Template[],agents:Member[]|null,busy:boolean,problem:string,close:()=>void,save:(name:string,graph:Graph)=>Promise<void>,test:(graph:Graph,answers:string[],sample:Record<string,string>)=>Promise<z.infer<typeof trial>|null>}
 function Editor({full,scope,start,config,templates,agents,busy,problem,close,save,test}:EditorProps){
  const [name,rename]=useState(start.name),[graph,set]=useState(start.graph),[answers,reply]=useState<string[]>([]),[result,show]=useState<z.infer<typeof trial>|null>(null)
+ useUnsaved(name!==start.name||graph!==start.graph)
  const [listed,list]=useState(false),[picked,pick]=useState('start'),[past,keep]=useState<Graph[]>([])
  const wide=useWide(),drawing=drawable&&wide&&!listed
  // Before painting, so the page never shows squeezed beside the menu first.
@@ -101,14 +103,14 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  if(drawing){
    const drawn=placed(graph)?graph:tidy(graph),i=steps.findIndex(s=>s.id===picked)
    return <>
-   {!!problem&&<Notice>{problem}</Notice>}
+   {!!problem&&<Told>{problem}</Told>}
    <View style={{flexDirection:'row',gap:16,alignItems:'flex-start'}}><FlowCanvas graph={drawn} set={draw} picked={picked} pick={pick} about={s=>about(s,config,templates,agents)} starts={starts} types={types} busy={busy} visited={new Set((result?.trace??[]).map(t=>steps[t.step-1]?.id).filter(Boolean))}/>
    <View style={{width:320,gap:14}}>{i<0?<Card><Heading>Start</Heading>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>:
      <Card key={picked}><Row between><Heading>{`Step ${i+1} · ${stepNames[steps[i].type]}`}</Heading><Tap tone="danger" label="Remove" hint={`Remove step ${i+1}`} disabled={busy} press={()=>{draw(remove(graph,picked));pick('start')}}/></Row>{!seen.has(picked)&&<Notice tone="warn">Nothing leads to this step yet. Drag from the dot of another step to this one.</Notice>}{form(i)}</Card>}
    {notes}{trying}</View></View></>
  }
  return <>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  <Card>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>
  {steps.map((s,i)=><Card key={s.id}><Row between><Heading>{`Step ${i+1} · ${stepNames[s.type]}`}</Heading><View style={{flexDirection:'row'}}><IconTap icon="up" label={`Move step ${i+1} up`} tint={color.muted} disabled={busy||!i} press={()=>swap(i,i-1)}/><IconTap icon="down" label={`Move step ${i+1} down`} tint={color.muted} disabled={busy||i===steps.length-1} press={()=>swap(i,i+1)}/><IconTap icon="bin" label={`Remove step ${i+1}`} tint={color.muted} disabled={busy} press={()=>change(remove(graph,s.id))}/></View></Row>
  {!seen.has(s.id)&&<Muted>Nothing leads to this step, so it never runs.</Muted>}{form(i)}</Card>)}

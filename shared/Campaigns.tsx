@@ -1,4 +1,4 @@
-import React,{useState} from 'react'
+import React,{useRef,useState} from 'react'
 import type {Scope} from './Leads'
 import {say,when} from './say'
 import {useLoad,useAction} from './data'
@@ -7,8 +7,9 @@ import {Buttons} from './Templates'
 import {Framed} from './TemplateHeader'
 import Variables from './Variables'
 import {campaigns,preview as previewShape,templates,whyNot,type Campaign,type Preview,type Rule,type Template} from './marketing'
-import {useBar} from './Shell'
+import {useBar,Told} from './Shell'
 import {Body,Card,Choice,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
+import {useUnsaved} from './leave'
 
 const status={draft:['Draft','warn'],scheduled:['Scheduled','warn'],running:['Sending','good'],paused:['Paused','warn'],completed:['Finished','good'],cancelled:['Cancelled','bad']} as const
 const results:[string,string][]=[['pending','Waiting'],['sending','Sending'],['sent','Accepted by simulator'],['rejected','Rejected'],['unknown','Not confirmed, will not be repeated'],['skipped','Skipped'],['cancelled','Cancelled before sending']]
@@ -34,12 +35,12 @@ export default function Campaigns({client,workspace,denied}:Scope){
  if(!list.data)return <><Muted>Loading…</Muted></>
  const data=list.data
  if(open&&editing)return <>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {item&&open.saved?<Review scope={{client,workspace}} template={data.templates.find(t=>t.id===item.template_id)} key={item.version} item={item} busy={busy} check={check} edit={()=>show({...open,saved:false})} send={send}/>:
  <Setup scope={{client,workspace}} key={open.id+(item?.version??'')} item={item??open.from} templates={data.templates} config={data.config} busy={busy} save={async args=>{if(await send('save_campaign',{campaign:open.id,expected:item?.version??null,...args}))show({...open,saved:true})}}/>}</>
  return <><Row><Tap label="New campaign" tone="primary" disabled={!data.templates.length} press={()=>show({id:requestId(),saved:false})}/></Row>
  <Muted>Only leads with recorded marketing permission receive a message. Sending is simulated.</Muted>
- {!!problem&&<Notice>{problem}</Notice>}
+ {!!problem&&<Told>{problem}</Told>}
  {!data.templates.length&&<Notice tone="warn">You need an approved template first. Create one in Templates.</Notice>}
  {!data.campaigns.length&&<Empty icon="campaigns" title="No campaigns yet"/>}
  {data.campaigns.map(c=><Card key={c.id}><Row between><Heading raw>{c.name}</Heading><Pill tone={status[c.state][1]} label={status[c.state][0]}/></Row>
@@ -65,6 +66,7 @@ function Setup({scope,item,templates,config,busy,save}:{scope:Pick<Scope,'client
  const [name,edit]=useState(item?.name??''),[template,pick]=useState(item?.template_id??''),[stage,filter]=useState(item?.stage_id??''),[tag,label]=useState(item?.tag??''),[field,look]=useState(item?.field_id??''),[value,want]=useState(item?.field_value??'')
  const asked=config.fields.find(f=>f.id===field),answers=asked?.kind==='select'?asked.options.map(o=>[o,o] as [string,string]):asked?.kind==='checkbox'?[['true',say('Ticked')],['false',say('Not ticked')]] as [string,string][]:[]
  const [rules,set]=useState<Record<string,Rule>>(item?.mapping??{})
+ const now=JSON.stringify([name,template,stage,tag,field,value,rules]),first=useRef(now).current;useUnsaved(now!==first)
  const chosen=templates.find(t=>t.id===template)
  const rule=(v:string):Rule=>rules[v]??(v==='name'?{from:'name'}:{from:'text',text:''})
  const ready=!!chosen&&chosen.variables.every(v=>{const r=rule(v);return r.from!=='text'||!!r.text.trim()})

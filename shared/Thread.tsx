@@ -11,7 +11,7 @@ import {Enter} from './motion'
 import {Avatar,Body,IconTap,Muted,Notice,Pill,Row,Tap,cleared,color} from './ui'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
-import {useAction} from './data'
+import {lost,useAction} from './data'
 import ChatTools,{type Panel} from './ChatTools'
 import {FileView,fileInfo} from './ChatFiles'
 import {Buttons} from './Templates'
@@ -53,6 +53,7 @@ function join(old:Data|null,next:Data):Data{
  return {...next,items:[...before,...next.items],notes:before.length?[...notesBefore(old.notes,next.items[0].at),...next.notes]:next.notes,more:before.length?old.more:next.more}
 }
 const dayName=(at:string)=>{const d=new Date(at),n=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);return n===0?'Today':n===1?'Yesterday':when(d.getTime(),{day:'numeric',month:'long',year:'numeric'})}
+const away='No connection. Trying again…'
 const lostReply='No confirmation received. Check again to retry safely. The same reply will not be queued twice.'
 type Props={role:string,client:SupabaseClient,workspace:string,id:string,title:string,named:string|null,back:()=>void,seen:()=>void,view?:()=>void,status?:React.ReactNode,trouble:string}
 export default function Thread({role,client,workspace,id,title,named,back,seen,view,status,trouble}:Props){
@@ -64,7 +65,7 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  const pending=useRef(saved?.pending??null)
  const [unconfirmed,hold]=useState(!!saved?.pending)
  const edit=(text:string)=>{type(text);keepDraft(slot,{text,pending:pending.current})}
- const polls=useRef(0),anew=useRef(false),read=useRef<string|null>(null),tail=useRef<string|null>(null),onSeen=useRef(seen)
+ const polls=useRef(0),missed=useRef(0),anew=useRef(false),read=useRef<string|null>(null),tail=useRef<string|null>(null),onSeen=useRef(seen)
  onSeen.current=seen
  const side=useWide(),edge=useSafe()
  const scroller=useRef<ScrollViewInstance>(null),place=useRef({height:0,y:0,view:0,follow:true,older:false}),[tall,grow]=useState(24)
@@ -75,7 +76,7 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
        const result=await client.rpc('demo_thread',{workspace,thread:id}).throwOnError()
        if(!active)return
        const next=thread.parse(result.data)
-       const again=anew.current;anew.current=false;setData(old=>join(again?null:old,next))
+       const again=anew.current;anew.current=false;missed.current=0;warn(old=>old===away?'':old);setData(old=>join(again?null:old,next))
        const moving=next.items.some(i=>i.state==='queued'||i.state==='sending')||(next.items.at(-1)?.state==='sent'&&!['read','failed'].includes(next.items.at(-1)?.progress??''))
        timer=setTimeout(()=>void load(),moving&&polls.current++<POLLS?3000:CALM)
        // The chat list shows the latest message and its status, so it follows along.
@@ -87,9 +88,13 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
          read.current=latest
          void client.rpc('mark_seen',{workspace,thread:id}).then(({error})=>{if(!error)onSeen.current()})
        }
-     }catch{
-       // Hide messages when access can no longer be confirmed.
-       if(active){setData(null);warn('Could not load this conversation. Refresh to check your access.')}
+     }catch(error){
+       if(!active)return
+       // One lost request is normal on a phone. Only an answer that refuses hides the messages.
+       if(lost(error)){
+         if(!read.current||missed.current++)warn(old=>old||away)
+         timer=setTimeout(()=>void load(),3000)
+       }else{setData(null);warn('Could not load this conversation. Refresh to check your access.')}
      }
    }
    void load()
@@ -150,16 +155,28 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  const chip=(text:string,info=false)=><View style={[{alignSelf:'center',maxWidth:'92%',paddingHorizontal:12,paddingVertical:6,borderRadius:8,marginVertical:6,backgroundColor:info?color.amberSoft:color.them},lift]}><Text style={{fontSize:12.5,lineHeight:17,color:info?color.amber:color.muted,textAlign:'center'}}>{say(text)}</Text></View>
  const hero=<Pressable accessibilityRole={view?'button':undefined} accessibilityLabel={view?say('View lead'):undefined} disabled={!view} onPress={view} style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}><Avatar name={title} size={40}/>
  <View style={{flex:1,minWidth:0}}><Text accessibilityRole="header" numberOfLines={1} style={{fontSize:16,lineHeight:21,fontWeight:'500',color:color.ink}}>{title}</Text>{data?.reply==='opted_out'?<Pill tone="bad" label="Opted out"/>:!!view&&<Text style={{fontSize:13,color:color.muted}}>{say('Tap to view lead')}</Text>}</View></Pressable>
- const plus=(!!view||data?.reply==='open'||data?.reply==='window_closed')&&<IconTap icon={tool==='menu'?'close':'add'} label={tool==='menu'?'Close menu':'Attach and more'} size={side?40:44} disabled={noting||sending||unconfirmed||!['','menu'].includes(tool)} press={()=>pickTool(tool?'':'menu')}/>
+ // On the web the keyboard moves into an opened menu or panel, and back to the button afterwards.
+ const foot=useRef<React.ComponentRef<typeof View>>(null),used=useRef(false)
+ useEffect(()=>{
+   if(Platform.OS!=='web')return
+   const inside=!!tool||noting,el=foot.current as unknown as HTMLElement|null
+   if(inside||used.current)el?.querySelector<HTMLElement>(inside?'[data-testid="panel"] :is([role="button"],input,textarea)':'[data-testid="plus"] [role="button"]')?.focus()
+   used.current=inside
+   if(!tool||tool==='template'||tool==='file')return
+   const key=(e:KeyboardEvent)=>{if(e.key==='Escape')pickTool('')}
+   document.addEventListener('keydown',key)
+   return ()=>document.removeEventListener('keydown',key)
+ },[tool,noting])
+ const plus=(!!view||data?.reply==='open'||data?.reply==='window_closed')&&<View testID="plus"><IconTap icon={tool==='menu'?'close':'add'} label={tool==='menu'?'Close menu':'Attach and more'} size={side?40:44} disabled={noting||sending||unconfirmed||!['','menu'].includes(tool)} press={()=>pickTool(tool?'':'menu')}/></View>
  const again=<Tap tone="primary" label="Check again" press={()=>void send()} disabled={sending}/>
  const go=unconfirmed?again:<IconTap icon={sending?'clock':'send'} label="Send reply" size={side?40:48} tint={side&&!ready?color.ink:color.onGreen} back={side&&!ready?'transparent':color.accent} disabled={sending||!ready} press={()=>void send()}/>
- const footer=<View style={{paddingHorizontal:side?16:8,paddingTop:4,paddingBottom:(side?12:8)+edge.bottom,gap:8}}>
+ const footer=<View ref={foot} style={{paddingHorizontal:side?16:8,paddingTop:4,paddingBottom:(side?12:8)+edge.bottom,gap:8}}>
  {[notice,problem,trouble].filter(Boolean).map(text=><Notice key={text}>{text}</Notice>)}
  <NoteComposer open={noting} show={jot} hidden={!data} {...where}/>
  <ChatTools {...where} role={role} name={named??''} linked={!!view} reply={data?.reply} panel={tool} open={pickTool} note={()=>jot(true)} draft={draft} write={edit} lead={view}/>
  {!data?unconfirmed&&again:data.reply!=='open'?<View style={{flexDirection:'row',alignItems:'center',gap:4}}>{plus}<View style={{flex:1,minWidth:0}}><Notice tone="warn">{closed[data.reply]}</Notice></View></View>:<View style={{flexDirection:'row',alignItems:'flex-end',gap:6}}>
  <View style={[{flex:1,minWidth:0,minHeight:side?52:48,flexDirection:'row',alignItems:'flex-end',gap:4,borderRadius:26,padding:side?6:4,paddingLeft:side?6:4,backgroundColor:color.them},lift]}>{plus}
- <TextInput accessibilityLabel={say('Reply')} placeholder={say('Message')} placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
+ <TextInput accessibilityLabel={say('Reply')} placeholder={say('Message')} onFocus={()=>{if(tool==='menu')pickTool('')}} placeholderTextColor={color.muted} multiline maxLength={4096} editable={!sending&&!unconfirmed} value={draft} onChangeText={text=>{edit(text);if(!text)grow(24)}}
    onContentSizeChange={e=>grow(Math.min(132,Math.max(24,e.nativeEvent.contentSize.height)))} onKeyPress={e=>{const key=e.nativeEvent as unknown as {key:string,shiftKey?:boolean,isComposing?:boolean};if(Platform.OS==='web'&&side&&key.key==='Enter'&&!key.shiftKey&&!key.isComposing){e.preventDefault();if(ready)void send()}}}
    style={{flex:1,minWidth:0,height:draft?tall:24,marginVertical:8,padding:0,fontSize:side?15:16,lineHeight:22,color:color.ink,outlineWidth:0,textAlignVertical:'center'}}/>{side&&go}</View>
  {!side&&go}</View>}
@@ -168,7 +185,7 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
  <View style={{flex:1,backgroundColor:color.wall}}><Wallpaper tint={color.doodle}/>
  <ScrollView ref={scroller} style={{flex:1}} keyboardShouldPersistTaps="handled" scrollEventThrottle={50} contentContainerStyle={{paddingVertical:8,paddingHorizontal:side?'7%':12}} onContentSizeChange={(_,height)=>resized(height)}
    onLayout={()=>{if(place.current.follow)scroller.current?.scrollToEnd({animated:false})}} onScroll={e=>{const {contentOffset,contentSize,layoutMeasurement}=e.nativeEvent;place.current.y=contentOffset.y;place.current.follow=contentSize.height-contentOffset.y-layoutMeasurement.height<80}}>
- {!data?!notice&&<Muted>Loading…</Muted>:<>
+ {!data?(!notice||notice===away)&&<Muted>Loading…</Muted>:<>
  {chip('Practice mode. Messages here are simulated and never reach WhatsApp.',true)}
  {!items.length&&chip('No messages yet.')}
  {data.more&&<View style={{alignSelf:'center',marginVertical:6}}><Tap label={busy?'Loading…':'Load older messages'} disabled={busy} press={older}/></View>}
@@ -182,7 +199,7 @@ export default function Thread({role,client,workspace,id,title,named,back,seen,v
    <Row><Tap label="They got it" disabled={busy} press={()=>void settle(m.id,true)}/><Tap label="They did not" disabled={busy} press={()=>void settle(m.id,false)}/><Tap label="Cancel" tone="quiet" disabled={busy} press={()=>ask('')}/></Row></>)}
    </Bubble></Enter></React.Fragment>
  })}</>}
- </ScrollView>{footer}</View></Screen>
+ </ScrollView>{tool==='menu'&&<Pressable aria-hidden focusable={false} onPress={()=>pickTool('')} style={{position:'absolute',top:0,right:0,bottom:0,left:0}}/>}{footer}</View></Screen>
 }
 const lift={shadowColor:'#0b141a',shadowOpacity:.13,shadowRadius:.5,shadowOffset:{width:0,height:1},elevation:1}
 // The stored text holds the heading and footer too. They are drawn around it, so they are left out here.
