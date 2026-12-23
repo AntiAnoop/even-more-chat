@@ -153,13 +153,15 @@ test('merging and erasing never lose or revive what others add at that moment',a
  assert.deepEqual(lost,[])
 })
 test('the last item is sold once, and an outside shop is heard once',async t=>{
- const db=await fresh(t),who=await lead(db,'Buyer','+919822300001',agent),kinds={},count=(sql,args)=>db.one('select count(*)::int v from '+sql,args)
+ const db=await fresh(t),buyers=[],kinds={},count=(sql,args)=>db.one('select count(*)::int v from '+sql,args)
  const product=async(code,stock)=>{const id=randomUUID();await db.call(owner,"save_product($1,$2,null,$3,$3,'',1000,null,$4,null,true,null,false)",[w,id,code,stock]);return id}
- const order=async items=>{const id=randomUUID();await db.call(agent,"save_order($1,$2,$3,null,$4,0,0,'','',$5)",[w,who,id,JSON.stringify(items.map(p=>({product:p,quantity:1}))),items.length*1000]);return id}
+ // Everyone buys for a different person, because orders of one person already wait for each other.
+ for(let n=0;n<12;n++)buyers.push(await lead(db,'Buyer '+n,'+9198223000'+(10+n),agent))
+ const order=async(items,n=0)=>{const id=randomUUID();await db.call(agent,"save_order($1,$2,$3,null,$4,0,0,'','',$5)",[w,buyers[n],id,JSON.stringify(items.map(p=>({product:p,quantity:1}))),items.length*1000]);return id}
  const seen=r=>{for(const x of r)if(x.code)kinds[x.code]=(kinds[x.code]??0)+1}
  for(let i=0;i<8;i++){
   // Two products in both orders, so two buyers would wait for each other if they were not locked by ID.
-  const a=await product('A'+i,5),b=await product('B'+i,20),orders=[];for(let n=0;n<12;n++)orders.push(await order(n%2?[a,b]:[b,a]))
+  const a=await product('A'+i,5),b=await product('B'+i,20),orders=[];for(let n=0;n<12;n++)orders.push(await order(n%2?[a,b]:[b,a],n))
   const r=await together(13,n=>n<12?db.call(n%3?agent:owner,"move_order($1,$2,0,'confirmed',true)",[w,orders[n]]):db.call(owner,'import_products($1,$2,$3,true)',[w,randomUUID(),JSON.stringify([{code:'B'+i,name:'B again'},{code:'A'+i,name:'A again'}])]))
   assert.deepEqual(r.filter(x=>x.code),[]);const sold=orders.filter((_,n)=>!r[n].v.length)
   assert.equal(sold.length,5);assert.equal(await db.one('select stock v from public.products where id=$1',[a]),0);assert.equal(await db.one('select stock v from public.products where id=$1',[b]),15)
@@ -167,11 +169,11 @@ test('the last item is sold once, and an outside shop is heard once',async t=>{
   const back=await together(6,()=>db.call(owner,"move_order($1,$2,1,'cancelled',true)",[w,sold[0]]));assert.equal(wins(back),1);assert.ok(back.filter(x=>x.code).every(x=>x.why==='refresh_required'));assert.equal(await db.one('select stock v from public.products where id=$1',[a]),1)
   // Removing a product while it is being ordered and edited.
   const version=await db.one('select version v from public.products where id=$1',[b])
-  const change=await together(9,n=>n===4?db.call(owner,'remove_product($1,$2,$3)',[w,b,version]):n%2?order([a,b]):db.call(agent,"save_order($1,$2,$3,0,$4,0,0,'','',1000)",[w,who,orders[(n+1)%12],JSON.stringify([{product:b,quantity:1}])]));seen(change)
+  const change=await together(9,n=>n===4?db.call(owner,'remove_product($1,$2,$3)',[w,b,version]):n%2?order([a,b],n):db.call(agent,"save_order($1,$2,$3,0,$4,0,0,'','',1000)",[w,buyers[n+1],orders[n+1],JSON.stringify([{product:b,quantity:1}])]));seen(change)
  }
  assert.deepEqual(Object.keys(kinds).filter(k=>k!=='P0001'),[],JSON.stringify(kinds));assert.equal(await count('public.products where stock<0'),0)
  assert.equal(await count('(select number from public.orders group by tenant_id,number having count(*)>1) x'),0)
- const same=randomUUID(),p=await product('Same',null);assert.equal(wins(await together(12,()=>db.call(agent,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,who,same,JSON.stringify([{product:p,quantity:1}])]))),12);assert.equal(await count('public.orders where id=$1',[same]),1)
+ const same=randomUUID(),p=await product('Same',null);assert.equal(wins(await together(12,()=>db.call(agent,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,buyers[0],same,JSON.stringify([{product:p,quantity:1}])]))),12);assert.equal(await count('public.orders where id=$1',[same]),1)
  // The same cart and order many times, while carts are being raised and the reminder starts.
  const flow=randomUUID(),items=JSON.stringify([{name:'Same',code:'Same',quantity:1,price:1000}]);await db.call(owner,"save_workflow($1,$2,null,'Cart',$3)",[w,flow,JSON.stringify({trigger:{type:'cart'},steps:[{id:'w',type:'wait',minutes:60},{id:'k',type:'task',title:'Ask',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
  for(let i=0;i<10;i++){
