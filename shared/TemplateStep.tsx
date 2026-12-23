@@ -1,21 +1,23 @@
 import React from 'react'
 import type {Step} from './automation'
 import type {CustomField} from './crm'
-import type {Template} from './marketing'
+import {orderParts,type Rule,type Template} from './marketing'
 import {Framed,type Place} from './TemplateHeader'
 import {Buttons} from './Templates'
 import Variables from './Variables'
 import {Body,Card,Muted,Notice,Row,Tap} from './ui'
 
 type Sending=Extract<Step,{type:'template'}>
-export default function TemplateStep({scope,step,number,templates,fields,busy,put}:{scope:Place,step:Sending,number:number,templates:Template[],fields:CustomField[],busy:boolean,put:(next:Sending)=>void}){
+export default function TemplateStep({scope,step,number,templates,fields,busy,start,put}:{scope:Place,step:Sending,number:number,templates:Template[],fields:CustomField[],busy:boolean,start:string,put:(next:Sending)=>void}){
  const chosen=templates.find(t=>t.id===step.template)
+ const parts=orderParts[start]??[]
  // Every variable gets a rule at once, so nothing can be left out without being shown.
- const pick=(t:Template)=>put({...step,template:t.id,mapping:Object.fromEntries(t.variables.map(v=>[v,step.mapping[v]??(v==='name'?{from:'name'}:{from:'text',text:''})]))})
+ const guess=(v:string):Rule=>v==='name'?{from:'name'}:parts.some(p=>p[0]===v)?{from:'order',part:v}:{from:'text',text:''}
+ const pick=(t:Template)=>put({...step,template:t.id,mapping:Object.fromEntries(t.variables.map(v=>[v,step.mapping[v]??guess(v)]))})
  return <><Muted>Works when the reply window is closed or there is no chat yet. Only leads with a phone number and recorded marketing permission receive it.</Muted>
  {!templates.length?<Notice tone="warn">You need an approved template first. Create one in Templates.</Notice>:<Row>{templates.map(t=><Tap raw key={t.id} label={t.name} hint={`Step ${number} uses template ${t.name}`} selected={t.id===step.template} disabled={busy} press={()=>pick(t)}/>)}</Row>}
  {!chosen&&!!step.template&&!!templates.length&&<Notice tone="warn">The template used here is not available any more. Choose another one.</Notice>}
  {chosen&&<><Card><Framed {...scope} of={chosen}><Body raw>{chosen.body}</Body></Framed><Buttons list={chosen.buttons}/></Card>
- <Variables names={chosen.variables} rule={v=>step.mapping[v]??{from:'text',text:''}} put={(v,next)=>put({...step,mapping:{...step.mapping,[v]:next}})} fields={fields} busy={busy}/>
+ <Variables names={chosen.variables} rule={v=>step.mapping[v]??{from:'text',text:''}} put={(v,next)=>put({...step,mapping:{...step.mapping,[v]:next}})} fields={fields} parts={parts} busy={busy}/>
  <Muted>If a lead has no value for one of these, the message is not sent.</Muted></>}</>
 }

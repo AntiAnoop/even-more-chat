@@ -23,12 +23,12 @@ function FieldCheck({s,n,config,busy,put}:{s:Extract<Step,{type:'condition'}>,n:
  {field&&(choices.length?<Row>{[...(field.kind==='select'?['']:[]),...choices].map(c=><Tap raw={field.kind==='select'&&!!c} key={c} label={c==='true'&&field.kind==='checkbox'?'Ticked':c||'Filled in'} hint={fill(`Step ${n}: * is *`,field.label,c==='true'&&field.kind==='checkbox'?say('Ticked').toLowerCase():c||say('filled in'))} selected={s.value===c} disabled={busy} press={()=>put({...s,value:c})}/>)}</Row>:
    <><Field label={fill('* is',field.label)} placeholder={field.kind==='date'?'2027-01-31':undefined} maxLength={200} editable={!busy} value={s.value} onChangeText={value=>put({...s,value})}/><Muted>Leave this empty to check that anything is filled in.</Muted></>)}</>
 }
-type Props={scope:Place,steps:Step[],i:number,config:Config,templates:Template[],agents:Member[],busy:boolean,drawn?:boolean,put:(s:Step)=>void}
+type Props={scope:Place,steps:Step[],i:number,config:Config,templates:Template[],agents:Member[],busy:boolean,drawn?:boolean,start:string,put:(s:Step)=>void}
 // The settings of one step. The list and the drag-and-drop page share them.
-export default function StepForm({scope,steps,i,config,templates,agents,busy,drawn=false,put}:Props){
+export default function StepForm({scope,steps,i,config,templates,agents,busy,drawn=false,start,put}:Props){
  const s=steps[i],plain=s.type!=='ask'&&s.type!=='condition'&&s.type!=='handoff'
  return <>{(s.type==='message'||s.type==='ask')&&<Field label={`Text for step ${i+1}`} placeholder="Hello {{name}}, ..." multiline maxLength={1000} editable={!busy} value={s.text} onChangeText={text=>put({...s,text})} style={{minHeight:72,textAlignVertical:'top'}}/>}
- {s.type==='template'&&<TemplateStep scope={scope} step={s} number={i+1} templates={templates} fields={config.fields} busy={busy} put={next=>put(next)}/>}
+ {s.type==='template'&&<TemplateStep scope={scope} step={s} number={i+1} templates={templates} fields={config.fields} start={start} busy={busy} put={next=>put(next)}/>}
  {s.type==='ask'&&<>{s.options.map((o,n)=>{const fix=(part:Partial<typeof o>)=>put({...s,options:s.options.map((x,m)=>m===n?{...x,...part}:x)});return <View key={n} style={{gap:6}}>
    <Field label={`Answer ${n+1} for step ${i+1}`} maxLength={24} editable={!busy} value={o.label} onChangeText={label=>fix({label})}/><Jump label={`Answer ${n+1} goes to`} steps={steps} here={i} value={o.go} busy={busy} pick={go=>fix({go})}/>
    {s.options.length>1&&<Row><Tap tone="quiet" label="Remove answer" hint={`Remove answer ${n+1} from step ${i+1}`} disabled={busy} press={()=>put({...s,options:s.options.filter((_,m)=>m!==n)})}/></Row>}</View>})}

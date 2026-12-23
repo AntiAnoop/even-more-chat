@@ -28,6 +28,12 @@ test('an owner can export or erase one lead, and STOP survives',async()=>{
  const form=randomUUID();await call(owner,"save_ad_form($1,$2,'Form',null,true,null,null,$3)",[w,form,JSON.stringify({question:'Offers?',answers:['Yes']})])
  for(const [submission,said] of [['ad-1','Yes'],['ad-2','zebra-answer']])await db.query("select crm_fake.receive_ad_lead($1,$2,$3,'Mira Example',$4,clock_timestamp(),'{}',$5)",[w,form,submission,number,JSON.stringify({'Offers?':said})])
  assert.equal(await consent(mira),'withdrawn');const print=(await db.query<{v:string}>('select crm_fake.number_digest($1,$2)::text v',[w,number])).rows[0].v;assert.deepEqual(await holding(print),['crm_fake.ad_leads'])
+ // A product they were sent, an order, and a cart from an outside shop.
+ const kit=randomUUID();await call(owner,"save_product($1,$2,null,'zebra-kit',null,'',100,null,null,null,true,null,false)",[w,kit])
+ await call(agent,'send_product($1,$2,$3,$4,$5)',[w,thread,randomUUID(),kit,'zebra-words']);const order=randomUUID()
+ await call(agent,"save_order($1,$2,$3,null,$4,0,0,'zebra-road','zebra-wish',100)",[w,mira,order,JSON.stringify([{product:kit,quantity:1}])])
+ const shop=(what:string,id:string)=>db.query(`select crm_fake.receive_${what}($1,$2,'Mira Example',$3,now()-interval '1 hour',$4) v`,[w,id,number,JSON.stringify([{name:'zebra-bag',quantity:1,price:100}])]).then(r=>(r.rows[0] as {v:string}).v)
+ await shop('cart','c1');await shop('order','o1')
  for(const who of [manager,agent]){
    await assert.rejects(call(who,'export_lead($1,$2)',[w,mira]),{code:'42501'})
    await assert.rejects(call(who,'erase_lead($1,$2,$3)',[w,mira,await version(mira)]),{code:'42501'})
@@ -40,16 +46,20 @@ test('an owner can export or erase one lead, and STOP survives',async()=>{
  await call(agent,"ask_assistant($1,$2,$3,'summary',null,'en',null)",[w,thread,summary]);await simulatorRound(db);assert.ok((await holding('Mira Example')).includes('crm_fake.assistant_requests'))
  await assert.rejects(call(owner,'erase_lead($1,$2,$3)',[w,mira,99]),{code:'P0001'})
  const file=JSON.stringify(await call(owner,'export_lead($1,$2)',[w,mira]))
- for(const part of [number,'Mira Example','zebra-note','zebra-task','zebra-proof','zebra-answer','zebra-reply','BBA admissions'])assert.ok(file.includes(part),part)
+ for(const part of [number,'Mira Example','zebra-note','zebra-task','zebra-proof','zebra-answer','zebra-reply','zebra-road','zebra-wish','zebra-bag','BBA admissions'])assert.ok(file.includes(part),part)
  assert.ok(!file.includes('Arjun'))
  assert.ok((await holding('zebra-')).length>=4)
  const others=(await db.query<{n:number}>("select count(*)::int n from crm_fake.inbound where body<>'[erased]'")).rows[0].n
  const mine=(await db.query<{n:number}>('select count(*)::int n from crm_fake.messages where thread_id=$1',[thread])).rows[0].n
  await call(owner,'erase_lead($1,$2,$3)',[w,mira,await version(mira)])
- for(const part of ['zebra-',number,'Mira Example',print])assert.deepEqual(await holding(part),[],part)
+ // The product itself is the shop's, not theirs.
+ assert.deepEqual(await holding('zebra-kit'),['public.products']);await call(owner,'remove_product($1,$2,0)',[w,kit])
+ for(const part of ['zebra-',number,order,'Mira Example',print])assert.deepEqual(await holding(part),[],part)
  // Only IDs remain: the tombstone and the owner's history.
  assert.deepEqual(await holding(mira),['crm_fake.erased_leads','public.access_history'])
  assert.equal((await db.query<{n:number}>("select count(*)::int n from crm_fake.inbound where body<>'[erased]'")).rows[0].n,others-mine)
+ // The shop sends the same cart and order again: nobody comes back.
+ assert.deepEqual([await shop('cart','c1'),await shop('order','o1')],['exists','exists']);assert.deepEqual(await holding(number),[])
  // Repeating is safe, and the same ID cannot come back.
  await call(owner,'erase_lead($1,$2,0)',[w,mira]);await assert.rejects(add(mira,'Mira Example',number),{code:'22023'})
  const again=randomUUID();await add(again,'New Mira',number);assert.equal(await consent(again),'unknown')

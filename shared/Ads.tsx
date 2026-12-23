@@ -118,7 +118,7 @@ function WelcomeCard({client,workspace,form,fields,busy,close,turnOn}:Pick<Scope
  const last=useRef({of:'',id:''})
  const chosen=list.data?.find(t=>t.id===picked),of=(t:Template,v:string):Rule=>rules[v]??(v==='name'?{from:'name'}:{from:'text',text:''})
  const mapping=chosen?Object.fromEntries(chosen.variables.map(v=>[v,of(chosen,v)])):{},ready=!!chosen&&Object.values(mapping).every(r=>r.from!=='text'||!!r.text.trim())
- const example=(v:string)=>{const r=mapping[v];return !r?'…':r.from==='name'?chosen?.samples[v]??'…':r.from==='text'?r.text.trim()||'…':'['+(fields.find(f=>f.id===r.field)?.label??'…')+']'}
+ const example=(v:string)=>{const r=mapping[v];return !r?'…':r.from==='name'?chosen?.samples[v]??'…':r.from==='text'?r.text.trim()||'…':r.from==='field'?'['+(fields.find(f=>f.id===r.field)?.label??'…')+']':'…'}
  const go=()=>{if(!chosen)return;const now=JSON.stringify([chosen.id,mapping]);if(last.current.of!==now)last.current={of:now,id:requestId()};void turnOn({request:last.current.id,message_template:chosen.id,variables:mapping})}
  return <Card><Heading raw>{fill('Welcome for *',form.name)}</Heading><Muted>Goes out by itself when somebody fills in this form and has given permission. Each person gets it at most once a day.</Muted>
  {!form.permission&&<Notice tone="warn">This form does not ask for permission yet. Until it does, the welcome reaches only people whose permission is recorded already.</Notice>}
