@@ -62,7 +62,9 @@ await withDemo(async({demo,people,enter})=>{
    }
    const names=()=>page.evaluate(()=>[...document.querySelectorAll('button,[role=button],[role=switch]')].filter(e=>e.checkVisibility()&&!e.disabled&&e.getAttribute('aria-disabled')!=='true').map(e=>e.getAttribute('aria-label')??e.textContent))
    const button=name=>page.locator('button,[role=button],[role=switch]').and(page.getByLabel(name,{exact:true}).or(page.getByText(name,{exact:true}))).last()
-   const home=async()=>{if(width<900)for(let i=0;i<3;i++){const back=page.locator('[aria-label$="वापस"]').first();if(!await back.isVisible())break;await back.click();await page.waitForTimeout(100)}}
+   // The question about unsaved work is part of the walk. The answer is always to leave.
+   const leave=async()=>{await page.waitForTimeout(80);const question=page.getByText('सेव किए बिना जाएँ?');if(await question.isVisible()){await check('leaving');await button('जाएँ').click();await question.waitFor({state:'hidden'})}}
+   const home=async()=>{if(width<900)for(let i=0;i<3;i++){const back=page.locator('[aria-label$="वापस"]').first();if(!await back.isVisible())break;await back.click();await leave();await page.waitForTimeout(100)}}
    // Presses each button of the page once, newest first, so that a form is looked through before the next one opens.
    const press=async(where,menu)=>{
      const done=new Set(menu)
@@ -72,13 +74,13 @@ await withDemo(async({demo,people,enter})=>{
      }
    }
    for(const [tab,all,first] of [...who==='analyst'?[]:[['चैट','खुली बातचीत दिखाएँ','Mira Example की बातचीत खोलें']],['लीड','सभी चरण दिखाएँ','Mira Example की लीड खोलें'],['काम']]){
-     await home();await click(tab);await page.waitForTimeout(250);await check(tab)
-     if(first){await click(all);const menu=await names();await click(first);await page.waitForTimeout(300);await check(first);await press(first,menu)}
+     await home();await click(tab);await leave();await page.waitForTimeout(250);await check(tab)
+     if(first){await click(all);await leave();const menu=await names();await click(first);await leave();await page.waitForTimeout(300);await check(first);await press(first,menu)}
    }
-   await home();await click('और');await check('और')
+   await home();await click('और');await leave();await check('और')
    const all=await names(),pages=all.slice(all.indexOf('होम'),all.findIndex(x=>x.startsWith('भाषा')))
    assert.ok(pages.length>1,'pages for '+who)
-   for(const name of pages){await home();await click('और');await page.getByRole('button',{name,exact:true}).last().click();await page.waitForTimeout(250);await check(name);if(!['होम','सूचनाएँ'].includes(name))await press(name,all)}
+   for(const name of pages){await home();await click('और');await leave();await page.getByRole('button',{name,exact:true}).last().click();await leave();await page.waitForTimeout(250);await check(name);if(!['होम','सूचनाएँ'].includes(name))await press(name,all)}
    await page.close()
  }
  await Promise.all([walk('manager',390,14),walk('agent',390,8),walk('analyst',1280,4)])
