@@ -13,7 +13,8 @@ const written=`select name from tenants union select unnest(array[name,phone,sou
  union select unnest(array[name,body,header_text,footer]) from templates union select value from templates,jsonb_each_text(samples) union select name from workflows union select unnest(array[name,tag]) from campaigns
  union select v#>>'{}' from (select jsonb_path_query(draft,'$.steps[*].**.text') v from workflows union all select jsonb_path_query(draft,'$.steps[*].**.label') from workflows union all select jsonb_path_query(draft,'$.steps[*].title') from workflows) x
  union select body from crm_fake.inbound union select body from crm_fake.outbound_intents union select body from crm_fake.thread_notes
- union select name from crm_fake.chat_files union select name from crm_fake.ad_forms union select unnest(array[campaign,adset,ad]) from crm_fake.ad_leads union select url from crm_fake.webhooks union select name from api_keys union select hint from api_keys`
+ union select name from crm_fake.chat_files union select name from crm_fake.ad_forms union select unnest(array[campaign,adset,ad]) from crm_fake.ad_leads union select url from crm_fake.webhooks union select name from api_keys union select hint from api_keys
+ union select unnest(array[name,code,description,link]) from products union select unnest(array[name,code]) from order_lines union select unnest(array[address,note,courier,tracking]) from orders union select i->>'name' from crm_fake.carts,jsonb_array_elements(items) i`
 // Allowed, with the reason: brands and technical terms Hindi speakers know by these letters, e-mail addresses, units and clock times.
 const allowed=[/\S+@\S+/g,/https?:\/\/\S*/g,/\{\{\w+\}\}/g,
  /\b(whsec|crm)_\S+/g,/\b(https|WhatsApp|Meta|Facebook|Instagram|CRM|CSV|Excel|Google Sheets|API|STOP|PDF|JPEG|PNG|ID|UTC|KB|MB|n8n|am|pm)\b/g,
@@ -48,12 +49,13 @@ await withDemo(async({demo,people,enter})=>{
  await call(owner,'save_campaign($1,$2,null,$3,$4,null,null,$5,null,null)',[w,plan,'Open day',template.id,JSON.stringify({name:{from:'name'},course:{from:'text',text:'BBA'}})])
  await call(owner,'save_ad_form($1,$2,$3,$4,true,null)',[w,form,'Spring form',ids[people.agent]]);await call(owner,'practice_ad_lead($1,$2,$3)',[w,form,randomUUID()]);await call(owner,'practice_ad_chat($1,$2)',[w,randomUUID()])
  await call(owner,'create_webhook($1,$2,$3)',[w,'https://hooks.example.com/crm',['lead.created']]);await call(owner,'create_api_key($1,$2,$3,30)',[w,'Site',['leads:write']])
- const left=new Map
+ // The file typed below: its column names and its rows, and the same example under the empty box.
+ const left=new Map,typed=[]
  const walk=async(who,width,most)=>{
    const s=await enter(people[who],width),{page,click}=s;await click('More');await click('Language: English');await click('Language हिन्दी');await page.getByText('भाषा',{exact:true}).first().waitFor()
    const check=async where=>{
      await page.waitForTimeout(60)
-     const own=(await db.query(written)).rows.map(r=>Object.values(r)[0]).concat(examples).filter(x=>x?.length>1).flatMap(x=>[x,x.split('\n')[0],x.toLowerCase()]).sort((a,b)=>b.length-a.length)
+     const own=(await db.query(written)).rows.map(r=>Object.values(r)[0]).concat(examples,typed).filter(x=>x?.length>1).flatMap(x=>[x,x.split('\n')[0],x.toLowerCase()]).sort((a,b)=>b.length-a.length)
      for(const text of await visible(page)){
        if(!/[A-Za-z]{2}/.test(text))continue
        let rest=text;for(const x of own)rest=rest.replaceAll(x,' ');for(const x of allowed)rest=rest.replace(x,' ')
@@ -81,6 +83,15 @@ await withDemo(async({demo,people,enter})=>{
    const all=await names(),pages=all.slice(all.indexOf('होम'),all.findIndex(x=>x.startsWith('भाषा')))
    assert.ok(pages.length>1,'pages for '+who)
    for(const name of pages){await home();await click('और');await leave();await page.getByRole('button',{name,exact:true}).last().click();await leave();await page.waitForTimeout(250);await check(name);if(!['होम','सूचनाएँ'].includes(name))await press(name,all)}
+   if(who==='owner'){
+     // The shop's forms, step by step, because the walk above does not reach the end of each.
+     const open=async name=>{await home();await click('और');await leave();await page.getByRole('button',{name,exact:true}).last().click();await leave();await page.waitForTimeout(250)}
+     const tap=async(name,where)=>{await button(name).click();await page.waitForTimeout(250);await check(where)}
+     await open('उत्पाद');await tap('नया उत्पाद','new product');await page.locator('input').nth(0).fill('Bag');await page.locator('input').nth(1).fill('x');await check('a wrong price');await open('उत्पाद');await tap('Campus hoodie बदलें','edit product');await tap('उत्पाद हटाएँ','remove product')
+     await open('उत्पाद');typed.push('Bag','Hoodie','code','price','stock','link','shown','HD-01','Q-1','Q-2','Q-3','Q-4','Q-5');await tap('फ़ाइल से लाएँ','import products');await page.locator('textarea').first().fill('code,name,price,stock,link,shown\nHD-01,Bag,1,1,,\nHD-01,Bag,1,1,,\n,Bag,1,1,,\nQ-1,,1,1,,\nQ-2,Bag,x,1,,\nQ-3,Bag,1,x,,\nQ-4,Bag,1,1,x,\nQ-5,Bag,1,1,,x');await tap('चिपकाए टेक्स्ट से आगे बढ़ें','import columns');await tap('पंक्तियाँ जाँचें','import preview');await open('उत्पाद');typed.length=0
+     await open('ऑर्डर');await tap('ऑर्डर 1002 खोलें','order');await tap('ऑर्डर रद्द करें','cancel order');await open('ऑर्डर');await tap('ऑर्डर 1001 खोलें','shipped order');await tap('डिलीवरी बदलें','delivery');await open('ऑर्डर');await tap('ऑर्डर दिखाएँ: छोड़ी गई कार्ट','left carts');await tap('छोड़ी गई कार्ट आज़माएँ','practice cart');await tap('दुकान का ऑर्डर आज़माएँ','practice order')
+     await home();await click('चैट');await leave();await click('खुली बातचीत दिखाएँ');await click('Mira Example की बातचीत खोलें');await page.waitForTimeout(300);await tap('फ़ाइल और अन्य','chat tools');await tap('उत्पाद भेजें','send a product');await tap('Notebook set चुनें','product chosen')
+   }
    await page.close()
  }
  await Promise.all([walk('manager',390,14),walk('agent',390,8),walk('analyst',1280,4)])

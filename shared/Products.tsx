@@ -27,7 +27,7 @@ export default function Products({client,workspace,role,denied}:Session & {denie
  return <>{editor&&<Row><Tap tone="primary" label="New product" press={()=>show({id:requestId()})}/><Tap label="Import from a file" press={()=>bring(true)}/></Row>}
  <Muted>{editor?'Shown products can be sent in chats and put in orders. Hidden ones only your team sees.':'Send a product from a chat, with the plus button.'}</Muted>
  {!!problem&&<Told>{problem}</Told>}
- <Search label="Search products" placeholder="Name or code" maxLength={60} value={text} onChangeText={v=>{type(v);skip(0)}}/>
+ <Card style={{padding:6,borderRadius:26}}><Search label="Search products" placeholder="Name or code" maxLength={60} value={text} onChangeText={v=>{type(v);skip(0)}}/></Card>
  <View style={{marginHorizontal:-16}}><Chips>{kinds.map(([id,label])=><Tap key={id} style={chipSize} label={label} hint={'Show products: '+say(label)} selected={kind===id} press={()=>{filter(id);skip(0)}}/>)}</Chips></View>
  {list.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length?<Empty icon="bag" title={search||kind?'No matching products':'No products yet'} help={search||kind?undefined:editor?'Add what you sell, or import a list from a file.':'An owner or manager adds them.'}/>:

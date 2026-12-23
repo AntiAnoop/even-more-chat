@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {demoDatabase,people} from '../server/demo.ts'
+import {money,paiseOf,productRow} from '../shared/shop.ts'
 
 const {owner,manager,agent,analyst}=people,denied={code:'42501'},invalid={code:'22023'},stale={code:'P0001'},full={code:'54000'},closed={code:'55000'}
 export const pixel='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',other='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
@@ -177,4 +178,9 @@ test('an outside shop brings each cart and order once, and joins the person by p
  await db.query("update crm_fake.reservations set state='settled' where tenant_id=$1 and state in ('reserved','unknown')",[w]);assert.equal((await one<{v:string|null}>('select crm_fake.delete_closed() v')).v,w)
  for(const t of ['public.products','public.orders','public.order_lines','public.order_events','crm_fake.carts','crm_fake.shop_seen','crm_fake.shop_settings'])assert.equal((await rows('select 1 from '+t+' where tenant_id=$1',[w])).length,0,t)
  }finally{await db.close()}
+})
+test('rupees typed by a person or a file become whole paise, or are refused',()=>{
+ assert.deepEqual(['1299','1,299.50','₹ 10.5','','1.999','-1','ten','0.1'].map(paiseOf),[129900,129950,1050,null,undefined,undefined,undefined,10]);assert.deepEqual([129900,129950,5].map(money),['₹1,299','₹1,299.50','₹0.05'])
+ assert.deepEqual(productRow(['A-1','Bag','1,299.50','','12','हाँ','extra'],['code','name','price','sale','stock','shown','']),{code:'A-1',name:'Bag',price:129950,sale:null,stock:12,shown:true})
+ assert.deepEqual(productRow(['ten','2.5','maybe'],['price','stock','shown']),{price:'ten',stock:'2.5',shown:'maybe'});assert.deepEqual([productRow(['नहीं'],['shown']),productRow([''],['shown'])],[{shown:false},{shown:null}])
 })

@@ -21,7 +21,7 @@ export const goodSite=(url:string,most:number)=>!url||url.length<=most&&/^https:
 // One line of a file. What cannot be read is sent as it was written, so the server names the row.
 export const productRow=(cells:string[],map:string[])=>Object.fromEntries(map.flatMap((to,i)=>{
  const v=cells[i]??'';if(!to)return []
- return [[to,to==='price'||to==='sale'?paiseOf(v)===undefined?v:paiseOf(v):to==='stock'?wholeOf(v,1e9)===undefined?v:wholeOf(v,1e9):to==='shown'?/^(yes|true|1|shown)$/i.test(v)?true:/^(no|false|0|hidden)$/i.test(v)?false:v||null:v]]
+ return [[to,to==='price'||to==='sale'?paiseOf(v)===undefined?v:paiseOf(v):to==='stock'?wholeOf(v,1e9)===undefined?v:wholeOf(v,1e9):to==='shown'?/^(yes|true|1|shown|हाँ|हां)$/i.test(v)?true:/^(no|false|0|hidden|नहीं)$/i.test(v)?false:v||null:v]]
 }))
 
 export const products=z.array(z.object({id:z.uuid(),version:z.number(),name:z.string(),code:z.string().nullable(),description:z.string(),price:z.number(),sale:z.number().nullable(),stock:z.number().nullable(),link:z.string().nullable(),shown:z.boolean(),photo:z.uuid().nullable()}))

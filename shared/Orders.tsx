@@ -39,7 +39,7 @@ export default function Orders({client,workspace,role,denied}:Session & {denied:
    tell(rows.length===1?'Exported 1 order.':`Exported ${rows.length} orders.`)
  })
  const back=()=>{show('');add(false);reload()}
- useBar(open||adding?{title:open?'Order':'New order',back,backLabel:'Back to Orders'}:{refresh:reload,refreshLabel:'Refresh Orders'})
+ useBar(open||adding?{title:open?'Order details':'New order',back,backLabel:'Back to Orders'}:{refresh:reload,refreshLabel:'Refresh Orders'})
  if(open)return <OrderView client={client} workspace={workspace} id={open} writer={role!=='analyst'} denied={denied} changed={()=>{}}/>
  if(adding)return <ForWhom client={client} workspace={workspace} denied={denied} close={back} saved={id=>{add(false);show(id)}}/>
  const t=sums.data,rows=list.data?left?list.data.carts:list.data.orders:[]
@@ -48,7 +48,7 @@ export default function Orders({client,workspace,role,denied}:Session & {denied:
  <Row>{([[1,'Today'],[7,'7 days'],[30,'30 days'],[90,'90 days']] as const).map(([d,label])=><Tap key={d} style={chipSize} label={label} hint={'Totals for: '+say(label)} selected={days===d} press={()=>choose(d)}/>)}</Row>
  {sums.failed?<Notice>Could not load the totals.</Notice>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>{([['Orders',t&&String(t.orders)],['Sales',t&&money(t.revenue)],['Left carts',t&&String(t.left)],['Bought after a reminder',t&&String(t.won)]] as const).map(([label,value])=><View key={label} style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:16,backgroundColor:color.card}}><Muted>{label}</Muted><Text style={{fontSize:24,fontWeight:'500',color:color.ink}}>{value??'…'}</Text></View>)}</View>}
  <Muted>Sales leave out cancelled and returned orders. No payment is made in this app.</Muted>
- {!left&&<Search label="Search orders" placeholder="Order number, name or phone" maxLength={60} value={text} onChangeText={v=>{type(v);skip(0)}}/>}
+ {!left&&<Card style={{padding:6,borderRadius:26}}><Search label="Search orders" placeholder="Order number, name or phone" maxLength={60} value={text} onChangeText={v=>{type(v);skip(0)}}/></Card>}
  <View style={{marginHorizontal:-16}}><Chips>{([['','All',''],['left','Left carts',''],...orderStates] as [string,string,string][]).map(([id,label,key])=>{const word=key?sayAs(label,key):say(label);return <Tap raw key={id} style={chipSize} label={word} hint={'Show orders: '+word} selected={view===id} press={()=>{filter(id);skip(0)}}/>})}</Chips></View>
  {list.failed?<><Notice>Could not load orders.</Notice><Row><Tap label="Try again" hint="Load orders again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!rows.length?<Empty icon="cart" title={left?'No left carts':search||view?'No matching orders':'No orders yet'} help={left||search||view?undefined:'Add one here, in a chat or on a lead.'}/>:<Card style={{paddingHorizontal:0,paddingVertical:8,gap:0}}>
