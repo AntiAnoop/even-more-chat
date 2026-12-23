@@ -100,7 +100,7 @@ function Export({client,workspace,role,denied,config}:Scope & {config:Config}){
    for(;;){
      const page=exported.parse((await client.rpc('export_leads',{workspace,after:rows.at(-1)?.id??null}).throwOnError()).data)
      rows.push(...page)
-     if(page.length<500||rows.length>=20000)break
+     if(page.length<500)break
    }
    const csv=toCsv([['Name','Phone','Stage','Source','Tags','Marketing consent','Created',...config.fields.map(f=>f.label)],
      ...rows.map(r=>[r.name,r.phone??'',r.stage,r.source??'',r.tags.join('; '),r.consent,r.created_at,...config.fields.map(f=>String(r.details[f.id]??''))])])

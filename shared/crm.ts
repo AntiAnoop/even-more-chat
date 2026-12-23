@@ -39,10 +39,13 @@ export function phone(raw:string){
  // Also as spreadsheets and ad exports write them: 9876543210.0, p:+91..., 0091...
  const digits=raw.trim().replace(/^p:/i,'').replace(/\.0+$/,'').replace(/[\s().\-\u200e\u202a-\u202e]/g,'').replace(/^00/,'+')
  if(!digits)return ''
+ const national=/^\+?910+([1-9]\d{9})$/.exec(digits) // +91 (0) 98765 43210
+ if(national)return '+91'+national[1]
  return /^[6-9]\d{9}$/.test(digits)?'+91'+digits:/^0[6-9]\d{9}$/.test(digits)?'+91'+digits.slice(1):/^91[6-9]\d{9}$/.test(digits)?'+'+digits:digits
 }
-export const validPhone=(value:string)=>!value||/^\+[1-9]\d{7,14}$/.test(value)
+export const validPhone=(value:string)=>!value||(value.startsWith('+91')?/^\+91[1-9]\d{9}$/:/^\+[1-9]\d{7,14}$/).test(value)
 export const leadCount=(n:number)=>n===1?'1 lead':n+' leads'
-export function dueIn(days:number){const d=new Date();d.setDate(d.getDate()+days);d.setHours(days?10:Math.min(d.getHours()+2,23),0,0,0);return d}
+// Today means in two hours, or the end of the day when it is late.
+export function dueIn(days:number,now=new Date()){const d=new Date(now),late=!days&&d.getHours()>=21;d.setDate(d.getDate()+days);d.setHours(days?10:late?23:d.getHours()+2,late?59:0,0,0);return d}
 export const late=(due:string)=>new Date(due).getTime()<Date.now()
 export const dueText=(due:string)=>(late(due)?say('Overdue')+' · ':say('Due')+' ')+when(due,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})

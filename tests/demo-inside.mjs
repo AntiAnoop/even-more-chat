@@ -32,6 +32,10 @@ test('the demo runs inside one page, without a server or the internet',async t=>
  // The practice worker sends it by itself.
  let state;for(let i=0;i<40&&state!=='sent';i++){await new Promise(r=>setTimeout(r,300));state=(await rpc('demo_thread',{thread})).value.items.find(x=>x.id===request)?.state}
  assert.equal(state,'sent')
+ // Webhooks are signed in here too, which needs a part that a web page does not have by itself.
+ await rpc('create_webhook',{address:'https://hooks.example.com/crm',wanted:['lead.created']});await rpc('capture_lead',{request:crypto.randomUUID(),lead_name:'Hook Example',lead_phone:null,lead_source:null,assignee:null})
+ let hooks='';for(let i=0;i<40&&!/"status": ?20\d/.test(hooks);i++){await new Promise(r=>setTimeout(r,300));hooks=JSON.stringify((await rpc('list_webhooks')).value)}
+ assert.match(hooks,/"status": ?20\d/)
  const other=(await ask('/auth/v1/token?grant_type=password',{email:'sunrise@demo.test',password:'x'})).value.access_token
  assert.equal((await ask('/rest/v1/rpc/home_overview',{workspace},other)).status,403)
  assert.ok(asked.every(u=>/^(file|blob):/.test(u)),asked.join());assert.deepEqual(told,[])

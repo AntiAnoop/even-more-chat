@@ -10,7 +10,7 @@ import FlowCanvas,{drawable} from './FlowCanvas'
 import {useBar,useWide} from './Shell'
 import StepForm,{TriggerForm} from './StepForm'
 import {staff,type Member} from './Team'
-import {endings,fresh,hourName,weekdays,problems,reasons,recipes,stepId,stepNames,trial,without,workflows,type Graph,type Step} from './automation'
+import {endings,fresh,hourName,weekdays,problems,reasons,recipes,stepId,stepNames,trial,workflows,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
@@ -110,7 +110,7 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  return <>
  {!!problem&&<Notice>{problem}</Notice>}
  <Card>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>
- {steps.map((s,i)=><Card key={s.id}><Row between><Heading>{`Step ${i+1} · ${stepNames[s.type]}`}</Heading><View style={{flexDirection:'row'}}><IconTap icon="up" label={`Move step ${i+1} up`} tint={color.muted} disabled={busy||!i} press={()=>swap(i,i-1)}/><IconTap icon="down" label={`Move step ${i+1} down`} tint={color.muted} disabled={busy||i===steps.length-1} press={()=>swap(i,i+1)}/><IconTap icon="bin" label={`Remove step ${i+1}`} tint={color.muted} disabled={busy} press={()=>change({...graph,steps:without(steps,s.id)})}/></View></Row>
+ {steps.map((s,i)=><Card key={s.id}><Row between><Heading>{`Step ${i+1} · ${stepNames[s.type]}`}</Heading><View style={{flexDirection:'row'}}><IconTap icon="up" label={`Move step ${i+1} up`} tint={color.muted} disabled={busy||!i} press={()=>swap(i,i-1)}/><IconTap icon="down" label={`Move step ${i+1} down`} tint={color.muted} disabled={busy||i===steps.length-1} press={()=>swap(i,i+1)}/><IconTap icon="bin" label={`Remove step ${i+1}`} tint={color.muted} disabled={busy} press={()=>change(remove(graph,s.id))}/></View></Row>
  {!seen.has(s.id)&&<Muted>Nothing leads to this step, so it never runs.</Muted>}{form(i)}</Card>)}
  {steps.length<30&&<Card><Heading>Add a step</Heading><Row>{types.map(t=><Tap key={t} label={stepNames[t]} hint={'Add step '+stepNames[t]} disabled={busy} press={()=>change({...graph,steps:[...steps,fresh(t,stepId(steps))]})}/>)}</Row></Card>}
  {notes}{trying}{saving}</>

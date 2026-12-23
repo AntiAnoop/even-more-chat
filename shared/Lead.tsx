@@ -82,7 +82,7 @@ function Edit({lead,fields,busy,close,save}:{lead:Detail,fields:CustomField[],bu
  {fields.map(f=>{
    const v=values[f.id],put=(next?:string|boolean)=>set(old=>{const copy={...old};if(next===undefined)delete copy[f.id];else copy[f.id]=next;return copy})
    if(f.kind==='checkbox'||f.kind==='select')return <View key={f.id} style={{gap:6}}><Body strong raw>{f.label}</Body><Row>
-     {(f.kind==='select'?f.options.map(o=>[o,o] as const):[['Yes',true],['No',false]] as const).map(([text,value])=><Tap key={text} label={text} hint={f.label+': '+text} selected={v===value} disabled={busy} press={()=>put(value)}/>)}
+     {(f.kind==='select'?[...f.options,...typeof v==='string'&&v&&!f.options.includes(v)?[v]:[]].map(o=>[o,o] as const):[['Yes',true],['No',false]] as const).map(([text,value])=><Tap key={text} label={text} hint={f.label+': '+text} selected={v===value} disabled={busy} press={()=>put(value)}/>)}
      <Tap label="Not set" hint={f.label+': not set'} selected={v===undefined} disabled={busy} press={()=>put()}/></Row></View>
    return <View key={f.id} style={{gap:4}}><Field label={f.label} placeholder={f.kind==='date'?'2027-01-15':f.kind==='link'?'https://':undefined} keyboardType={f.kind==='number'?'numeric':undefined} autoCapitalize={f.kind==='link'?'none':undefined} maxLength={500} editable={!busy} value={typeof v==='string'?v:''} onChangeText={put}/>{!!wrong(f)&&<Muted>{wrong(f)}</Muted>}</View>
  })}

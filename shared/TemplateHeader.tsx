@@ -70,7 +70,7 @@ export function HeaderChoice({client,workspace,denied,header,busy,change}:Place 
  return <View style={{gap:8}}><Body strong>Header (optional)</Body>
  <Row>{([['No header',{type:'none'}],['Text',{type:'text',text:''}],['Picture',{type:'image',image:''}]] as [string,Header][]).map(([label,next])=><Tap key={next.type} label={label} hint={'Header: '+label} selected={header.type===next.type} disabled={off} press={()=>{tell('');if(header.type!==next.type)change(next)}}/>)}</Row>
  {header.type==='text'&&<Field label="Header text" maxLength={60} editable={!busy} value={header.text} onChangeText={text=>change({type:'text',text})}/>}
- {header.type==='image'&&<><Row><Tap label={sending?'Saving picture…':header.image?'Change picture':'Choose picture'} disabled={off} press={()=>void choose()}/></Row><Muted>JPEG or PNG, up to 1 MB.</Muted></>}
+ {header.type==='image'&&<><Row><Tap label={sending?'Saving picture…':header.image?'Change picture':'Choose picture'} disabled={off} press={()=>void choose()}/></Row><Muted>JPEG or PNG. Large photos are made smaller.</Muted></>}
  {header.type==='text'&&/[{}]/.test(header.text)&&<Notice>The header cannot have changing words or braces.</Notice>}
  {!!(note||problem)&&<Notice>{note||problem}</Notice>}</View>
 }
