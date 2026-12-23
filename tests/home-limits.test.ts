@@ -21,6 +21,21 @@ async function setup(){
  const queue=()=>call<Queue>(operator,'operator_queue()'),events=async()=>(await db.query<{event:string}>("select event from public.access_history where tenant_id=$1 and event like '%limit%' order by occurred_at",[w])).rows.map(r=>r.event)
  return {...demo,waiting,home,usage,meter,ask,decide,reserve,campaigns,count,queue,events}
 }
+test('a chat without a lead waits too, for people who see every chat, and an erased one never does',async()=>{
+ const {db,call,home,workspace:w}=await setup()
+ try{
+ const report=async(who=owner)=>(await call<{unanswered:number}>(who,'workspace_report($1,7)',[w])).unanswered
+ const one=async(sql:string)=>(await db.query<{id:string}>(sql,[w])).rows[0].id
+ await db.query("update crm_fake.threads set lead_id=null where tenant_id=$1 and lead_id=(select id from public.leads where tenant_id=$1 and name='Arjun Example')",[w])
+ assert.equal((await home()).waiting,4);assert.equal(await report(),4)
+ for(const who of [manager,agent]){assert.equal((await home(who)).waiting,3);assert.equal(await report(who),3)}
+ // Narrowed to one person, the report is about leads only.
+ const by=await call<{unanswered:number}>(owner,'lead_report($1,7,$2,null)',[w,await one("select assigned id from public.leads where tenant_id=$1 and name='Mira Example'")]);assert.equal(by.unanswered,3)
+ const lead=(await db.query<{id:string,version:number}>("select id,version from public.leads where tenant_id=$1 and name='Mira Example'",[w])).rows[0]
+ await call(owner,'erase_lead($1,$2,$3)',[w,lead.id,lead.version])
+ assert.equal((await home()).waiting,3);assert.equal(await report(),3)
+ }finally{await db.close()}
+})
 test('Home counts only leads the caller can see, in the workspace time zone',async()=>{
  const {db,ids,call,home,workspace:w,waiting}=await setup()
  const task=(lead:string,at:string)=>db.query(`insert into public.tasks(tenant_id,id,lead_id,title,due_at,created_by) select tenant_id,gen_random_uuid(),id,'Call',${at},$2 from public.leads where tenant_id=$3 and name=$1`,[lead,ids[owner],w])

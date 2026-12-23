@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {say,sayName,speak} from '../shared/say.ts'
+import {fill,say,sayName,speak,when} from '../shared/say.ts'
 import {hindi} from '../shared/hindi.ts'
 import {settings} from '../shared/hindi-settings.ts'
 import {presets} from '../shared/crm.ts'
@@ -17,6 +17,14 @@ test('English is untouched, and Hindi falls back to English',()=>{
    assert.equal(say(null),null)
    assert.equal(sayName('Open lead $& Mira'),'$& Mira की लीड खोलें');assert.equal(say('Open lead Mira'),'Open lead Mira')
  }finally{speak('en')}
+})
+test('dates follow the chosen language, inside sentences too',()=>{
+ const day=()=>when('2026-12-05T06:00:00Z',{day:'numeric',month:'long',timeZone:'Asia/Kolkata'})
+ assert.equal(fill('Expected *','$& 5 Dec'),'Expected $& 5 Dec')
+ speak('hi')
+ try{assert.equal(day(),'5 दिसंबर');assert.equal(say(fill('Raised to 100 a day on *.',day())),'रोज़ 100 की गई, 5 दिसंबर को।')}finally{speak('en')}
+ // A date written any other way would stay in the device's language.
+ const direct=readdirSync('shared').filter(f=>/\.tsx?$/.test(f)&&f!=='say.ts'&&/toLocale(Date|Time)String|toLocaleString\(\[/.test(readFileSync('shared/'+f,'utf8')));assert.deepEqual(direct,[])
 })
 test('every translation keeps its numbers, and none is a stage name',()=>{
  for(const [from,to] of Object.entries(hindi))for(const mark of ['#','*'])assert.equal(to.split(mark).length,from.split(mark).length,from)

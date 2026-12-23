@@ -3,11 +3,12 @@ import {Text} from 'react-native'
 import {z} from 'zod'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
+import {fill,when} from './say'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap,color} from './ui'
 
 const keys=z.array(z.object({id:z.uuid(),name:z.string(),hint:z.string(),scopes:z.array(z.string()),expires_at:z.string(),revoked_at:z.string().nullable(),last_used_at:z.string().nullable()}))
 const uses:[string,string][]=[['leads:write','Add leads'],['leads:read','Read all leads']]
-const date=(d:string)=>new Date(d).toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'})
+const date=(d:string)=>when(d,{day:'numeric',month:'short',year:'numeric'})
 export default function ApiKeys({client,workspace,denied}:Scope){
  const {busy,problem,act}=useAction(denied)
  const [name,edit]=useState(''),[scopes,allow]=useState<string[]>(['leads:write']),[secret,reveal]=useState(''),[sure,ask]=useState('')
@@ -25,6 +26,6 @@ export default function ApiKeys({client,workspace,denied}:Scope){
  <Tap tone="primary" label="Create key" disabled={busy||!name.trim()||!scopes.length} press={()=>void create()}/></Card>
  {list.failed?<Notice>Could not load keys. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length?<Empty icon="key" title="No keys yet"/>:
  list.data.map(k=>{const ended=!!k.revoked_at||new Date(k.expires_at)<new Date();return <Card key={k.id}><Row between><Heading raw>{k.name}</Heading><Pill tone={ended?'bad':'good'} label={k.revoked_at?'Revoked':ended?'Expired':'Active'}/></Row>
- <Muted>{`Ends in ${k.hint} · ${k.scopes.map(s=>uses.find(u=>u[0]===s)?.[1]??s).join(', ')}`}</Muted><Muted>{`Expires ${date(k.expires_at)} · ${k.last_used_at?'Last used '+date(k.last_used_at):'Never used'}`}</Muted>
+ <Muted>{`Ends in ${k.hint} · ${k.scopes.map(s=>uses.find(u=>u[0]===s)?.[1]??s).join(', ')}`}</Muted><Muted>{`${fill('Expires *',date(k.expires_at))} · ${k.last_used_at?fill('Last used *',date(k.last_used_at)):'Never used'}`}</Muted>
  {!ended&&(sure===k.id?<Row><Tap tone="danger" label="Yes, revoke it" hint={'Confirm revoking '+k.name} disabled={busy} press={()=>void act(async()=>{await client.rpc('revoke_api_key',{workspace,key_id:k.id}).throwOnError()}).then(()=>{ask('');list.reload()})}/><Tap label="Keep it" press={()=>ask('')}/></Row>:<Row><Tap tone="danger" label="Revoke" hint={'Revoke '+k.name} disabled={busy} press={()=>ask(k.id)}/></Row>)}</Card>})}</>
 }

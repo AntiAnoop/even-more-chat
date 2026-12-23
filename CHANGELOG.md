@@ -53,3 +53,4 @@ Automations can start on chosen days of the week at a chosen hour, for all leads
 The owner can let one person see every lead, or take away export or campaigns, under Team.
 Reports can be narrowed to one person or source and saved as a file. Campaigns and automations can be copied.
 Unsent replies and notes survive closing a chat or losing the connection, and the chat list shows Draft.
+Home and Reports count waiting chats from people who are not leads yet. Dates are in Hindi when the app is.

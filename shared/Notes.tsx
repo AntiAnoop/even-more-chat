@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react'
-import {say} from './say'
+import {say,when} from './say'
 import {draftOf,keepDraft,place} from './drafts'
 import {View,Text} from 'react-native'
 import {z} from 'zod'
@@ -24,7 +24,7 @@ export function NoteBubble({note,client,workspace,thread,changed,removed}:Place 
  return <View style={{alignSelf:'center',width:'92%',marginVertical:6,padding:12,borderRadius:12,borderWidth:1,borderStyle:'dashed',borderColor:color.amber,backgroundColor:color.amberSoft,gap:4}}>
  <Text style={{fontSize:13,fontWeight:'700',color:color.amber}}>{say('Note · only your team sees this')}</Text>
  <Body raw>{note.body}</Body>
- <Text style={{fontSize:12,color:color.amber}}>{note.author+' · '+new Date(note.at).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Text>
+ <Text style={{fontSize:12,color:color.amber}}>{note.author+' · '+when(note.at,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</Text>
  {!!problem&&<Notice>{problem}</Notice>}
  {note.can_remove&&(!asking?<Row><Tap label="Remove" hint={'Remove note: '+start} tone="quiet" press={()=>ask(true)}/></Row>:<>
  <Muted>Remove this note for everyone? This cannot be undone.</Muted>

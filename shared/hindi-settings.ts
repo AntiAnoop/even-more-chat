@@ -151,4 +151,6 @@ export const settings:Record<string,string>={
  'Unconfirmed message marked sent':'बिना पुष्टि वाला संदेश "मिला" दर्ज किया','Unconfirmed message marked not sent':'बिना पुष्टि वाला संदेश "नहीं मिला" दर्ज किया',
  'Days follow this time zone:':'दिन इस समय क्षेत्र से:','# left today':'आज # बाकी','Limit: # a day.':'सीमा: दिन में #।','Starts again at midnight UTC. In your time zone:':'UTC की आधी रात को फिर शुरू। आपके समय में:','up to #':'# तक','no fixed limit':'कोई तय सीमा नहीं','# of #':'#, सीमा #','# of # MB':'#, सीमा # MB',
  'After hours':'ऑफ़िस बंद होने पर','Admissions open':'प्रवेश चालू','Site visit invite':'साइट देखने का न्योता','Appointment reminder':'अपॉइंटमेंट की याद','Stage #':'चरण #',
+ // Sentences with a date in them.
+ 'Expires *':'* को ख़त्म होगी','Last used *':'आख़िरी बार * को इस्तेमाल','Expected *':'* तक उम्मीद','Added *':'* को जोड़ी गई','You asked for a higher limit on *. Waiting for an answer.':'आपने * को ज़्यादा सीमा माँगी थी। जवाब का इंतज़ार है।','Raised to # a day on *.':'रोज़ # की गई, * को।','Not raised on *.':'* को नहीं बढ़ाई गई।','Reason:':'कारण:','Everything in it is deleted permanently after *.':'इसकी हर चीज़ * के बाद हमेशा के लिए हट जाएगी।',
 }
