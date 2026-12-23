@@ -61,6 +61,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - `npm run demo` adds phone numbers, permissions, a template, saved replies and a PDF through `showcase`. Browser tests start without them.
 - Real Meta formats are in `server/meta.ts`, switched off. A test fails if anything imports it. See docs/meta-connection.md for what is missing.
 - Leaving the app: the open workspace stays in memory behind a cover (`Activity` in `shared/Root.tsx`), its timers stop, and access is checked again before it shows. So never write "is this still mounted" flags that an effect cleanup sets. Offline, 15 idle minutes, sign-out or lost access still remove everything, drafts included. `tests/demo-away.mjs` covers this.
+- Drafts (`shared/drafts.ts`): only the person's own unsent words, in memory. Dropped on sign-out, workspace switch, 15 idle minutes or losing the workspace. Never store customer data there or write it to disk.
 - `simulatorRound` in `server/automation.ts` runs automations, then replies, campaigns and webhooks. Numbers ending 0000 are rejected and 9999 are uncertain, for testing.
 
 ## Verified for this change
