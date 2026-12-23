@@ -1,5 +1,6 @@
 import {getDocumentAsync} from 'expo-document-picker'
 import {Directory,File,Paths} from 'expo-file-system'
+import {ImageManipulator,SaveFormat} from 'expo-image-manipulator'
 import {shareAsync} from 'expo-sharing'
 import type {Picked} from './files'
 
@@ -7,13 +8,28 @@ export type {Picked}
 export const TOO_BIG='too_big'
 // Android names CSV files differently depending on the app that made them.
 const accepts={csv:['text/csv','text/comma-separated-values','application/csv','application/vnd.ms-excel','text/plain'],image:['image/jpeg','image/png'],attachment:['image/jpeg','image/png','application/pdf']}
+// Phone photos are usually larger than the limit. A smaller JPEG copy is made: 1600 points wide, then 1000 if needed.
+async function smaller(uri:string,limit:number){
+ const picture=await ImageManipulator.manipulate(uri).renderAsync()
+ for(const side of [1600,1000]){
+   const change=ImageManipulator.manipulate(picture)
+   if(Math.max(picture.width,picture.height)>side)change.resize(picture.width>=picture.height?{width:side}:{height:side})
+   const made=new File((await (await change.renderAsync()).saveAsync({compress:.75,format:SaveFormat.JPEG})).uri)
+   try{if((made.size??Infinity)<=limit)return await made.base64()}finally{if(made.exists)made.delete()}
+ }
+ return null
+}
 export async function pickFile(kind:keyof typeof accepts,limit:number):Promise<Picked|null>{
  const result=await getDocumentAsync({type:accepts[kind]})
  if(result.canceled)return null
  const asset=result.assets[0],copy=new File(asset.uri)
  // The picker leaves a copy in the cache. It may hold personal data, so it never stays.
  try{
-   if((asset.size??copy.size??0)>limit)throw Error(TOO_BIG)
+   if((asset.size??copy.size??0)>limit){
+     const data=asset.mimeType?.startsWith('image/')?await smaller(asset.uri,limit):null
+     if(!data)throw Error(TOO_BIG)
+     return {name:asset.name.replace(/\.\w+$/,'')+'.jpg',type:'image/jpeg',data}
+   }
    return {name:asset.name,type:asset.mimeType??'',data:kind==='csv'?await copy.text():await copy.base64()}
  }finally{if(copy.exists)copy.delete()}
 }

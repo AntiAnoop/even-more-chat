@@ -11,8 +11,8 @@ const SIX=/^\d{6}$/
 const byHand='Without your password, or without both your authenticator and a recovery code, the app cannot let you in. Someone would have to check who you are by hand, and that is not built yet.'
 // The e-mail code opens a session of its own, in memory only. It never reaches the app's client, so it cannot
 // open workspace data or be written to the phone's secure storage. It ends when the password is changed or the screen closes.
-export function ResetPassword({server,publicKey,start,back,done}:{server:string,publicKey:string,start:string,back:()=>void,done:(email:string)=>void}){
- const [client]=useState(()=>createClient(server,publicKey,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:false,storageKey:'crm-password-reset'}}))
+export function ResetPassword({server,carry,publicKey,start,back,done}:{server:string,carry?:typeof fetch,publicKey:string,start:string,back:()=>void,done:(email:string)=>void}){
+ const [client]=useState(()=>createClient(server,publicKey,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:false,storageKey:'crm-password-reset'},...carry?{global:{fetch:carry}}:{}}))
  const [email,setEmail]=useState(start.trim()),[sent,setSent]=useState(false),[opened,setOpened]=useState(false)
  const [code,setCode]=useState(''),[password,setPassword]=useState('')
  const [factor,setFactor]=useState(''),[pin,setPin]=useState('')

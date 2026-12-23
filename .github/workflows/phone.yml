@@ -25,8 +25,10 @@ jobs:
       - id: made
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
         with:
-          path: crm-test.apk
-          key: phone-${{ hashFiles('mobile/**', 'shared/**', 'app.json', 'pnpm-lock.yaml', '.github/workflows/phone.yml') }}
+          path: |
+            crm-test.apk
+            crm-test-all.apk
+          key: phone-${{ hashFiles('mobile/**', 'shared/**', 'server/**', 'supabase/migrations/**', 'app.json', 'pnpm-lock.yaml', '.github/workflows/phone.yml') }}
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         if: steps.made.outputs.cache-hit != 'true'
         with:
@@ -43,12 +45,19 @@ jobs:
         if: steps.made.outputs.cache-hit != 'true'
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          cd android && ./gradlew --no-daemon :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
-          cp app/build/outputs/apk/release/app-release.apk ../crm-test.apk && ls -l ../crm-test.apk
+          cd android && ./gradlew --no-daemon :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 -Pexpo.useLegacyPackaging=true
+          cp app/build/outputs/apk/release/app-release.apk ../crm-test-all.apk && cd ..
+          # The same app without the emulator's part, small enough to send to a phone.
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          cp crm-test-all.apk part.apk && zip -qd part.apk 'lib/x86_64/*' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF' || [ $? = 12 ]
+          "$tools/zipalign" -f -P 16 4 part.apk crm-test.apk
+          "$tools/apksigner" sign --ks android/app/debug.keystore --ks-pass pass:android --key-pass pass:android crm-test.apk
+          "$tools/apksigner" verify --print-certs crm-test.apk && "$tools/apksigner" verify --print-certs crm-test-all.apk
+          unzip -l crm-test.apk | grep -E 'assets/inside|lib/' && ls -l crm-test*.apk
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: crm-test-app
-          path: crm-test.apk
+          path: crm-test*.apk
           retention-days: 7
           if-no-files-found: error
   # A fresh machine: after a build too little disk is left for an emulator.

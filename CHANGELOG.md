@@ -56,4 +56,6 @@ Unsent replies and notes survive closing a chat or losing the connection, and th
 Home and Reports count waiting chats from people who are not leads yet. Dates are in Hindi when the app is.
 An operator can lower a daily limit that was raised.
 An Android test app that connects to the demo over home Wi-Fi.
+The Android test app also runs the whole demo by itself, without a computer or the internet.
+Large photos are made smaller before sending, instead of being refused.
 Replying, receiving messages, merging, erasing and closing no longer block each other when many people work at once.

@@ -10,7 +10,11 @@ await withDemo(async({demo,people,enter,until,shot})=>{
    await click('Chats');await click('Open conversation with Mira Example');await click('Attach and more');await click('Attach a file')
    await choose('Choose file','notes.txt','text/plain',Buffer.from('hello'));await page.getByText(/Use a JPEG or PNG picture, or a PDF/).waitFor()
    await choose('Choose file','big.png','image/png',Buffer.alloc(1024*1024+1));await page.getByText(/larger than 1 MB/).waitFor()
-   await choose('Choose file',`campus-${width}.png`,'image/png',png);await page.getByLabel('Chosen picture').waitFor();await page.getByLabel('Caption (optional)').fill('Our campus '+width)
+   // A large photo is made smaller by the app itself.
+   const photo=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=2400;c.height=1200;const x=c.getContext('2d'),d=x.createImageData(2400,1200);for(let i=0;i<d.data.length;i++)d.data[i]=i%4===3?255:(i*7919>>5)%256*(i%3+1)/3+Math.random()*60;x.putImageData(d,0,0);return c.toDataURL('image/png').split(',')[1]}),'base64');assert.ok(photo.length>2e6)
+   await choose('Choose file',`photo-${width}.png`,'image/png',photo);await page.getByLabel('Chosen picture').waitFor();await click('Send file');await page.getByRole('img',{name:`Picture photo-${width}.jpg`}).waitFor()
+   assert.ok((await demo.db.query("select octet_length(bytes) n from crm_fake.chat_files where name=$1",[`photo-${width}.jpg`])).rows[0].n<=1024*1024)
+   await click('Attach and more');await click('Attach a file');await choose('Choose file',`campus-${width}.png`,'image/png',png);await page.getByLabel('Chosen picture').waitFor();await page.getByLabel('Caption (optional)').fill('Our campus '+width)
    await fits();await shot(page,'files-choose-'+width);await click('Send file')
    await page.getByRole('img',{name:`Picture campus-${width}.png`}).waitFor();await page.getByText('Our campus '+width).first().waitFor()
    await click('Attach and more');await click('Attach a file');await choose('Choose file',`Fees ${width}.pdf`,'application/pdf',pdf);await click('Send file')
