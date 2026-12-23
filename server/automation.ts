@@ -1,12 +1,14 @@
 import {dispatchReplies,type Db} from './fake-provider.ts'
 import {dispatchCampaigns} from './campaigns.ts'
 import {deliverWebhooks} from './webhooks.ts'
+import {answerQuestions} from './assistant.ts'
 
 // Each event and each run advances in its own transaction.
 export async function runAutomations(db:Db,limit=50){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw RangeError('Invalid batch size')
  await db.query('select crm_fake.due_events()')
  await db.query('select crm_fake.schedule_events()')
+ await db.query('select crm_fake.cart_events()')
  const events:Record<string,number>={}
  for(let i=0;i<limit;i++){
    const {v}=(await db.query<{v:string|null}>('select crm_fake.next_event() v')).rows[0]
@@ -23,6 +25,8 @@ export async function runAutomations(db:Db,limit=50){
 // Clears old text and deletes workspaces closed for more than 30 days.
 export async function tidy(db:Db){
  const {cleaned}=(await db.query<{cleaned:number}>('select crm_fake.clean_up(500) cleaned')).rows[0]
+ await db.query('select crm_fake.tidy_shop()')
+ await db.query('select crm_fake.tidy_assistant()')
  await db.query('select crm_fake.settle_closed()')
  const {deleted}=(await db.query<{deleted:string|null}>('select crm_fake.delete_closed() deleted')).rows[0]
  return {cleaned,deleted}
@@ -41,6 +45,7 @@ export async function simulatorRound(db:Db){
  await receive(db)
  await db.query('select crm_fake.simulate_progress(100)')
  const automations=await runAutomations(db)
+ await answerQuestions(db)
  const replies=await dispatchReplies(db)
  const campaigns=await dispatchCampaigns(db)
  return {...replies,automations,campaigns,webhooks:await deliverWebhooks(db)}

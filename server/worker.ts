@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import pg from 'pg'
 import type {Db} from './fake-provider.ts'
 import {simulatorRound,tidy} from './automation.ts'
+import {chooseProvider} from './assistant.ts'
 
 // The background worker for a real server. It still uses the practice provider: nothing is sent to WhatsApp.
 export type Settings={url:string,ca?:string,port:number,pause:number,backupHours:number}
@@ -10,6 +11,7 @@ const own=new Set(['localhost','127.0.0.1','host.docker.internal'])
 // Refuses to start on anything unclear, and never repeats a value in the error.
 export function settings(env:Record<string,string|undefined>,read=(file:string)=>readFileSync(file,'utf8').trim()):Settings{
  if((env.PROVIDER_MODE??'fake')!=='fake'||env.ENABLE_REAL_META==='true')throw Error('Only the practice provider exists. Set PROVIDER_MODE=fake.')
+ chooseProvider(env.ASSISTANT_PROVIDER||'practice')
  const url=env.DATABASE_URL_FILE?read(env.DATABASE_URL_FILE):env.DATABASE_URL
  if(!url)throw Error('DATABASE_URL_FILE is missing')
  let host='',user=''

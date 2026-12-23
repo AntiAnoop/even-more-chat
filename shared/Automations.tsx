@@ -10,7 +10,7 @@ import FlowCanvas,{drawable} from './FlowCanvas'
 import {useBar,useWide,Told} from './Shell'
 import StepForm,{TriggerForm} from './StepForm'
 import {staff,type Member} from './Team'
-import {endings,fresh,hourName,weekdays,problems,reasons,recipes,stepId,stepNames,trial,workflows,type Graph,type Step} from './automation'
+import {adForms,endings,fresh,hourName,weekdays,problems,reasons,recipes,shopRecipes,stepId,stepNames,trial,workflows,type AdForm,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
@@ -22,8 +22,8 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  const {busy,problem,act}=useAction(denied)
  const [editing,edit]=useState<Editing|null>(null),[watching,watch]=useState('')
  const list=useLoad(async()=>{
-   const [w,t,config,team]=await Promise.all([client.rpc('list_workflows',{workspace}).throwOnError(),client.rpc('list_templates',{workspace}).throwOnError(),loadConfig(client,workspace),role==='owner'?client.rpc('member_scopes',{workspace}).throwOnError():null])
-   return {workflows:workflows.parse(w.data),templates:templateList.parse(t.data).filter(x=>x.state==='approved'),config,agents:team?staff.parse(team.data):null}
+   const [w,t,config,team,f]=await Promise.all([client.rpc('list_workflows',{workspace}).throwOnError(),client.rpc('list_templates',{workspace}).throwOnError(),loadConfig(client,workspace),role==='owner'?client.rpc('member_scopes',{workspace}).throwOnError():null,client.rpc('ad_form_names',{workspace}).throwOnError()])
+   return {workflows:workflows.parse(w.data),templates:templateList.parse(t.data).filter(x=>x.state==='approved'),config,forms:adForms.parse(f.data),agents:team?staff.parse(team.data):null}
  },workspace+role)
  const send=async(fn:string,args:Record<string,unknown>)=>{
    const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()})
@@ -33,14 +33,14 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  if(list.failed)return <><Notice>Could not load automations. Refresh to check your access.</Notice><Tap label="Try again" press={list.reload}/></>
  if(!list.data)return <><Muted>Loading…</Muted></>
  const {config}=list.data
- if(editing)return <Editor full={full} scope={{client,workspace}} key={editing.id} start={editing} config={config} templates={list.data.templates} agents={list.data.agents} busy={busy} problem={problem} close={()=>edit(null)}
+ if(editing)return <Editor full={full} scope={{client,workspace}} key={editing.id} start={editing} config={config} templates={list.data.templates} forms={list.data.forms} agents={list.data.agents} busy={busy} problem={problem} close={()=>edit(null)}
    save={async(title,graph)=>{if(await send('save_workflow',{workflow:editing.id,expected:editing.version,title,graph}))edit(null)}}
    test={async(graph,answers,sample)=>{let result:z.infer<typeof trial>|null=null;await act(async()=>{result=trial.parse((await client.rpc('simulate_workflow',{workspace,graph,stage:config.stages[0]?.id??null,tags:[],hour:new Date().getHours(),answers,sample_details:sample}).throwOnError()).data)});return result}}/>
  const open=(name:string,graph:Graph)=>edit({id:requestId(),version:null,name,graph})
  return <><Row><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
  {!!problem&&<Told>{problem}</Told>}
- <Card><Heading>Start from an example</Heading><Row>{Object.entries(recipes).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+say(label)} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
+ <Card><Heading>Start from an example</Heading><Row>{Object.entries({...recipes,...shopRecipes}).map(([label,r])=><Tap key={label} label={label} hint={'Start from '+say(label)} press={()=>open(r.name,r.graph)}/>)}</Row></Card>
  {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
  {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading raw>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}
@@ -66,8 +66,8 @@ const about=(s:Step,config:Config,templates:Template[],agents:Member[]|null)=>{
    default:return say('The bot stops here')
  }
 }
-type EditorProps={full:(on:boolean)=>void,scope:Place,start:Editing,config:Config,templates:Template[],agents:Member[]|null,busy:boolean,problem:string,close:()=>void,save:(name:string,graph:Graph)=>Promise<void>,test:(graph:Graph,answers:string[],sample:Record<string,string>)=>Promise<z.infer<typeof trial>|null>}
-function Editor({full,scope,start,config,templates,agents,busy,problem,close,save,test}:EditorProps){
+type EditorProps={full:(on:boolean)=>void,scope:Place,start:Editing,config:Config,templates:Template[],forms:AdForm[],agents:Member[]|null,busy:boolean,problem:string,close:()=>void,save:(name:string,graph:Graph)=>Promise<void>,test:(graph:Graph,answers:string[],sample:Record<string,string>)=>Promise<z.infer<typeof trial>|null>}
+function Editor({full,scope,start,config,templates,forms,agents,busy,problem,close,save,test}:EditorProps){
  const [name,rename]=useState(start.name),[graph,set]=useState(start.graph),[answers,reply]=useState<string[]>([]),[result,show]=useState<z.infer<typeof trial>|null>(null)
  useUnsaved(name!==start.name||graph!==start.graph)
  const [listed,list]=useState(false),[picked,pick]=useState('start'),[past,keep]=useState<Graph[]>([])
@@ -88,7 +88,7 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  const checks=steps.flatMap(s=>s.type==='condition'&&s.test==='field'&&s.field?[{key:s.field+':'+s.value,field:s.field,value:s.value}]:[]).filter((c,i,all)=>all.findIndex(x=>x.field===c.field)===i)
  const run=async(said:string[])=>{const r=await test(graph,said,Object.fromEntries(checks.filter(c=>fits[c.key]!==false).map(c=>[c.field!,c.value||'Example'])));if(r){reply(said);show(r)}}
  const asked=result?.end==='asking'?steps[(result.trace.at(-1)?.step??1)-1]:undefined
- const starts=trigger.type==='schedule'?trigger.days?.length===7?fill('Every day at *',hourName(trigger.hour??0)):fill('Every * at *',trigger.days?.map(d=>say(weekdays[d-1])).join(', ')||'…',hourName(trigger.hour??0)):trigger.type==='created'?say('A lead is added'):trigger.type==='due'?say('A follow-up is due'):trigger.type==='tag'?fill('The tag “*” is added',trigger.tag||'…'):trigger.type==='stage'?(name=>name?fill('A lead reaches *',name):say('A lead reaches a stage'))(config.stages.find(s=>s.id===trigger.stage)?.name):trigger.keyword?.trim()?fill('A customer writes “*”',trigger.keyword.trim()):say('A customer writes')
+ const starts=trigger.type==='schedule'?trigger.days?.length===7?fill('Every day at *',hourName(trigger.hour??0)):fill('Every * at *',trigger.days?.map(d=>say(weekdays[d-1])).join(', ')||'…',hourName(trigger.hour??0)):trigger.type==='created'?say('A lead is added'):trigger.type==='due'?say('A follow-up is due'):trigger.type==='form'?(name=>name?fill('The form “*” is filled in',name):say('An ad form is filled in'))(forms.find(f=>f.id===trigger.form)?.name):trigger.type==='cart'?say('A cart was left'):trigger.type==='order'?say('An order changes'):trigger.type==='tag'?fill('The tag “*” is added',trigger.tag||'…'):trigger.type==='stage'?(name=>name?fill('A lead reaches *',name):say('A lead reaches a stage'))(config.stages.find(s=>s.id===trigger.stage)?.name):trigger.keyword?.trim()?fill('A customer writes “*”',trigger.keyword.trim()):say('A customer writes')
  const title=<Field label="Automation name" maxLength={80} editable={!busy} value={name} onChangeText={rename}/>
  const notes=issues.slice(0,5).map(p=><Muted key={p}>{p.split(': ').map(x=>say(x)).join(': ')}</Muted>)
  const trying=<Card><Heading>Try it</Heading><Muted>This shows the path with a sample customer. Nothing is sent or saved.</Muted>
@@ -98,7 +98,7 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
  {result&&<Pill label={endings[result.end]??result.end}/>}
  {asked?.type==='ask'&&<Row>{asked.options.map(o=><Tap raw key={o.label} label={o.label} hint={'Test answer '+o.label} disabled={busy} press={()=>void run([...answers,o.label])}/>)}<Tap tone="quiet" label="Something else" disabled={busy} press={()=>void run([...answers,'?'])}/></Row>}</Card>
  const saving=<Tap tone="primary" label="Save automation" disabled={busy||!name.trim()||!!issues.length} press={()=>void save(name.trim(),graph)}/>
- const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} agents={agents??[]} busy={busy} drawn={drawing} put={s=>put(i,s)}/>
+ const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} agents={agents??[]} busy={busy} drawn={drawing} start={trigger.type} put={s=>put(i,s)}/>
  useBar({title:start.version===null?'New automation':'Edit automation',back:close,backLabel:'Back to Automations',locked:busy,
    actions:drawing?<><Tap tone="quiet" label="Undo" disabled={busy||!past.length} press={undo}/><Tap tone="quiet" label="Tidy up" disabled={busy||!steps.length} press={()=>draw(tidy(graph))}/><Tap tone="quiet" label="Show as list" press={()=>list(true)}/>{saving}</>:drawable&&wide?<Tap tone="quiet" label="Drag and drop" press={()=>list(false)}/>:null})
  if(drawing){
@@ -106,13 +106,13 @@ function Editor({full,scope,start,config,templates,agents,busy,problem,close,sav
    return <>
    {!!problem&&<Told>{problem}</Told>}
    <View style={{flexDirection:'row',gap:16,alignItems:'flex-start'}}><FlowCanvas graph={drawn} set={draw} picked={picked} pick={pick} about={s=>about(s,config,templates,agents)} starts={starts} types={types} busy={busy} visited={new Set((result?.trace??[]).map(t=>steps[t.step-1]?.id).filter(Boolean))}/>
-   <View style={{width:320,gap:14}}>{i<0?<Card><Heading>Start</Heading>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>:
+   <View style={{width:320,gap:14}}>{i<0?<Card><Heading>Start</Heading>{title}<TriggerForm graph={graph} config={config} forms={forms} busy={busy} change={change}/></Card>:
      <Card key={picked}><Row between><Heading>{`Step ${i+1} · ${stepNames[steps[i].type]}`}</Heading><Tap tone="danger" label="Remove" hint={`Remove step ${i+1}`} disabled={busy} press={()=>{draw(remove(graph,picked));pick('start')}}/></Row>{!seen.has(picked)&&<Notice tone="warn">Nothing leads to this step yet. Drag from the dot of another step to this one.</Notice>}{form(i)}</Card>}
    {notes}{trying}</View></View></>
  }
  return <>
  {!!problem&&<Told>{problem}</Told>}
- <Card>{title}<TriggerForm graph={graph} config={config} busy={busy} change={change}/></Card>
+ <Card>{title}<TriggerForm graph={graph} config={config} forms={forms} busy={busy} change={change}/></Card>
  {steps.map((s,i)=><Card key={s.id}><Row between><Heading>{`Step ${i+1} · ${stepNames[s.type]}`}</Heading><View style={{flexDirection:'row'}}><IconTap icon="up" label={`Move step ${i+1} up`} tint={color.muted} disabled={busy||!i} press={()=>swap(i,i-1)}/><IconTap icon="down" label={`Move step ${i+1} down`} tint={color.muted} disabled={busy||i===steps.length-1} press={()=>swap(i,i+1)}/><IconTap icon="bin" label={`Remove step ${i+1}`} tint={color.muted} disabled={busy} press={()=>change(remove(graph,s.id))}/></View></Row>
  {!seen.has(s.id)&&<Muted>Nothing leads to this step, so it never runs.</Muted>}{form(i)}</Card>)}
  {steps.length<30&&<Card><Heading>Add a step</Heading><Row>{types.map(t=><Tap key={t} label={stepNames[t]} hint={'Add step '+say(stepNames[t])} disabled={busy} press={()=>change({...graph,steps:[...steps,fresh(t,stepId(steps))]})}/>)}</Row></Card>}

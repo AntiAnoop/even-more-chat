@@ -63,6 +63,14 @@ A plain record for the owner and for anyone who continues the work. Status lives
 | 62 | The demo inside the Android test app | The same SQL and practice workers run on the phone in a hidden page (`mobile/inside/`), so a tester needs no computer. Photos over 1 MB are made smaller on the device |
 | 63 | Four audits and a package for a real server | Four separate test agents attacked access, checked every calculation, used every screen and read the Android code. Their proofs became `tests/audit.test.ts` and `tests/audit-logic.test.ts`. `infra/` holds the web pages, worker and encrypted backups as containers, and `tests/launch/rehearsal.mjs` launches, breaks and restores them in CI. Nothing is deployed |
 
+## Ad welcome, shop and practice assistant (PR 65)
+The plan came first: `docs/PLAN_SHOP_AI.md`, with ADR 012 and 013. A shared base (migration 062) was written, then three agents built one part each in their own copy, side by side. The parts were joined with `tests/shop-ai-joined.test.ts` for the places where they meet.
+Three other agents then tried to break the result. What they found, all fixed with tests:
+- **Permission:** a no was lost when the form was off or another field was wrong, when one of two leads with the number was erased, and when a shop repeated an old tick.
+- **Shop:** customers who had bought still got a cart reminder, updates showed the wrong state, and typed details could vanish.
+- **Assistant:** 16 of 143 test messages got a confidently wrong answer, an old price could be sent, and a 2 KB PDF could take 2 GB of memory. Now no wrong answer in those 143, at the price of more handovers.
+- **Many at once:** the test on a real PostgreSQL found two workers blocking each other on one automation template (migration 068).
+
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
 
@@ -75,4 +83,5 @@ Every pull request had to pass all GitHub checks before merging: types, database
 | Android phone test | Owner | iPhone work waits, at the owner's request |
 | Privacy and legal review, public name | Owner | The name must not contain "WhatsApp" |
 | Pilot with a few customers, then stores | Both | |
-| Later: AI answers | Coding tool | Planned for after launch |
+| A real AI service for the assistant | Owner decides, then coding tool | The practice one only quotes. Needs an account, a cost limit and a privacy review |
+| A real online shop connection | Owner names the shop, then coding tool | Practice carts and orders only today |

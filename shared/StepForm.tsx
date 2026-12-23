@@ -1,13 +1,14 @@
 import React from 'react'
 import {View} from 'react-native'
-import {hourName,weekdays,type Graph,type Step} from './automation'
+import {hourName,weekdays,type AdForm,type Graph,type Step} from './automation'
 import type {Config} from './crm'
 import type {Member} from './Team'
 import type {Template} from './marketing'
 import TemplateStep from './TemplateStep'
 import type {Place} from './TemplateHeader'
 import {Body,Choice,Field,Muted,Row,Tap} from './ui'
-import {fill,say} from './say'
+import {fill,say,sayAs} from './say'
+import {orderStates} from './shop'
 
 function Jump({label,steps,here,value,busy,pick}:{label:string,steps:Step[],here:number,value:string,busy:boolean,pick:(go:string)=>void}){
  const choices:[string,string][]=[['next','Next step'],...steps.slice(here+2).map((s,i)=>[s.id,`Step ${here+3+i}`] as [string,string]),['end','End']]
@@ -22,12 +23,12 @@ function FieldCheck({s,n,config,busy,put}:{s:Extract<Step,{type:'condition'}>,n:
  {field&&(choices.length?<Row>{[...(field.kind==='select'?['']:[]),...choices].map(c=><Tap raw={field.kind==='select'&&!!c} key={c} label={c==='true'&&field.kind==='checkbox'?'Ticked':c||'Filled in'} hint={fill(`Step ${n}: * is *`,field.label,c==='true'&&field.kind==='checkbox'?say('Ticked').toLowerCase():c||say('filled in'))} selected={s.value===c} disabled={busy} press={()=>put({...s,value:c})}/>)}</Row>:
    <><Field label={fill('* is',field.label)} placeholder={field.kind==='date'?'2027-01-31':undefined} maxLength={200} editable={!busy} value={s.value} onChangeText={value=>put({...s,value})}/><Muted>Leave this empty to check that anything is filled in.</Muted></>)}</>
 }
-type Props={scope:Place,steps:Step[],i:number,config:Config,templates:Template[],agents:Member[],busy:boolean,drawn?:boolean,put:(s:Step)=>void}
+type Props={scope:Place,steps:Step[],i:number,config:Config,templates:Template[],agents:Member[],busy:boolean,drawn?:boolean,start:string,put:(s:Step)=>void}
 // The settings of one step. The list and the drag-and-drop page share them.
-export default function StepForm({scope,steps,i,config,templates,agents,busy,drawn=false,put}:Props){
+export default function StepForm({scope,steps,i,config,templates,agents,busy,drawn=false,start,put}:Props){
  const s=steps[i],plain=s.type!=='ask'&&s.type!=='condition'&&s.type!=='handoff'
  return <>{(s.type==='message'||s.type==='ask')&&<Field label={`Text for step ${i+1}`} placeholder="Hello {{name}}, ..." multiline maxLength={1000} editable={!busy} value={s.text} onChangeText={text=>put({...s,text})} style={{minHeight:72,textAlignVertical:'top'}}/>}
- {s.type==='template'&&<TemplateStep scope={scope} step={s} number={i+1} templates={templates} fields={config.fields} busy={busy} put={next=>put(next)}/>}
+ {s.type==='template'&&<TemplateStep scope={scope} step={s} number={i+1} templates={templates} fields={config.fields} start={start} busy={busy} put={next=>put(next)}/>}
  {s.type==='ask'&&<>{s.options.map((o,n)=>{const fix=(part:Partial<typeof o>)=>put({...s,options:s.options.map((x,m)=>m===n?{...x,...part}:x)});return <View key={n} style={{gap:6}}>
    <Field label={`Answer ${n+1} for step ${i+1}`} maxLength={24} editable={!busy} value={o.label} onChangeText={label=>fix({label})}/><Jump label={`Answer ${n+1} goes to`} steps={steps} here={i} value={o.go} busy={busy} pick={go=>fix({go})}/>
    {s.options.length>1&&<Row><Tap tone="quiet" label="Remove answer" hint={`Remove answer ${n+1} from step ${i+1}`} disabled={busy} press={()=>put({...s,options:s.options.filter((_,m)=>m!==n)})}/></Row>}</View>})}
@@ -44,11 +45,15 @@ export default function StepForm({scope,steps,i,config,templates,agents,busy,dra
  {s.type==='handoff'&&<Muted>The bot stops and adds a follow-up for your team.</Muted>}
  {plain&&steps.length>i+1&&(drawn||s.go!==undefined||steps.length>i+2)&&<Jump label="Then" steps={steps} here={i} value={s.go??'next'} busy={busy} pick={go=>put({...s,go})}/>}</>
 }
-export function TriggerForm({graph,config,busy,change}:{graph:Graph,config:Config,busy:boolean,change:(g:Graph)=>void}){
+export function TriggerForm({graph,config,forms,busy,change}:{graph:Graph,config:Config,forms:AdForm[],busy:boolean,change:(g:Graph)=>void}){
  const {trigger}=graph
- return <><Body strong>Start when</Body><Row>{([['inbound','A customer writes'],['created','A lead is added'],['stage','A lead reaches a stage'],['tag','A tag is added'],['due','A follow-up is due'],['schedule','On chosen days']] as const).map(([type,label])=><Tap key={type} label={label} selected={trigger.type===type} disabled={busy} press={()=>change({...graph,trigger:type==='inbound'?{type,keyword:''}:type==='schedule'?{type,days:[1],hour:10}:{type}})}/>)}</Row>
+ return <><Body strong>Start when</Body><Row>{([['inbound','A customer writes'],['created','A lead is added'],['stage','A lead reaches a stage'],['tag','A tag is added'],['due','A follow-up is due'],['schedule','On chosen days'],['form','An ad form is filled in'],['cart','A cart was left'],['order','An order changes']] as const).map(([type,label])=><Tap key={type} label={label} selected={trigger.type===type} disabled={busy} press={()=>change({...graph,trigger:type==='inbound'?{type,keyword:''}:type==='schedule'?{type,days:[1],hour:10}:{type}})}/>)}</Row>
  {trigger.type==='inbound'&&<><Field label="Only if the message contains (optional)" maxLength={40} editable={!busy} value={trigger.keyword??''} onChangeText={keyword=>change({...graph,trigger:{type:'inbound',keyword}})}/><Muted>Without a word, it runs at most once a day in each conversation.</Muted></>}
  {trigger.type==='tag'&&<><Field label="Tag that starts this" autoCapitalize="none" maxLength={30} editable={!busy} value={trigger.tag??''} onChangeText={tag=>change({...graph,trigger:{type:'tag',tag}})}/><Muted>Starts when a person adds the tag to a lead. Tags added by automations and imports do not count.</Muted></>}
+ {trigger.type==='form'&&<><Row>{[{id:'',name:'Any form'},...forms].map(f=><Tap raw={!!f.id} key={f.id} label={f.name} hint={'Start with form: '+(f.id?f.name:say(f.name))} selected={(trigger.form??'')===f.id} disabled={busy} press={()=>change({...graph,trigger:{type:'form',form:f.id||undefined}})}/>)}</Row>
+ <Muted>Starts each time somebody fills in an ad form, also when they are a lead already.</Muted>{!forms.length&&<Muted>There are no ad forms yet. An owner adds them in Meta ads.</Muted>}</>}
+ {trigger.type==='cart'&&<Muted>Starts once for each cart that was left without an order.</Muted>}
+ {trigger.type==='order'&&<Row>{([['','Any change','Any change'],...orderStates] as typeof orderStates).map(([id,label,key])=><Tap key={id} label={sayAs(label,key)} hint={'Start when: '+sayAs(label,key)} selected={(trigger.status??'')===id} disabled={busy} press={()=>change({...graph,trigger:{type:'order',status:id||undefined}})}/>)}</Row>}
  {trigger.type==='due'&&<Muted>Starts when a follow-up your team added becomes due and is not done. Follow-ups added by automations do not count.</Muted>}
  {trigger.type==='schedule'&&<><Row>{weekdays.map((name,i)=>{const on=!!trigger.days?.includes(i+1);return <Tap key={name} label={name} hint={(on?'Leave out ':'Include ')+say(name)} selected={on} disabled={busy} press={()=>change({...graph,trigger:{...trigger,days:on?trigger.days?.filter(d=>d!==i+1):[...trigger.days??[],i+1].sort()}})}/>})}</Row>
  <Choice label="At" value={String(trigger.hour??10)} options={Array.from({length:24},(_,h)=>[String(h),hourName(h)] as [string,string])} disabled={busy} pick={h=>change({...graph,trigger:{...trigger,hour:Number(h)}})}/>

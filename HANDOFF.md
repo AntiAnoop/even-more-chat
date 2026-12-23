@@ -2,8 +2,8 @@
 
 Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
 
-- **Updated:** 23 December 2026, Claude Code
-- **Based on:** develop after PR 62, plus the launch package and the audit fixes of PR 63. The full story is in docs/BUILD_LOG.md.
+- **Updated:** 24 December 2026, Claude Code
+- **Based on:** develop after PR 65 (ad welcome, shop tools, practice assistant; migrations 062 to 070). The full story is in docs/BUILD_LOG.md.
 - **Phase:** P6 preparation. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
 
 ## What works now
@@ -39,7 +39,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Send template step (migration 034): writes when the reply window is closed or no chat exists. `outbound_intents.thread_id` can now be null. A published automation pins a fingerprint of the template, so a new template column with a default stops it until it is published again. `crm_fake.template_block` holds every send rule.
 - Customer approvals (migration 035): operators are added by direct SQL only, see docs/api.md. Five places. Pausing cancels waiting messages, pauses campaigns and turns automations off. In the demo: `operator@demo.test`.
 - Account recovery (migration 036): password reset by e-mailed code, and one-time recovery codes for a lost authenticator. `session_level()` reads the live Auth session on every check, so signed-out devices lose access at once. A new sign-in method must be added there.
-- Meta ad leads (migration 037): practice mode, owner page in `shared/Ads.tsx`. `crm_fake.receive_ad_lead` is the one way in: once per submission ID, same phone joins the existing lead, a rule on each form picks the agent, refusals stay listed, and it never grants consent. Merging and erasing are handled by a trigger on `leads`. No Meta call exists. A live connection needs P0, then a signed webhook that stores each event first and calls the same function.
+- Meta ad leads (migration 037): practice mode, owner page in `shared/Ads.tsx`. `crm_fake.receive_ad_lead` is the one way in: once per submission ID, same phone joins the existing lead, a rule on each form picks the agent, refusals stay listed, and it grants consent only for a listed yes to the form's own question (migration 063). Merging and erasing are handled by a trigger on `leads`. No Meta call exists. A live connection needs P0, then a signed webhook that stores each event first and calls the same function.
 - Delivery (migration 038): `crm_fake.record_progress` is the one way in for reports. Only the furthest one counts, and a report settles an unconfirmed message as sent. `simulate_progress` moves practice messages. Text `/fail` or a number ending 8888 fails, `/unread` or 7777 is never read.
 - Ad chats and answers (migration 039): `receive_ad_chat` adds the lead, stores the message and links the chat. A form maps its questions to custom fields; existing values win, and answers that do not fit are left out and reported. `ad_leads.form_id` is null for a chat.
 - Unconfirmed (migration 040): owner-only list on the Usage page. Team notes stop at 500 per chat.
@@ -71,6 +71,11 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Server package (`infra/`, docs/LAUNCH.md): web pages behind Caddy, the worker (`server/worker.ts`) and encrypted backups, each in a container. The worker signs in as `crm_worker`, the backup as `crm_backup`; both roles come from migrations 058 and 061 and have no password. A new table or function gets its worker rights from the default privileges. `/healthz` reports trouble in one word. Nothing is deployed.
 - A build for a real server sets `VITE_SUPABASE_URL` (web/site.ts checks every setting, refuses secret keys and names with "WhatsApp"). Only such a build has the public pages of `web/pages.ts` and the wording through `about` in `shared/Root.tsx`.
 - `tests/launch/rehearsal.mjs` runs the whole package in CI: sign-up through HTTPS, worker and database outages, backup, and a restore into an empty project. A new schema or role must be added to `infra/backup.sh` and `infra/restore.sh`.
+- Ad welcome (migration 063): `crm_fake.form_consent` is the one place that decides what an answer on a form means. Any clear answer that is not a listed yes takes permission away, also when the rest of the form is refused. Such consent has `source='ad_form'`, no actor, and `said_at`. `ad_forms.welcome` points to an ordinary automation made by `start_ad_welcome`; only the oldest automation for a form runs. Everybody with the number is locked in ID order, after advisory lock 914.
+- Consent from three sides (migrations 063, 064, 070): a person, a form or a shop. The latest decision counts. A shop repeats its tick with every order, so it only fills in `unknown` and never undoes a no. Erasing one of two leads with a number hands the latest decision to the other.
+- Shop (migrations 064 and 065): products, orders, carts. Money is whole paise. `crm_fake.order_moves` is the only place that decides which state may follow. A future shop connection calls `crm_fake.receive_cart` and `receive_order` with the shop's own ID, and gives consent only with evidence. Any new order ends the person's older carts through `end_cart_runs`. Order updates use the state that started them, not the current one. The app takes no money: paid is a note made by hand.
+- Practice assistant (migrations 066, 067, 069, ADR 012): `server/assistant.ts` holds the provider interface, the checks and the round; `server/practice-assistant.ts` is the only provider, and `ASSISTANT_PROVIDER` accepts nothing else. It quotes what the owner taught, or a shown product, and hands over whenever a meaningful word of the question is missing from the source. Sources are compared by their text when the answer is finished and again at sending. `crm_fake.known_parts` is the only place that decides what it may use. The word rules exist in SQL (`words_of`, `common_words`) and in TypeScript: change both, a test compares them. PDFs are read in a thread with a limit on unpacked bytes (`server/pdf-limit.ts`). A real AI service is the owner's decision and needs its own review.
+- `finish_attempt` takes the run before the message (migration 068), as `begin_attempt` does.
 - `crm_worker` runs `crm_fake` functions with its own rights. A function there that calls one in `public` needs that one granted (058). `tests/worker.test.ts` reads every function for this.
 - Screens: `run` in `shared/Root.tsx` keeps the workspace open when no answer came back (`lost` in `shared/data.ts`) and closes it on any other refusal. Results of an action go in `Told` (`shared/Shell.tsx`). A form with typed work calls `useUnsaved` (`shared/leave.tsx`), so leaving asks first. Browser Back closes one page at a time (`shared/back.ts`).
 - `tests/demo-hindi-words.mjs` opens pages and forms for all four roles in Hindi and fails on any English left. Names inside a phrase go through `fill` or `sayName`, a word that is also a stage name through `sayAs`, and history written by the database through `sayEvent`.
@@ -80,6 +85,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 
 ## Verified for this change
 - macOS: types, all Node tests, web build, `tests/browser.cjs`, every `tests/demo-*.mjs` in headless Chromium, and Android and iOS bundle export.
+- Migrations 062 to 070 were reviewed by three agents that had not written them. Their findings are fixed, each with a test.
 - Real Supabase Auth, including account recovery, runs only in CI. Require it to be green before merging.
 
 ## Known limits
@@ -88,7 +94,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Daily limits still reset at midnight UTC, whatever the workspace time zone.
 - Deleting a closed workspace leaves sign-in accounts. Each person deletes their own from the list of workspaces.
 - No physical phone test. The Android test app passed on a GitHub emulator (Android 14): connect, sign in, one reply sent once, leads, tasks, reports and returning from the background. iPhone evidence is JavaScript export only.
-- No Meta connection, no hosted environment, no real customer data.
+- No Meta connection, no online shop, no AI service, no hosted environment, no real customer data.
 
 ## Next task
 The owner wants everything built and tested in practice mode first, without any Meta account. Do not ask for one. Practice gaps still open are in KNOWN_ISSUES.md and PROGRESS.md. iPhone-specific work waits, at the owner's request.

@@ -55,7 +55,11 @@ jobs:
       - run: npm install -g pnpm@10.28.0 --ignore-scripts
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      # The rehearsal needs the ports of a real server. This shows who has them if it cannot start.
+      - run: sudo ss -ltnp 'sport = :80 or sport = :443'
       - run: node tests/launch/rehearsal.mjs
+      - if: failure()
+        run: sudo ss -tanp 'sport = :80 or sport = :443'; docker ps -a --format '{{.Names}} {{.Ports}} {{.Status}}'
       - if: failure()
         run: docker compose -f infra/compose.yaml -f tests/launch/compose.yaml logs --tail 40 || true
   database:

@@ -6,7 +6,7 @@ import {staff,type Member} from './Team'
 import {useLoad,useAction} from './data'
 import {TOO_BIG,pickFile,saveFile} from './files'
 import {leadCount,loadConfig,phone,requestId,type Config} from './crm'
-import {parseCsv,toCsv} from './csv'
+import {readCsv,toCsv} from './csv'
 import {Body,Card,Field,Heading,Muted,Notice,Row,Tap} from './ui'
 import {fill,say} from './say'
 
@@ -26,7 +26,7 @@ export default function Transfer(scope:Scope){
 }
 function Import({client,workspace,denied,config,agents}:Scope & {config:Config,agents:Member[]}){
  const {busy,problem,act,warn}=useAction(denied)
- const [text,edit]=useState(''),[table,load]=useState<string[][]|null>(null),[map,set]=useState<string[]>([]),[agent,pick]=useState('')
+ const [text,edit]=useState(''),[table,load]=useState<string[][]|null>(null),[at,number]=useState<number[]>([]),[map,set]=useState<string[]>([]),[agent,pick]=useState('')
  const [preview,show]=useState<z.infer<typeof outcome>|null>(null),[done,finish]=useState(''),[changed,note]=useState(false)
  const request=useRef(requestId())
  const targets=[['','Skip'],['name','Name'],['phone','Phone'],['source','Source'],['tags','Tags'],...config.fields.map(f=>[f.id,f.label])]
@@ -38,11 +38,11 @@ function Import({client,workspace,denied,config,agents}:Scope & {config:Config,a
    warn('');show(null);finish('');note(false)
    if(raw.startsWith('PK')){warn('This is an Excel file. In Excel or Google Sheets, save it as CSV first.');return}
    try{
-     const rows=parseCsv(raw)
+     const {rows,at}=readCsv(raw)
      if(rows.length<2){warn('Add a heading row and at least one lead.');return}
      if(rows.length>501){warn('Import up to 500 leads at a time.');return}
      const used=new Set<string>()
-     set(rows[0].map(h=>{const t=guess(h);if(!t||used.has(t))return '';used.add(t);return t}));load(rows)
+     set(rows[0].map(h=>{const t=guess(h);if(!t||used.has(t))return '';used.add(t);return t}));number(at);load(rows)
    }catch{warn('This is not a valid CSV file. Check the quotation marks.')}
  }
  const items=()=>(table??[]).slice(1).map(cells=>{
@@ -89,7 +89,7 @@ function Import({client,workspace,denied,config,agents}:Scope & {config:Config,a
  <Row>{preview?<Tap tone="primary" label={preview.ready?'Import '+leadCount(preview.ready):'Nothing to import'} disabled={busy||!preview.ready} press={()=>void send(true)}/>:<Tap tone="primary" label={busy?'Checking…':'Check rows'} disabled={busy||!map.includes('name')} press={()=>void send(false)}/>}
  <Tap label="Start again" disabled={busy} press={()=>{load(null);show(null);note(false);request.current=requestId()}}/></Row>
  {preview&&<><Notice tone="warn">{`${preview.ready} ready to import. ${problems.length} will be skipped.${preview.ready?' Press Import to add them.':''}`}</Notice>
- {problems.slice(0,20).map(([i,r])=><Muted key={i}>{`Row ${i+2}: ${say(reasons[r]??'Not valid')}`}</Muted>)}{problems.length>20&&<Muted>{`And ${problems.length-20} more.`}</Muted>}</>}</>}
+ {problems.slice(0,20).map(([i,r])=><Muted key={i}>{`Row ${at[i+1]}: ${say(reasons[r]??'Not valid')}`}</Muted>)}{problems.length>20&&<Muted>{`And ${problems.length-20} more.`}</Muted>}</>}</>}
  </Card>
 }
 function Export({client,workspace,role,denied,config}:Scope & {config:Config}){

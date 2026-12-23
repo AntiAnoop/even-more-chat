@@ -15,6 +15,8 @@ Canonical summary and decision meaning in docs/BUILD_BRIEF.md. Decisions are fou
 | 009 | Recommended process | GitHub private durable memory, AGENTS/CLAUDE shared instructions, local mocks + proven gates before live |
 | 010 | As built, owner review pending | Single root package instead of the apps/ and packages/ workspace. See docs/adr/010-single-package.md |
 | 011 | Owner request, 23 Dec 2026 | Screens follow the look and habits of WhatsApp. No Meta logo, artwork or icon files. See docs/adr/011-familiar-chat-design.md |
+| 012 | Owner request, 23 Dec 2026 | AI assistant built early in practice only. A real AI service needs a new decision. See docs/adr/012-practice-assistant.md |
+| 013 | Owner request, 23 Dec 2026 | Products, orders and carts belong to the customer's shop. The app collects no money. See docs/adr/013-customer-shop.md |
 
 For a new ADR create docs/adr/NNN-short-title.md from template.md, state supersession and update canonical spec if necessary. No unreviewed business-model/ownership/security/cost change; implementation defaults can adapt based on tests.
 
