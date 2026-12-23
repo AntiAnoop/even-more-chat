@@ -13,7 +13,7 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  // An agent asks for a suggestion. It lands in the message box, joins what is there, and nothing is sent.
  const agent=await enter(people.agent,360),box=agent.page.getByLabel('Reply',{exact:true})
  await agent.click('Open conversation with Mira Example');await box.fill('Good morning.');await agent.click('Attach and more');await ready(agent,'Sum up this chat');await agent.fits();await shot(agent.page,'as-menu-phone')
- await agent.click('Suggest a reply');await agent.page.getByTestId('answer').getByText(/BBA admissions are open until 30 June/).waitFor();await text(agent,'Source: Are BBA admissions open?');await agent.fits();await shot(agent.page,'as-suggest-phone')
+ await agent.click('Suggest a reply');await agent.page.getByTestId('answer').getByText(/BBA admissions are open until 30 June/).waitFor();await text(agent,'Source: Are BBA admissions open?');await text(agent,/practice assistant.*It is not real AI/);await agent.fits();await shot(agent.page,'as-suggest-phone')
  await agent.click('Another way');await agent.page.getByTestId('answer').getByText(/until 30 June/).waitFor({state:'detached'});await agent.page.getByTestId('answer').waitFor();await agent.fits();await shot(agent.page,'as-other-phone')
  await agent.click('Close suggest a reply');await agent.click('Attach and more');await agent.click('Suggest a reply');await agent.click('Use this');await agent.page.getByTestId('panel').waitFor({state:'detached'});assert.match(await box.inputValue(),/^Good morning\.\n(Hello! )?Yes, BBA admissions are open until 30 June\./);assert.deepEqual(await sent(),[]);await agent.fits();await shot(agent.page,'as-used-phone')
  await box.fill('')
@@ -32,6 +32,17 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  // Edit, turn off, remove. Leaving something typed asks first.
  await click('Edit Do you teach surfing?');await page.getByLabel('Answer',{exact:true}).fill('Not yet.');await click('Back to More');await text(owner,'Leave without saving?');await click('Keep editing');await click('Save');await text(owner,'Not yet.')
  await click('Turn off Do you teach surfing?');await click('Turn on Do you teach surfing?');await ready(owner,'Turn off Do you teach surfing?');await click('Remove Do you teach surfing?');await click('Remove Do you teach surfing? for good');await page.getByText('Do you teach surfing?',{exact:true}).waitFor({state:'detached'})
+ // Opening another form asks before something typed is lost, and keeping it keeps it.
+ await click('Add an answer');await page.getByLabel('Answer',{exact:true}).fill('A long careful answer');for(const other of ['Edit your business','Edit Is there a hostel?','Only suggest','Answer by itself']){if(other==='Only suggest')continue;await click(other);await text(owner,'Leave without saving?');await click('Keep editing');assert.equal(await page.getByLabel('Answer',{exact:true}).inputValue(),'A long careful answer')}
+ await click('Edit your business');await click('Leave');await page.getByText('Leave without saving?').waitFor({state:'detached'});await page.getByLabel('What you do').waitFor();await click('Cancel')
+ // Somebody else saves the same entry: the typed text stays, theirs is shown, and the next save works.
+ const theirs=(body)=>db.query("update crm_fake.assistant_entries set body=$1,version=version+1 where title='Is there a hostel?'",[body]),mine=page.getByLabel('Answer',{exact:true})
+ await click('Edit Is there a hostel?');await mine.fill('My version');await theirs('Their version');await click('Save');await page.getByTestId('theirs').getByText('Their version').waitFor();assert.equal(await mine.inputValue(),'My version');await text(owner,'Someone else saved this first. What you typed is still here.');await fits();await shot(page,'as-conflict-phone')
+ await click('Close');await click('Save');await page.getByTestId('theirs').waitFor({state:'detached'});await ready(owner,'Edit Is there a hostel?');await text(owner,'My version')
+ await click('Edit your business');await page.getByLabel('What you do').fill('Mine');await db.query("update crm_fake.assistant_settings set brand=jsonb_set(brand,'{about}','\"Theirs\"'),brand_version=brand_version+1");await click('Save');await page.getByTestId('theirs').getByText(/Theirs/).waitFor();assert.equal(await page.getByLabel('What you do').inputValue(),'Mine');await click('Cancel');await text(owner,'Theirs')
+ await click('Close')
+ // Curly brackets cannot be saved, and the reason is there while typing.
+ await click('Add facts');await page.getByLabel('Text',{exact:true}).fill('Pay {{amount}}');await page.getByLabel('Title',{exact:true}).fill('Fees');await text(owner,/Remove the double curly brackets/);assert.equal(await page.getByRole('button',{name:'Save',exact:true}).isDisabled(),true);await click('Cancel')
  // Files: a text file, a picture with a wrong name, and a broken PDF.
  const upload=async(name,buffer)=>{const chooser=page.waitForEvent('filechooser');await click('Upload a file');await (await chooser).setFiles({name,mimeType:'application/octet-stream',buffer})}
  await upload('Bus.txt',Buffer.from('The college bus leaves the station at 8:30 am.'));await text(owner,'Bus.txt');await upload('photo.txt',Buffer.from([0xff,0xd8,0xff,0xe0,1,2,3,4]));await text(owner,/Use a PDF or a plain text file/);await click('Close')

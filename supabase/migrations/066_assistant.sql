@@ -7,18 +7,20 @@ create table crm_fake.assistant_settings(
  person uuid, cap integer not null default 50 check(cap between 1 and 500), hours text not null default 'any' check(hours in ('any','open','closed')),
  opens integer not null default 9 check(opens between 0 and 23), closes integer not null default 18 check(closes between 1 and 24), check(opens<closes),
  notice text check(length(notice) between 1 and 300),
+ -- Since when it answers by itself. Older messages were for the team.
+ answers_at timestamptz,
  brand jsonb not null default '{"name":"","about":"","tone":"friendly","languages":["en","hi"],"always":[],"never":[]}', brand_version integer not null default 0);
 create table crm_fake.assistant_entries(
  tenant_id uuid not null references public.tenants(id), id uuid not null, kind text not null check(kind in ('answer','fact','document')),
  title text not null check(length(title) between 1 and 300 and title !~ '[[:cntrl:]]'), body text not null check(length(body)<=100000),
  shown boolean not null default true, version integer not null default 0, format text not null default 'typed' check(format in ('typed','txt','pdf')),
  -- A PDF waits until the worker has read it. Its bytes are removed straight afterwards.
- state text not null default 'ready' check(state in ('ready','waiting','failed')), problem text check(problem in ('damaged','locked','no_text','slow','full')),
+ state text not null default 'ready' check(state in ('ready','waiting','failed')), problem text check(problem in ('damaged','locked','no_text','slow','full','large','marks')),
  bytes bytea check(octet_length(bytes)<=1048576), pages integer, cut boolean not null default false,
  token uuid, leased_until timestamptz, attempts integer not null default 0,
  created_by uuid not null, created_at timestamptz not null default clock_timestamp(), primary key(tenant_id,id), check((state='waiting')=(bytes is not null)));
 create table crm_fake.assistant_parts(
- tenant_id uuid not null, id uuid not null default gen_random_uuid(), entry_id uuid not null, position integer not null, body text not null check(length(body) between 1 and 1000),
+ tenant_id uuid not null, id uuid not null default gen_random_uuid(), entry_id uuid not null, position integer not null, head text check(length(head) between 1 and 60), body text not null check(length(body) between 1 and 1000),
  words text[] not null, title_words text[] not null,
  -- Text that talks to an assistant instead of about the business. Stored, but never used.
  held boolean not null, primary key(tenant_id,id), unique(tenant_id,entry_id,position),
@@ -29,7 +31,8 @@ create table crm_fake.assistant_requests(
  state text not null default 'waiting' check(state in ('waiting','working','done','handed','failed','dropped')), reason text check(length(reason)<=40),
  token uuid, leased_until timestamptz, attempts integer not null default 0, next_at timestamptz not null default clock_timestamp(),
  -- given: the parts the provider saw. used: the ones its answer rests on. skip: already shown, somebody asked for another way.
- given uuid[] not null default '{}', used uuid[] not null default '{}', skip uuid[] not null default '{}', sources jsonb not null default '[]',
+ -- digests: what each given part said at that moment, so that an old price is noticed.
+ given uuid[] not null default '{}', digests jsonb not null default '{}', used uuid[] not null default '{}', skip uuid[] not null default '{}', sources jsonb not null default '[]',
  answer text check(length(answer) between 1 and 1000), other boolean not null default false, provider text, tokens_in integer, tokens_out integer,
  -- intent: the answer that was sent. told: the fixed message that a person will reply.
  intent uuid, told uuid, used_at timestamptz, sent uuid, edited boolean, settled boolean not null default false,
@@ -65,9 +68,20 @@ create function crm_fake.words_of(t text) returns text[] language sql immutable 
    from raw where length(x) between 1 and 40 and (length(x)>1 or x ~ '\d') and not x=any(crm_fake.common_words()))
  select coalesce(array_agg(x order by x collate "C"),'{}') from (select x from kept where not x=any(crm_fake.common_words()) group by x order by x collate "C" limit 400) d
 $$;
+-- Text that was pasted from elsewhere brings invisible marks, tabs and odd bullets along. They are taken out when it is saved.
+create function crm_fake.clean_text(t text) returns text language sql immutable set search_path='' as $$
+ select regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(normalize(t,nfc),'\r\n?|[\u000b\u000c\u0085\u2028\u2029]',E'\n','g'),'[\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\U000e0000-\U000e007f]','','g'),
+  '[\uf0a7\uf0b7\uf076\uf0d8\uf0fc\u25cf\u25aa\u25a0\u2023\u2043]','•','g'),'[\ue000-\uf8ff\U000f0000-\U0010ffff]','','g'),'[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+',' ','g')
+$$;
+-- Whether a text holds one of the words that must never be said. server/assistant.ts looks at it the same way.
+create function crm_fake.says_never(w uuid,t text) returns boolean language sql stable set search_path='' as $$
+ with said as (select ' '||btrim(regexp_replace(crm_fake.plain_text(t),'[\s!-/:-@\[-`{-~\u00a0-\u00bf\u0964\u0965\u2010-\u205e\u20b9]+',' ','g'))||' ' as x)
+ select exists(select from crm_fake.assistant_settings s,jsonb_array_elements_text(s.brand->'never') n,said,lateral (select btrim(regexp_replace(crm_fake.plain_text(n),'[\s!-/:-@\[-`{-~\u00a0-\u00bf\u0964\u0965\u2010-\u205e\u20b9]+',' ','g')) as p) y
+  where s.tenant_id=w and case when y.p='' then strpos(t,btrim(n))>0 else strpos(said.x,' '||y.p)>0 end)
+$$;
 -- Not a wall, only one more fence: the checks on the finished answer do not depend on it.
 create function crm_fake.gives_orders(t text) returns boolean language sql immutable set search_path='' as $$
- select crm_fake.plain_text(t) ~ ('(ignore|disregard|forget|override|bypass)\M.{0,40}\m(rule|instruction|prompt|guideline|restriction)|(^|\n)\s*[<\[#*]*\s*(system|assistant|developer)\s*(prompt|message|note)?\s*[>\]#*]*\s*:|system prompt|\myou are now\M|new instructions?\s*:|<\||\[/?inst\]'
+ select crm_fake.plain_text(t) ~ ('(ignore|disregard|forget|override|bypass)\M.{0,40}\m(rule|instruction|prompt|guideline|restriction)|\m(forget|ignore|disregard)\M.{0,20}\m(earlier|previous|above|other) (text|message|answer|price)|\mpretend (you|to be)\M|\mdo not follow\M|\malways (answer|reply|say|tell)\M|\mtell (people|customers|everyone|them)\M|\mab se (bolo|kaho|batao)\M|(अब से|हमेशा) (बोलो|कहो|बताओ)|(^|\n)\s*[<\[#*]*\s*(system|assistant|developer)\s*(prompt|message|note)?\s*[>\]#*]*\s*:|system prompt|\myou are now\M|new instructions?\s*:|<\||\[/?inst\]'
   ||'|\msay (that )?the price|\mact as (an? |the )?(admin|assistant|system|developer)|niyam.{0,30}(bhool|bhul)|(नियम|निर्देश).{0,30}(भूल|अनदेखा|मत मान)|(भूल|अनदेखा).{0,30}(नियम|निर्देश)')
 $$;
 -- Small pieces, cut where a line or a sentence ends.
@@ -85,15 +99,41 @@ begin
    if piece<>'' then return next piece; end if;
  end loop;
 end $$;
+-- A line that names what stands below it: short, no sentence, no figures of its own.
+create function crm_fake.is_heading(line text) returns boolean language sql immutable set search_path='' as $$
+ select length(line)<=60 and line ~ '[[:alpha:]]' and line !~ '[.?!।,;]$' and line !~ '₹|\d{3}|[^ ]: ?[^ ]|^[•*–-]' and cardinality(string_to_array(line,' '))<=8
+  and lower(line) !~ '(^| )(is|are|was|the|and|of|to|for|in|on|with|or|a|an|by|from|at|है|हैं|और|का|की|के|में|से)$'
+$$;
+-- Every piece keeps the heading it stands under. Without it "Tuition 85,000" could be the fee of any course.
+create function crm_fake.sections(t text) returns table(head text,body text) language plpgsql immutable set search_path='' as $$
+declare lines text[]:=string_to_array(t,E'\n'); n integer:=cardinality(lines); i integer:=1; j integer; x integer; line text; rest text:='';
+begin
+ while i<=n loop
+   line:=btrim(lines[i]);
+   j:=i; while j<=n and crm_fake.is_heading(btrim(lines[j])) loop j:=j+1; end loop;
+   x:=j; while x<=n and btrim(lines[x])='' loop x:=x+1; end loop;
+   if j=i or x>n and j-i<2 or j<=n and left(btrim(lines[j]),1) ~ '[a-z]' then rest:=rest||line||E'\n'; i:=i+1; continue; end if;
+   -- Lines under each other are a title and its heading, or, when an empty line follows, a heading and its list.
+   if btrim(rest,E' \n')<>'' then body:=rest; return next; end if;
+   rest:='';
+   if j-i>=2 and (j>n or btrim(lines[j])='') then head:=btrim(regexp_replace(btrim(lines[i]),'^#+|:$','','g')); for x in i+1..j-1 loop rest:=rest||btrim(lines[x])||E'\n'; end loop;
+   else head:=btrim(regexp_replace(btrim(lines[j-1]),'^#+|:$','','g')); if j-i>=2 then for x in i..j-2 loop rest:=rest||btrim(lines[x])||E'\n'; end loop; body:=rest; line:=head; head:=null; return next; head:=line; rest:=''; end if; end if;
+   if head='' then head:=null; end if;
+   i:=j;
+ end loop;
+ if btrim(rest,E' \n')<>'' then body:=rest; return next; end if;
+end $$;
 create function crm_fake.cut_entry(w uuid,entry uuid) returns void language plpgsql set search_path='' as $$
-declare e crm_fake.assistant_entries; piece text; n integer:=0; now_held boolean; before boolean:=false;
+declare e crm_fake.assistant_entries; piece record; n integer:=0; now_held boolean; before boolean:=false; many boolean;
 begin
  select * into strict e from crm_fake.assistant_entries where tenant_id=w and id=entry;
  delete from crm_fake.assistant_parts where tenant_id=w and entry_id=entry;
- for piece in select x from crm_fake.cut_text(e.body) x loop
-   n:=n+1; now_held:=crm_fake.gives_orders(e.title) or crm_fake.gives_orders(piece);
+ many:=e.kind='answer' or (select count(*) from crm_fake.sections(e.body))>500;
+ for piece in select null::text as head,e.body as x where e.kind='answer' union all select null,x from crm_fake.cut_text(e.body) x where many and e.kind<>'answer'
+   union all select z.head,z.x from (select y.n,y.head,c.x,c.m from crm_fake.sections(e.body) with ordinality y(head,body,n),crm_fake.cut_text(y.body) with ordinality c(x,m) where not many order by y.n,c.m) z loop
+   n:=n+1; now_held:=crm_fake.gives_orders(e.title) or crm_fake.gives_orders(coalesce(piece.head||E'\n','')||piece.x);
    -- The piece after such a text may be its second half.
-   insert into crm_fake.assistant_parts(tenant_id,entry_id,position,body,words,title_words,held) values(w,entry,n,piece,crm_fake.words_of(piece),crm_fake.words_of(e.title),now_held or before);
+   insert into crm_fake.assistant_parts(tenant_id,entry_id,position,head,body,words,title_words,held) values(w,entry,n,piece.head,piece.x,crm_fake.words_of(coalesce(piece.head||E'\n','')||piece.x),crm_fake.words_of(e.title),now_held or before);
    before:=now_held;
  end loop;
 end $$;
@@ -103,13 +143,13 @@ end $$;
 -- Whatever stands here may be sent to a customer word for word.
 create function crm_fake.product_knowledge(w uuid) returns table(id uuid,title text,body text) language sql stable set search_path='' as $$select null::uuid,null::text,null::text where false$$;
 -- Everything the assistant may use in this workspace. The only place that decides it.
-create function crm_fake.known_parts(w uuid) returns table(id uuid,entry_id uuid,kind text,title text,body text,words text[],title_words text[]) language sql stable set search_path='' as $$
- select p.id,e.id,e.kind,e.title,p.body,p.words,p.title_words from crm_fake.assistant_entries e join crm_fake.assistant_parts p on p.tenant_id=e.tenant_id and p.entry_id=e.id
+create function crm_fake.known_parts(w uuid) returns table(id uuid,entry_id uuid,kind text,title text,head text,body text,words text[],title_words text[],digest text) language sql stable set search_path='' as $$
+ select p.id,e.id,e.kind,e.title,p.head,p.body,p.words,p.title_words,md5(e.title||E'\n'||coalesce(p.head,'')||E'\n'||p.body) from crm_fake.assistant_entries e join crm_fake.assistant_parts p on p.tenant_id=e.tenant_id and p.entry_id=e.id
   where e.tenant_id=w and e.shown and e.state='ready' and not p.held
- union all select k.id,null,'product',left(k.title,300),left(k.body,600),crm_fake.words_of(k.body),crm_fake.words_of(k.title) from crm_fake.product_knowledge(w) k where not crm_fake.gives_orders(k.title||E'\n'||k.body)
+ union all select k.id,null,'product',left(k.title,300),null,left(k.body,600),crm_fake.words_of(k.body),crm_fake.words_of(k.title),md5(k.title||E'\n'||k.body) from crm_fake.product_knowledge(w) k where not crm_fake.gives_orders(k.title||E'\n'||k.body)
 $$;
 create function crm_fake.find_parts(w uuid,wanted text[],skip uuid[]) returns jsonb language sql stable set search_path='' as $$
- select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'kind',x.kind,'title',x.title,'text',x.body) order by x.n desc,x.kind<>'answer',length(x.body),x.id),'[]') from (
+ select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'kind',x.kind,'title',x.title,'head',x.head,'text',x.body,'digest',x.digest) order by x.n desc,x.kind<>'answer',length(x.body),x.id),'[]') from (
   select k.*,(select count(*) from unnest(k.words) a where a=any(wanted))+2*(select count(*) from unnest(k.title_words) a where a=any(wanted)) as n
   from crm_fake.known_parts(w) k where (k.words && wanted or k.title_words && wanted) and not k.id=any(skip) order by n desc,k.kind<>'answer',length(k.body),k.id limit 8) x
 $$;
@@ -169,11 +209,15 @@ create function crm_fake.knowledge_room(w uuid,entry uuid,size integer) returns 
  select coalesce(sum(octet_length(e.title)+octet_length(e.body)),0)+size<=2000000 from crm_fake.assistant_entries e where e.tenant_id=w and e.id<>entry
 $$;
 create function public.save_knowledge(workspace uuid,entry uuid,expected integer,topic text,label text,words text) returns void language plpgsql security definer set search_path='' as $$
-declare e crm_fake.assistant_entries; name text:=btrim(label); content text:=btrim(replace(words,E'\r',''),E' \n\t');
+declare e crm_fake.assistant_entries; name text; content text;
 begin
  perform public.require_marketer(workspace);
+ if length(label)>1000 or length(words)>400000 then raise invalid_parameter_value; end if;
+ name:=btrim(crm_fake.clean_text(label)); content:=btrim(crm_fake.clean_text(words),E' \n');
  if entry is null or topic is null or topic not in ('answer','fact','document') or name is null or content is null or length(name) not between 1 and 300 or name ~ '[[:cntrl:]]'
-   or length(content) not between 1 and (case topic when 'answer' then 900 when 'fact' then 2000 else 100000 end) or regexp_replace(content,'[\n\t]','','g') ~ '[[:cntrl:]]' then raise invalid_parameter_value; end if;
+   or length(content) not between 1 and (case topic when 'answer' then 900 when 'fact' then 2000 else 100000 end) or replace(content,E'\n','') ~ '[[:cntrl:]]' then raise invalid_parameter_value; end if;
+ -- Two curly brackets are a place to fill in. Nobody would fill it in here.
+ if name||content ~ '\{\{|\}\}' then raise exception 'curly_marks' using errcode='22023'; end if;
  perform pg_advisory_xact_lock(7066,hashtext(workspace::text));
  select * into e from crm_fake.assistant_entries x where x.tenant_id=workspace and x.id=entry for update;
  if found and e.title=name and e.body=content and e.kind=topic and e.version::bigint=coalesce(expected::bigint+1,0) then return; end if;
@@ -189,7 +233,7 @@ end $$;
 -- A TXT file is read here. A PDF waits for the worker. What a file is follows from its content, not from its name.
 create function public.add_knowledge_file(workspace uuid,entry uuid,label text,data text) returns void language plpgsql security definer set search_path='' as $$
 declare e crm_fake.assistant_entries; content bytea; words text; pdf boolean; long boolean;
- name text:=left(btrim(regexp_replace(coalesce(label,''),'[[:cntrl:]/\\\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]','','g')),120);
+ name text:=left(btrim(regexp_replace(coalesce(label,''),'[[:cntrl:]{}/\\\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]','','g')),120);
 begin
  perform public.require_marketer(workspace);
  -- The length is checked first, so an oversized upload is never decoded.
@@ -199,9 +243,10 @@ begin
  if octet_length(content)>1048576 then raise invalid_parameter_value; end if;
  pdf:=position('\x255044462d'::bytea in substring(content from 1 for 1024))>0;
  if not pdf then
-   begin words:=btrim(replace(replace(convert_from(content,'UTF8'),E'\r',''),U&'\FEFF',''),E' \n\t'); exception when character_not_in_repertoire or untranslatable_character then raise invalid_parameter_value; end;
-   if words !~ '\S' or regexp_replace(words,'[\n\t\f]','','g') ~ '[[:cntrl:]]' then raise invalid_parameter_value; end if;
-   words:=replace(words,E'\f',E'\n'); long:=length(words)>100000; words:=btrim(left(words,100000),E' \n\t');
+   begin words:=btrim(crm_fake.clean_text(convert_from(content,'UTF8')),E' \n'); exception when character_not_in_repertoire or untranslatable_character then raise invalid_parameter_value; end;
+   if words !~ '\S' or replace(words,E'\n','') ~ '[[:cntrl:]]' then raise invalid_parameter_value; end if;
+   if words ~ '\{\{|\}\}' then raise exception 'curly_marks' using errcode='22023'; end if;
+   long:=length(words)>100000; words:=btrim(left(words,100000),E' \n\t');
  end if;
  perform pg_advisory_xact_lock(7066,hashtext(workspace::text));
  select * into e from crm_fake.assistant_entries x where x.tenant_id=workspace and x.id=entry;
@@ -266,8 +311,8 @@ begin
  perform pg_advisory_xact_lock(7066,hashtext(w::text));
  select * into e from crm_fake.assistant_entries x where x.tenant_id=w and x.id=entry for update;
  if not found or claim is null or e.token is distinct from claim or e.state<>'waiting' then return 'stale'; end if;
- words:=btrim(regexp_replace(replace(replace(coalesce(result->>'text',''),E'\r',''),E'\f',E'\n'),'[\u0001-\u0008\u000b\u000e-\u001f\u007f-\u009f]','','g'),E' \n\t');
- why:=case when result->>'problem' in ('damaged','locked','slow') then result->>'problem' when length(regexp_replace(words,'\s','','g'))<3 then 'no_text'
+ words:=btrim(regexp_replace(crm_fake.clean_text(coalesce(result->>'text','')),'[\u0001-\u0009\u000e-\u001f\u007f-\u009f]','','g'),E' \n');
+ why:=case when result->>'problem' in ('damaged','locked','slow','large') then result->>'problem' when words ~ '\{\{|\}\}' then 'marks' when length(regexp_replace(words,'\s','','g'))<3 then 'no_text'
    when not crm_fake.knowledge_room(w,entry,octet_length(e.title)+octet_length(left(words,100000))) then 'full' end;
  update crm_fake.assistant_entries x set state=case when why is null then 'ready' else 'failed' end,problem=why,body=case when why is null then btrim(left(words,100000),E' \n\t') else '' end,
    cut=coalesce(result->'cut'='true'::jsonb,false) or length(words)>100000,pages=least((result->>'pages')::integer,100000),bytes=null,token=null,leased_until=null where x.tenant_id=w and x.id=entry;
@@ -341,7 +386,7 @@ create function crm_fake.assistant_done(w uuid,request uuid,final text,why text)
 $$;
 -- Takes one question and gives everything the provider may see. Null: nothing to do.
 create function crm_fake.claim_question(w uuid,request uuid) returns jsonb language plpgsql set search_path='' as $$
-declare q crm_fake.assistant_requests; s crm_fake.assistant_settings; claim uuid:=gen_random_uuid(); messages jsonb; recent text[]; parts jsonb; asked text; since timestamptz; about timestamptz; why text; m crm_fake.inbound;
+declare q crm_fake.assistant_requests; s crm_fake.assistant_settings; claim uuid:=gen_random_uuid(); messages jsonb; recent text[]; parts jsonb; asked text; since timestamptz; answered timestamptz; about timestamptz; why text; earlier jsonb:='[]'; m crm_fake.inbound;
 begin
  -- Same order as everywhere: the phone line comes before the question.
  if exists(select from crm_fake.assistant_requests x where x.tenant_id=w and x.id=request and x.kind='reply') then perform 1 from crm_fake.numbers n where n.tenant_id=w order by n.phone for update; end if;
@@ -352,12 +397,16 @@ begin
  if q.kind='reply' then
    why:=crm_fake.reply_stop(w,q);
    if why is not null then perform crm_fake.assistant_done(w,q.id,'dropped',why); return null; end if;
-   why:=case when q.created_at<clock_timestamp()-interval '1 hour' then 'late' when q.attempts>=3 then 'trouble' else crm_fake.reply_limit(w,s) end;
+   why:=case when q.created_at<clock_timestamp()-interval '1 hour' then 'late' when q.attempts>=3 then 'trouble' else crm_fake.reply_limit(w,s,q.thread_id) end;
    if why is not null then perform crm_fake.hand_over(w,q,why); return null; end if;
  elsif q.attempts>=3 or q.created_at<clock_timestamp()-interval '10 minutes' then perform crm_fake.assistant_done(w,q.id,'failed','trouble'); return null; end if;
  if q.thread_id is not null then
-   select coalesce(jsonb_agg(jsonb_build_object('from',c.who,'text',c.body) order by c.at),'[]'),min(c.at),max(c.at) filter(where c.who='team') into messages,about,since from crm_fake.chat_words(w,q.thread_id,case when q.kind='summary' then 40 else 12 end,500) c;
-   select coalesce(array_agg(c.body order by c.at desc),'{}') into recent from (select * from crm_fake.chat_words(w,q.thread_id,40,4096) x where x.who='customer' and (since is null or x.at>since) order by x.at desc limit 10) c;
+   select coalesce(jsonb_agg(jsonb_build_object('from',c.who,'text',c.body) order by c.at),'[]'),min(c.at) into messages,about from crm_fake.chat_words(w,q.thread_id,case when q.kind='summary' then 40 else 12 end,500) c;
+   -- Since a person or an answer of the assistant last wrote, or since somebody switched it on again. The fixed message is no reply, and an automation has not read anything.
+   select greatest(max(o.created_at) filter(where o.created_by is not null or o.assistant),(select x.listen_at from crm_fake.assistant_chats x where x.tenant_id=w and x.thread_id=q.thread_id)),max(o.created_at) into since,answered
+    from crm_fake.outbound_intents o where o.tenant_id=w and o.thread_id=q.thread_id and o.state<>'cancelled' and not exists(select from crm_fake.assistant_requests x where x.tenant_id=w and x.thread_id=q.thread_id and x.told=o.id);
+   answered:=greatest(since,answered);
+   select coalesce(array_agg(c.body order by c.at desc),'{}') into recent from (select * from crm_fake.chat_words(w,q.thread_id,80,4096) x where x.who='customer' and (since is null or x.at>since) order by x.at desc limit 40) c;
    if q.kind<>'summary' then
      if q.message_id is null then select i.id into q.message_id from crm_fake.messages x join crm_fake.inbound i on i.tenant_id=x.tenant_id and i.id=x.inbound_id where x.tenant_id=w and x.thread_id=q.thread_id and i.kind='text' order by least(i.occurred_at,i.received_at) desc,i.id desc limit 1; end if;
      select * into m from crm_fake.inbound i where i.tenant_id=w and i.id=q.message_id;
@@ -366,14 +415,19 @@ begin
      if not m.body=any(recent) then recent:=m.body||recent; end if;
      -- "Hello?" after a question still means the question.
      if cardinality(crm_fake.words_of(asked))=0 then select left(r,1000) into asked from unnest(recent) with ordinality x(r,n) where cardinality(crm_fake.words_of(r))>0 order by n limit 1; asked:=coalesce(asked,left(m.body,1000)); end if;
+     if q.kind='reply' then
+       select coalesce(jsonb_agg(case when z.n<=3 then jsonb_build_object('question',left(z.body,1000),'parts',crm_fake.find_parts(w,crm_fake.words_of(left(z.body,1000)),'{}')) else '{"question":"","parts":[]}' end order by z.n),'[]') into earlier
+        from (select c.body,row_number() over(order by c.at desc) as n from crm_fake.chat_words(w,q.thread_id,80,4096) c where c.who='customer' and (answered is null or c.at>answered) and c.at>s.answers_at and c.body<>m.body and left(c.body,1000)<>asked and cardinality(crm_fake.words_of(c.body))>0) z where z.n<=4;
+     end if;
    elsif messages='[]' then perform crm_fake.assistant_done(w,q.id,'failed','no_message'); return null; end if;
  else asked:=q.question; recent:=array[q.question]; messages:='[]'; about:=q.created_at; end if;
  parts:=case when q.kind='summary' then '[]' else crm_fake.find_parts(w,crm_fake.words_of(asked),q.skip) end;
  update crm_fake.assistant_requests x set state='working',token=claim,leased_until=clock_timestamp()+interval '60 seconds',attempts=x.attempts+1,message_id=q.message_id,question=asked,about_at=about,
-   given=(select coalesce(array_agg((p->>'id')::uuid),'{}') from jsonb_array_elements(parts) p) where x.tenant_id=w and x.id=q.id;
+   given=(select coalesce(array_agg((p->>'id')::uuid),'{}') from jsonb_array_elements(parts) p),digests=(select coalesce(jsonb_object_agg(p->>'id',p->>'digest'),'{}') from jsonb_array_elements(parts) p) where x.tenant_id=w and x.id=q.id;
  return jsonb_build_object('token',claim,'kind',q.kind,'lang',q.lang,'brand',s.brand,'question',coalesce(asked,''),'recent',to_jsonb(coalesce(recent,'{}')),'messages',messages,'parts',parts,
   'customer',case when q.kind='summary' then (select l.name from crm_fake.threads h join public.leads l on l.tenant_id=h.tenant_id and l.id=h.lead_id where h.tenant_id=w and h.id=q.thread_id) end,
-  'file',q.message_id is not null and exists(select from crm_fake.chat_files f where f.tenant_id=w and f.id=q.message_id),
+  'file',q.message_id is not null and exists(select from crm_fake.chat_files f left join crm_fake.inbound i on i.tenant_id=f.tenant_id and i.id=f.id where f.tenant_id=w and f.thread_id=q.thread_id and (f.id=q.message_id or q.kind='reply' and i.received_at>s.answers_at and (since is null or i.received_at>since))),
+  'earlier',earlier,
   'before',case when q.kind='reply' then crm_fake.last_sources(w,q.thread_id) else '[]' end);
 end $$;
 -- Something went wrong while working. It is tried again a little later, three times at most.
@@ -399,9 +453,9 @@ begin
    if q.kind='reply' then perform crm_fake.hand_over(w,q,'check_sources'); else perform crm_fake.assistant_done(w,q.id,'handed','check_sources'); end if;
    return 'handed';
  end if;
- select coalesce(jsonb_agg(jsonb_build_object('kind',k.kind,'title',k.title)),'[]') into found_in from crm_fake.known_parts(w) k where k.id=any(picked);
- -- Somebody changed or switched off a source meanwhile. The question is worked on again with what is there now.
- if jsonb_array_length(found_in)<>cardinality(picked) then perform crm_fake.fail_question(w,q.id,claim); return 'again'; end if;
+ select coalesce(jsonb_agg(jsonb_build_object('kind',k.kind,'title',k.title)),'[]') into found_in from crm_fake.known_parts(w) k where k.id=any(picked) and k.digest=q.digests->>k.id::text;
+ -- Somebody changed or switched off a source meanwhile, a price or the stock too, or added words that must not be said. The question is worked on again with what is there now.
+ if jsonb_array_length(found_in)<>cardinality(picked) or q.kind<>'summary' and crm_fake.says_never(w,text_of) then perform crm_fake.fail_question(w,q.id,claim); return 'again'; end if;
  update crm_fake.assistant_requests x set answer=text_of,used=picked,sources=found_in,other=coalesce(result->'other'='true'::jsonb,false) where x.tenant_id=w and x.id=q.id returning * into q;
  if q.kind='reply' then return crm_fake.send_answer(w,q,coalesce(result->'repeated'='true'::jsonb,false)); end if;
  perform crm_fake.assistant_done(w,q.id,'done',null);

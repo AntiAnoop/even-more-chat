@@ -12,6 +12,7 @@ const answers:[string,string][]=[
 const rules=`Admission rules
 Applicants need at least 50% in class 12. Bring the original marksheet and one copy.
 A seat is kept for 7 days after the form is accepted.
+BBA admissions are open to students from every state.
 Classes start on 1 August. The library is open from 8 am to 8 pm on class days.`
 // Made-up data for `npm run demo`: what the assistant was taught, and two questions it already looked at.
 export async function showAssistant({db,call,ids,workspace:w}:Awaited<ReturnType<typeof buildDemo>>){

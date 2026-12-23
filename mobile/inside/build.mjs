@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {build} from 'vite'
 // Makes the page that runs the practice demo inside the test app: one script and one empty page, nothing to download.
+const arrays=['ArrayBuffer','Uint8Array','Uint8ClampedArray','Uint16Array','Uint32Array','Int8Array','Int16Array','Int32Array','Float32Array','Float64Array','DecompressionStream','WebAssembly']
 const here=name=>fileURLToPath(new URL(name,import.meta.url))
 export async function buildInside(folder){
  const outDir=resolve(folder)
@@ -11,7 +12,8 @@ export async function buildInside(folder){
    // The engine would otherwise pack its own copies of the two files that main.ts already hands to it.
    transform:(code,id)=>id.includes('/pglite/dist/')&&id.endsWith('.js')?code.replaceAll('import.meta.url','"file:///inside/"'):
     // The PDF reader takes a worker for its own and would post to the page, which here belongs to the demo.
-    id.includes('/unpdf/dist/')?code.replace('this.initializeFromPort(self)','0'):null}],
+    // Its arrays come from server/pdf-limit.ts, which counts them. There is no thread here that could be ended.
+    id.includes('/unpdf/dist/pdfjs')?`import {tools as counted} from ${JSON.stringify(here('../../server/pdf-limit.ts'))};const {${arrays.join()}}=counted;`+code.replace('this.initializeFromPort(self)','0'):null}],
   build:{outDir,emptyOutDir:true,target:'chrome100',chunkSizeWarningLimit:1e6,lib:{entry:here('main.ts'),formats:['iife'],name:'inside',fileName:()=>'inside.js'}}})
  // A page opened from a file may not start a worker from another file, so the script hands over its own text.
  const page=()=>{

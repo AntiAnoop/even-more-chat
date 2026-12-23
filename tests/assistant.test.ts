@@ -38,7 +38,7 @@ const output=(input:Input,more:object={}):Output=>({answer:input.parts[0].text,s
 test('only the practice provider exists, and it has no way out',()=>{
  for(const name of ['openai','anthropic','','PRACTICE'])assert.throws(()=>chooseProvider(name),/Only the practice assistant/)
  assert.throws(()=>settings({DATABASE_URL:'postgres://a:secret@localhost/x',ASSISTANT_PROVIDER:'gemini'}),(e:Error)=>/practice assistant/.test(e.message)&&!e.message.includes('secret'))
- for(const f of ['assistant','practice-assistant','pdf','pdf-text','pdf-thread'])assert.doesNotMatch(readFileSync('server/'+f+'.ts','utf8'),/\bfetch\(|https?\.|node:(http|net|tls|dns)|api[_-]?key|WebSocket|XMLHttp|Math\.random/i,f)
+ for(const f of ['assistant','practice-assistant','pdf','pdf-text','pdf-thread','pdf-limit'])assert.doesNotMatch(readFileSync('server/'+f+'.ts','utf8'),/\bfetch\(|https?\.|node:(http|net|tls|dns)|api[_-]?key|WebSocket|XMLHttp|Math\.random/i,f)
 })
 test('the database and the practice assistant read words the same way',async()=>{
  const {db}=await demoDatabase()
