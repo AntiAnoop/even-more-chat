@@ -6,6 +6,7 @@ import {promisify} from 'node:util'
 import pg from 'pg'
 import {demoDatabase,people} from '../server/demo.ts'
 import {simulatorRound} from '../server/automation.ts'
+import {answerQuestions} from '../server/assistant.ts'
 
 // Many people and workers at the same moment, on a real PostgreSQL server. The embedded database used by
 // the other tests handles one request at a time, so it cannot show races or deadlocks.
@@ -129,6 +130,26 @@ test('campaigns and replies leave once, and nothing leaves after STOP',async t=>
  for(const c of stopped)assert.equal(await real.one('select count(*)::int v from crm_fake.recipients where lead_id=$1 and started_at>$2',[c.lead,when.get(c.chat)]),0,'a campaign message left after STOP')
  assert.equal(await real.one("select count(*)::int v from crm_fake.outbound_intents where state in ('queued','sending')"),0);await sound(real)
 })
+// The assistant's settings for a workspace. Answering by itself needs the name typed.
+const assistant=async(db,mode)=>db.call(owner,'save_assistant_settings($1,$2,$3,$4,$5)',[w,await db.one('select coalesce((select version from crm_fake.assistant_settings where tenant_id=$1),0) v',[w]),mode,JSON.stringify({person:ids[owner],cap:500,hours:'any',opens:9,closes:18,notice:'A person will reply.'}),'Demo Academy'])
+test('a person, a STOP and the switch win over the assistant, and every question is answered once',async t=>{
+ const real=await fresh(t,20),phone=await line(real),chats=[]
+ await real.call(owner,"save_knowledge($1,gen_random_uuid(),null,'answer','What are the MBA fees?','The MBA fee is 500 rupees.')",[w]);await assistant(real,'answer')
+ for(let i=0;i<60;i++){const chat=randomUUID(),contact=randomUUID();await real.query('insert into crm_fake.threads(id,tenant_id,phone,contact,last_inbound,lead_id) values($1,$2,$3,$4,now(),$5)',[chat,w,phone,contact,await lead(real,'Asks '+i,'+9198222'+String(10000+i),agent)]);chats.push({chat,contact})}
+ const {db,sent}=watched(real),ended=new Map(),now=()=>real.one('select clock_timestamp() v')
+ const ask=c=>real.one("select crm_fake.ingest($1,$2,$3,'text','What are the MBA fees?',clock_timestamp()) v",[phone,randomUUID(),c.contact])
+ await Promise.all(chats.map(ask));let stop
+ await Promise.all([...Array.from({length:4},async()=>{for(let i=0;i<14;i++)await simulatorRound(db)}),...Array.from({length:2},async()=>{for(let i=0;i<10;i++)await answerQuestions(db)}),
+  // A third writes again, a third hears from a person, and some send STOP, all while the workers answer.
+  ...chats.map(async(c,i)=>{if(i%3===0)await ask(c);else if(i%3===1){assert.equal(await real.call(agent,'demo_reply($1,$2,$3,$4)',[w,c.chat,randomUUID(),'A person here']),'queued');ended.set(c.chat,await now())}
+   else if(i%2){await real.one("select crm_fake.ingest($1,$2,$3,'opt_out','STOP',clock_timestamp()) v",[phone,randomUUID(),c.contact]);ended.set(c.chat,await now())}})])
+ for(const c of chats.filter(c=>!ended.has(c.chat)))await ask(c)
+ await Promise.all([...Array.from({length:3},async()=>{for(let i=0;i<6;i++)await simulatorRound(db)}),(async()=>{await real.call(owner,'stop_assistant($1)',[w]);stop=await now()})()]);for(let i=0;i<3;i++)await simulatorRound(db)
+ const left=(await real.query("select id,thread_id,started_at at from crm_fake.outbound_intents where assistant and state in ('sent','sending','unknown')")).rows;assert.ok(left.length>10,'only '+left.length)
+ assert.deepEqual(left.filter(o=>ended.has(o.thread_id)&&o.at>ended.get(o.thread_id)||o.at>stop),[]);assert.deepEqual([...sent].filter(([,n])=>n!==1),[])
+ assert.equal(await real.one("select count(*)::int v from crm_fake.outbound_intents where assistant and state='queued'"),0);assert.equal(await real.one("select count(*)::int v from crm_fake.assistant_requests where kind='reply' and state in ('waiting','working')"),0)
+ assert.equal(await real.one('select count(*)::int v from (select 1 from crm_fake.assistant_requests where intent is not null group by intent having count(*)>1) x'),0);await sound(real)
+})
 test('an automation starts once for each event, however many workers look',async t=>{
  const db=await fresh(t),flow=randomUUID(),ready=[]
  await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Tagged',JSON.stringify({trigger:{type:'tag',tag:'hot'},steps:[{id:'a',type:'tag',tag:'seen'}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
@@ -137,6 +158,42 @@ test('an automation starts once for each event, however many workers look',async
  await Promise.all(Array.from({length:6},async()=>{for(let i=0;i<4;i++)await simulatorRound(db)}))
  assert.deepEqual((await db.query('select lead_id from crm_fake.runs where workflow_id=$1 group by lead_id having count(*)<>1',[flow])).rows,[])
  assert.equal(await db.one('select count(distinct lead_id)::int v from crm_fake.runs where workflow_id=$1',[flow]),30);await sound(db)
+})
+// A form that asks for permission, with a welcome that is on.
+async function adForm(db){
+ const form=randomUUID(),tpl=randomUUID(),request=randomUUID()
+ await db.call(owner,"save_template($1,$2,null,'welcome','en','marketing','Hello','{}')",[w,tpl]);await db.call(owner,'submit_template($1,$2,0)',[w,tpl]);await db.query('select crm_fake.review_templates()')
+ await db.call(owner,"save_ad_form($1,$2,'Form',null,true,null,null,$3)",[w,form,JSON.stringify({question:'Offers?',answers:['Yes']})])
+ return {start:()=>db.call(owner,"start_ad_welcome($1,$2,$3,0,$4,'{}')",[w,form,request,tpl]),
+  arrive:(id,phone,said,ago=0)=>db.one("select crm_fake.receive_ad_lead($1,$2,$3,'Ad Person',$4,clock_timestamp()-make_interval(secs=>$5),'{}',$6) v",[w,form,id,phone,ago,JSON.stringify({'Offers?':said})])}
+}
+test('one ad form submission counts once, and a decision made at the same moment is never lost',async t=>{
+ const db=await fresh(t),ad=await adForm(db),count=(sql,args)=>db.one('select count(*)::int v from '+sql,args)
+ assert.deepEqual((await together(12,ad.start)).filter(r=>r.code),[]);assert.equal(await count('public.workflows'),1)
+ for(let i=0;i<15;i++){
+  const phone='+9198444'+String(10001+i),r=await together(12,()=>ad.arrive('same-'+i,phone,'Yes'))
+  assert.deepEqual(r.map(x=>x.v??x.why).sort(),['created',...Array(11).fill('exists')])
+  assert.deepEqual([await count('public.leads where phone=$1',[phone]),await count('public.consent_events where phone=$1',[phone])],[1,1])
+ }
+ await Promise.all(Array.from({length:6},async()=>{for(let i=0;i<4;i++)await simulatorRound(db)}))
+ assert.deepEqual((await db.query("select phone,count(*)::int n from crm_fake.outbound_intents where template_id is not null and state='sent' group by phone having count(*)<>1")).rows,[]);assert.equal(await count("crm_fake.outbound_intents where template_id is not null and state='sent'"),15)
+ // Two records share a number. A person withdraws on one while a yes from a minute ago arrives for the other.
+ for(let i=0;i<25;i++){
+  const phone='+9198555'+String(10000+i),first=await lead(db,'Pair A',phone),other=await lead(db,'Pair B',phone)
+  const r=await together(6,n=>n===3?db.call(owner,"record_consent($1,$2,$3,false,'By phone')",[w,other,randomUUID()]):ad.arrive(`pair-${i}-${n}`,phone,'Yes',60+n))
+  assert.deepEqual(r.filter(x=>x.code),[]);assert.equal(await db.one('select public.consent_state($1,$2) v',[w,first]),'withdrawn')
+ }
+ await sound(db)
+})
+test('changes to many leads at once and arrivals for the same people never block each other',async t=>{
+ const db=await fresh(t),ad=await adForm(db),phones=Array.from({length:12},(_,i)=>'+9198777'+String(10000+i))
+ for(let i=0;i<60;i++)await lead(db,'Many '+i,phones[i%12],i%2?agent:null)
+ const stages=async n=>{const now=(await db.query('select p.id,p.name,p.outcome from public.pipeline_stages p where p.tenant_id=$1 order by p.position',[w])).rows,first=now[0];return db.call(owner,'save_pipeline($1,$2,$3,$4)',[w,await db.one('select crm_version v from public.tenants where id=$1',[w]),JSON.stringify([...now.slice(1),{name:'Fresh '+n,outcome:first.outcome}]),now[1].name])}
+ for(let i=0;i<20;i++){
+  const r=await together(8,n=>n===0?stages(i):n===1?db.call(owner,'set_access($1,$2,$3,$4)',[w,ids[agent],'agent','north']):ad.arrive(`many-${i}-${n}`,phones[(i+n)%12],n%2?'Yes':'No',n))
+  assert.deepEqual(r.filter(x=>x.code==='40P01'||x.code&&!['P0001','22023','23503'].includes(x.code)),[])
+ }
+ await sound(db)
 })
 test('merging and erasing never lose or revive what others add at that moment',async t=>{
  const db=await fresh(t),lost=[]
@@ -152,6 +209,47 @@ test('merging and erasing never lose or revive what others add at that moment',a
  }
  assert.deepEqual(lost,[])
 })
+test('the last item is sold once, and an outside shop is heard once',async t=>{
+ const db=await fresh(t),buyers=[],kinds={},count=(sql,args)=>db.one('select count(*)::int v from '+sql,args)
+ const product=async(code,stock)=>{const id=randomUUID();await db.call(owner,"save_product($1,$2,null,$3,$3,'',1000,null,$4,null,true,null,false)",[w,id,code,stock]);return id}
+ // Everyone buys for a different person, because orders of one person already wait for each other.
+ for(let n=0;n<12;n++)buyers.push(await lead(db,'Buyer '+n,'+9198223000'+(10+n),agent))
+ const order=async(items,n=0)=>{const id=randomUUID();await db.call(agent,"save_order($1,$2,$3,null,$4,0,0,'','',$5)",[w,buyers[n],id,JSON.stringify(items.map(p=>({product:p,quantity:1}))),items.length*1000]);return id}
+ const seen=r=>{for(const x of r)if(x.code)kinds[x.code]=(kinds[x.code]??0)+1}
+ for(let i=0;i<8;i++){
+  // Two products in both orders, so two buyers would wait for each other if they were not locked by ID.
+  const a=await product('A'+i,5),b=await product('B'+i,20),orders=[];for(let n=0;n<12;n++)orders.push(await order(n%2?[a,b]:[b,a],n))
+  const r=await together(13,n=>n<12?db.call(n%3?agent:owner,"move_order($1,$2,0,'confirmed',true)",[w,orders[n]]):db.call(owner,'import_products($1,$2,$3,true)',[w,randomUUID(),JSON.stringify([{code:'B'+i,name:'B again'},{code:'A'+i,name:'A again'}])]))
+  assert.deepEqual(r.filter(x=>x.code),[]);const sold=orders.filter((_,n)=>!r[n].v.length)
+  assert.equal(sold.length,5);assert.equal(await db.one('select stock v from public.products where id=$1',[a]),0);assert.equal(await db.one('select stock v from public.products where id=$1',[b]),15)
+  // Cancelled by six people at once: the stock comes back once.
+  const back=await together(6,()=>db.call(owner,"move_order($1,$2,1,'cancelled',true)",[w,sold[0]]));assert.equal(wins(back),1);assert.ok(back.filter(x=>x.code).every(x=>x.why==='refresh_required'));assert.equal(await db.one('select stock v from public.products where id=$1',[a]),1)
+  // Removing a product while it is being ordered and edited.
+  const version=await db.one('select version v from public.products where id=$1',[b])
+  const change=await together(9,n=>n===4?db.call(owner,'remove_product($1,$2,$3)',[w,b,version]):n%2?order([a,b],n):db.call(agent,"save_order($1,$2,$3,0,$4,0,0,'','',1000)",[w,buyers[n+1],orders[n+1],JSON.stringify([{product:b,quantity:1}])]));seen(change)
+ }
+ assert.deepEqual(Object.keys(kinds).filter(k=>k!=='P0001'),[],JSON.stringify(kinds));assert.equal(await count('public.products where stock<0'),0)
+ assert.equal(await count('(select number from public.orders group by tenant_id,number having count(*)>1) x'),0)
+ const same=randomUUID(),p=await product('Same',null);assert.equal(wins(await together(12,()=>db.call(agent,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,buyers[0],same,JSON.stringify([{product:p,quantity:1}])]))),12);assert.equal(await count('public.orders where id=$1',[same]),1)
+ // The same cart and order many times, while carts are being raised and the reminder starts.
+ const flow=randomUUID(),items=JSON.stringify([{name:'Same',code:'Same',quantity:1,price:1000}]);await db.call(owner,"save_workflow($1,$2,null,'Cart',$3)",[w,flow,JSON.stringify({trigger:{type:'cart'},steps:[{id:'w',type:'wait',minutes:60},{id:'k',type:'task',title:'Ask',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ for(let i=0;i<10;i++){
+  const at=new Date(Date.now()-2*36e5),phone='+91982240000'+i
+  const carts=await together(12,()=>db.one("select crm_fake.receive_cart($1,$2,'Shopper',$3,$4,$5) v",[w,'cart'+i,phone,at,items]));assert.deepEqual(carts.map(x=>x.v).sort(),['created',...Array(11).fill('exists')])
+  const r=await together(12,n=>n%4===0?db.one('select crm_fake.cart_events() v'):n%4===1?simulatorRound(db):db.one("select crm_fake.receive_order($1,$2,'Shopper',$3,clock_timestamp(),$4,'{}',$5) v",[w,'order'+i,phone,items,'cart'+i]))
+  assert.deepEqual(r.filter(x=>x.code),[]);assert.equal(r.filter(x=>x.v==='matched').length,1);assert.equal(await count('public.leads where phone=$1',[phone]),1)
+ }
+ await simulatorRound(db);assert.equal(await count("crm_fake.runs where workflow_id=$1 and state in ('ready','waiting','asking')",[flow]),0,'a reminder went on after buying');assert.equal(await count("public.orders where external like 'order%'"),10);await sound(db)
+ // Orders written by hand end the reminder too, while carts are raised, reminders run and the shop sends another cart.
+ for(let i=0;i<10;i++){
+  const phone='+91982250000'+i;await db.one("select crm_fake.receive_cart($1,$2,'Shopper',$3,$4,$5) v",[w,'hand'+i,phone,new Date(Date.now()-2*36e5),items]);const person=await db.one('select id v from public.leads where phone=$1',[phone]),id=randomUUID()
+  const r=await together(12,n=>n%4===0?db.one('select crm_fake.cart_events() v'):n%4===1?simulatorRound(db):n%4===2?db.one("select crm_fake.receive_cart($1,$2,'Shopper',$3,$4,$5) v",[w,'hand'+i,phone,new Date(Date.now()-36e5*1.5-n),items]):db.call(owner,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,person,id,JSON.stringify([{product:p,quantity:1}])]))
+  assert.deepEqual(r.filter(x=>x.code),[]);assert.equal(await db.one("select state v from crm_fake.carts where external=$1",['hand'+i]),'ordered');assert.equal(await count('public.orders where id=$1',[id]),1)
+  // Confirmed and cancelled while automations run.
+  const moves=await together(6,n=>n<2?db.call(owner,"move_order($1,$2,0,$3,true)",[w,id,n?'confirmed':'cancelled']):simulatorRound(db));assert.deepEqual([...new Set(moves.map(x=>x.why).filter(x=>x&&x!=='refresh_required'))],[]);assert.equal(wins(moves.slice(0,2)),1)
+ }
+ await simulatorRound(db);assert.equal(await count("crm_fake.runs where workflow_id=$1 and state in ('ready','waiting','asking')",[flow]),0,'a reminder went on after buying by hand');await sound(db)
+})
 // Everybody works at random for a while. Refusals are fine; deadlocks, broken rules and internal errors are not.
 async function busy(db,ms,ready=()=>{}){
  const phone=await line(db),codes={},pick=list=>list[Math.floor(Math.random()*list.length)],contacts=Array.from({length:60},()=>randomUUID()),bad=[]
@@ -161,7 +259,9 @@ async function busy(db,ms,ready=()=>{}){
  const last={},rare=(name,gap,work)=>async()=>{const now=Date.now();if(now-(last[name]??0)<gap)return 'later';last[name]=now;return work()}
  const chat=()=>db.one('select id v from crm_fake.threads order by random() limit 1'),version=id=>db.one('select version v from public.leads where id=$1',[id])
  const flow=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Hello',JSON.stringify({trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'Hi'},{id:'b',type:'message',text:'Which course?'}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ const ad=await adForm(db);await ad.start()
  const jobs={
+  ad:async()=>ad.arrive(randomUUID(),'+9198333'+String(10000+Math.floor(Math.random()*150)),pick(['Yes','Yes','No','']),Math.floor(Math.random()*120)),
   receive:async()=>db.one("select crm_fake.ingest($1,$2,$3,'text','Hello',now()) v",[phone,randomUUID(),pick(contacts)]),
   stop:rare('stop',500,()=>db.one("select crm_fake.ingest($1,$2,$3,'opt_out','STOP',now()) v",[phone,randomUUID(),pick(contacts)])),
   link:async()=>db.query('update crm_fake.threads set lead_id=(select id from public.leads order by random() limit 1) where id=(select id from crm_fake.threads where lead_id is null order by random() limit 1 for update skip locked)').catch(e=>{if(e.code!=='23503')throw e}),
@@ -175,6 +275,11 @@ async function busy(db,ms,ready=()=>{}){
   finish:async()=>{const {rows:[c]}=await db.query('select id,last_inbound::text seen from crm_fake.threads order by random() limit 1');return db.call(pick([owner,agent]),'finish_conversation($1,$2,$3,true)',[w,c.id,c.seen])},
   list:async()=>db.call(pick([owner,manager,agent,analyst]),"chat_list($1,'open','',50,null,null)",[w]),
   home:async()=>db.call(pick([owner,manager]),'home_overview($1)',[w]),
+  // Three questions may wait for one person, so a fourth is an ordinary refusal here.
+  ask:async()=>db.call(pick([owner,agent,second]),"ask_assistant($1,$2,$3,$4,null,'en',null)",[w,await chat(),randomUUID(),pick(['suggest','summary'])]).catch(e=>{if(e.code!=='54000')throw e;return 'later'}),
+  teach:rare('teach',300,()=>db.call(owner,"save_knowledge($1,gen_random_uuid(),null,'answer','Hello','Hello, how can we help?')",[w])),
+  answers:rare('answers',400,()=>assistant(db,pick(['suggest','answer','answer']))),
+  switch_chat:async()=>db.call(pick([owner,agent]),'set_chat_assistant($1,$2,$3)',[w,await chat(),Math.random()<.7]),
   merge:rare('merge',250,async()=>{const {rows}=await db.query('select array_agg(id) v,jsonb_object_agg(id,version) s from public.leads where phone is not null group by phone having count(*)>1 order by random() limit 1');return rows[0]?db.call(owner,'merge_leads($1,$2,$3)',[w,rows[0].v[0],JSON.stringify(rows[0].s)]):'later'}),
   erase:rare('erase',250,async()=>{const id=pick(leads);return db.call(owner,'erase_lead($1,$2,$3)',[w,id,await version(id)])}),
   role:rare('role',400,()=>db.call(owner,'set_access($1,$2,$3,$4)',[w,ids[second],pick(['agent','analyst','agent']),'north']))}

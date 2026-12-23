@@ -1,6 +1,6 @@
 export type Picked={name:string,type:string,data:string}
 export const TOO_BIG='too_big'
-const accepts={csv:'.csv,text/csv',image:'image/jpeg,image/png',attachment:'image/jpeg,image/png,application/pdf'}
+const accepts={csv:'.csv,text/csv',image:'image/jpeg,image/png',attachment:'image/jpeg,image/png,application/pdf',document:'.txt,.pdf,text/plain,application/pdf'}
 // Photos are usually larger than the limit. A smaller JPEG copy is made: 1600 points wide, then 1000 if needed.
 async function smaller(file:File,limit:number):Promise<File|null>{
  const picture=await createImageBitmap(file).catch(()=>null)

@@ -64,3 +64,10 @@ Fixed: chatbots answer two quick messages correctly, turned-off chatbots no long
 Delete your own account.
 Package for a real server with health checks, encrypted backups and a tested restore. Not deployed. Draft privacy, terms and delete-account pages.
 A lost connection no longer closes the workspace, a chat or a form. The app asks before you leave typed work unsaved, and the browser's Back button goes back one page.
+Meta ad forms can ask for permission. A clear yes is recorded with proof and any other answer takes permission back.
+Send a welcome message to people from an ad form, set up in one step on the Meta ads page.
+Products with prices, stock, pictures and CSV import. Send a product in a chat.
+Orders from a chat, a lead or the Orders page, with stock, delivery, payment notes, totals and export.
+Left-cart reminders that stop when the customer buys, and order updates, both by automation. No real shop is connected.
+Practice AI assistant: teach it answers, facts and documents, get suggestions and summaries in a chat, or let it answer by itself with a daily limit, hours, handover to a person and a stop switch. No AI service is connected.
+Erasing one of two leads with the same number no longer brings back permission the customer took away.

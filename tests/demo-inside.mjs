@@ -4,6 +4,7 @@ import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
+import {deflateSync} from 'node:zlib'
 import {chromium} from 'playwright-core'
 import {buildInside} from '../mobile/inside/build.mjs'
 
@@ -36,6 +37,21 @@ test('the demo runs inside one page, without a server or the internet',async t=>
  await rpc('create_webhook',{address:'https://hooks.example.com/crm',wanted:['lead.created']});await rpc('capture_lead',{request:crypto.randomUUID(),lead_name:'Hook Example',lead_phone:null,lead_source:null,assignee:null})
  let hooks='';for(let i=0;i<40&&!/"status": ?20\d/.test(hooks);i++){await new Promise(r=>setTimeout(r,300));hooks=JSON.stringify((await rpc('list_webhooks')).value)}
  assert.match(hooks,/"status": ?20\d/)
+ // The assistant reads a small PDF here as well, and answers from it.
+ const words='BT /F1 12 Tf 20 100 Td (Parking costs 700 rupees a month.) Tj ET',parts=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Kids[3 0 R]/Count 1>>','<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',`<</Length ${words.length}>>stream\n${words}\nendstream`,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']
+ let pdf='%PDF-1.4\n';const at=parts.map((p,i)=>{const n=pdf.length;pdf+=`${i+1} 0 obj\n${p}\nendobj\n`;return n}),end=pdf.length
+ pdf+=`xref\n0 6\n0000000000 65535 f \n${at.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${end}\n%%EOF`
+ assert.equal((await rpc('add_knowledge_file',{entry:crypto.randomUUID(),label:'Parking.pdf',data:Buffer.from(pdf).toString('base64')})).status,200)
+ let read;for(let i=0;i<40&&(!read||read.state==='waiting');i++){await new Promise(r=>setTimeout(r,300));read=(await rpc('assistant_page')).value.entries.find(e=>e.title==='Parking.pdf')}
+ assert.deepEqual([read.state,read.problem,read.preview],['ready',null,'Parking costs 700 rupees a month.'])
+ // One that unpacks to 200 MB is refused here too, where nothing can be ended from outside.
+ const packed=deflateSync(deflateSync(Buffer.alloc(200e6,32),{level:9}),{level:9}),bomb=Buffer.concat([Buffer.from('%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 200]/Contents 4 0 R>>\nendobj\n4 0 obj\n<</Length '+packed.length+'/Filter[/FlateDecode/FlateDecode]>>stream\n'),packed,Buffer.from('\nendstream\nendobj\ntrailer<</Size 5/Root 1 0 R>>\n%%EOF')])
+ assert.equal((await rpc('add_knowledge_file',{entry:crypto.randomUUID(),label:'Bomb.pdf',data:bomb.toString('base64')})).status,200)
+ let big;for(let i=0;i<60&&(!big||big.state==='waiting');i++){await new Promise(r=>setTimeout(r,300));big=(await rpc('assistant_page')).value.entries.find(e=>e.title==='Bomb.pdf')}
+ assert.deepEqual([big.state,big.problem],['failed','large'])
+ const question=crypto.randomUUID();await rpc('ask_assistant',{thread:null,request:question,kind:'test',words:'What does parking cost?',lang:'en',instead:null})
+ let answer;for(let i=0;i<40&&(!answer||answer.state==='waiting');i++){await new Promise(r=>setTimeout(r,300));answer=(await rpc('assistant_result',{request:question})).value}
+ assert.equal(answer.answer,'Hello! Parking costs 700 rupees a month.')
  const other=(await ask('/auth/v1/token?grant_type=password',{email:'sunrise@demo.test',password:'x'})).value.access_token
  assert.equal((await ask('/rest/v1/rpc/home_overview',{workspace},other)).status,403)
  assert.ok(asked.every(u=>/^(file|blob):/.test(u)),asked.join());assert.deepEqual(told,[])

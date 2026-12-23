@@ -9,3 +9,5 @@ const missing=():never=>{throw Error('Not available on the phone')}
 export const createHmac=()=>{const h={update:()=>h,digest:()=>'practice'};return h}
 export const lookup=missing,request=missing,isIP=missing
 export class BlockList{addSubnet(){}check(){return true}}
+// No second thread inside the page. server/pdf.ts then reads a PDF directly.
+export const Worker=undefined,parentPort=undefined,workerData=undefined

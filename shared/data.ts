@@ -23,10 +23,10 @@ export function useLoad<T>(load:()=>Promise<T>,key:string,keep=false){
  return {...state,reload:useCallback(()=>again(n=>n+1),[])}
 }
 // Runs one server command at a time and explains the result in plain words.
-// words: a better explanation when someone else changed it first, or when no answer came back.
+// words: a better explanation when someone else changed it first, when it is there already, or when no answer came back.
 export function useAction(denied:()=>void){
  const [busy,lock]=useState(false),[problem,warn]=useState('')
- async function act(task:()=>Promise<void>,words:{changed?:string,lost?:string}={}):Promise<boolean>{
+ async function act(task:()=>Promise<void>,words:{changed?:string,same?:string,lost?:string}={}):Promise<boolean>{
    if(busy)return false
    lock(true);working(1);warn('')
    try{await task();return true}catch(error){
@@ -34,7 +34,7 @@ export function useAction(denied:()=>void){
      if(code==='42501'){denied();return false}
      warn(words.lost&&lost(error)?words.lost:code==='P0001'?words.changed??'Someone else changed this first. The latest version is shown. Check it and try again.':
        code==='23503'?'Some leads still use a stage you removed. Choose where they should go.':
-       code==='23505'?'Two items have the same name. Use different names.':
+       code==='23505'?words.same??'Two items have the same name. Use different names.':
        code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
        code==='RS001'?'Sending is paused for this workspace. The owner can see why in More.':
        code==='RS002'?'All five places are taken.':

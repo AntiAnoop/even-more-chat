@@ -16,6 +16,9 @@ import Automations from './Automations'
 import Reports from './Reports'
 import ApiKeys from './ApiKeys'
 import Ads from './Ads'
+import Products from './Products'
+import Orders from './Orders'
+import Assistant from './Assistant'
 import Webhooks from './Webhooks'
 import Duplicates from './Duplicates'
 import WorkspaceData from './WorkspaceData'
@@ -28,12 +31,13 @@ import NoticesPage,{useNotices} from './Notices'
 import {Avatar,Badge,Empty,Heading,Item,Muted,color} from './ui'
 
 type Props=Session & {name:string,paused:boolean,without:string[],page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
-const extras:Record<string,string[]>={owner:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Meta ads','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Import and export'],agent:['Home','Notifications','Reports','Import and export'],analyst:['Home','Notifications','Reports']}
+const extras:Record<string,string[]>={owner:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Meta ads','AI assistant','Products','Orders','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','AI assistant','Products','Orders','Import and export'],agent:['Home','Notifications','Reports','Products','Orders','Import and export'],analyst:['Home','Notifications','Reports']}
 const about:Record<string,[IconName,string]>={Home:['home','What needs attention today'],Notifications:['bell','Leads given to you and follow-ups that are due'],Reports:['reports','New leads, reply times and results'],Campaigns:['campaigns','Message many leads at once'],Templates:['templates','Reusable messages for approval'],'Saved replies':['chatsLine','Short answers to use in chats'],Automations:['bot','Chatbots and automatic follow-ups'],
  Team:['team','Members, roles and invitations'],'Pipeline and fields':['fields','Stages and what you store about leads'],'Duplicate leads':['merge','Join leads with the same number'],'Import and export':['transfer','Move leads in and out as a file'],
+ 'AI assistant':['spark','Suggests replies from what you teach it'],Products:['bag','What you sell, with prices and stock'],Orders:['cart','What people bought and carts they left'],
  'Meta ads':['ads','Leads from Facebook and Instagram ads'],'API keys':['key','Let your website add leads'],Webhooks:['hook','Tell other tools when something changes'],Usage:['usage','What was used today, and your limits'],History:['history','Who changed access and data'],'Data and closing':['data','Time zone, clean-up and closing']}
 // The menu in groups. A role sees only its own pages, and empty groups disappear.
-const groups:[string,string[]][]=[['',['Home','Notifications','Reports']],['Messages',['Campaigns','Templates','Saved replies','Automations','Meta ads']],['Leads',['Pipeline and fields','Duplicate leads','Import and export']],['Workspace',['Team','Usage','History','Data and closing']],['Connections',['API keys','Webhooks']]]
+const groups:[string,string[]][]=[['',['Home','Notifications','Reports']],['Messages',['Campaigns','Templates','Saved replies','Automations','AI assistant','Meta ads']],['Shop',['Products','Orders']],['Leads',['Pipeline and fields','Duplicate leads','Import and export']],['Workspace',['Team','Usage','History','Data and closing']],['Connections',['API keys','Webhooks']]]
 export default function Access({client,workspace,role,name,paused,without,page,go,busy,refresh,invites,account}:Props){
  const [open,choose]=useState(''),[lead,view]=useState(''),[chat,talk]=useState(''),[unread,tell]=useState(0),[solo,full]=useState(false)
  const show=useCallback((id:string)=>{choose(id);talk('')},[])
@@ -54,6 +58,9 @@ export default function Access({client,workspace,role,name,paused,without,page,g
  current==='Automations'?<Automations {...session} denied={refresh} full={full}/>:
  current==='Reports'?<Reports {...session}/>:
  current==='API keys'?<ApiKeys {...session} denied={refresh}/>:
+ current==='AI assistant'?<Assistant {...session} denied={refresh}/>:
+ current==='Products'?<Products {...session} denied={refresh}/>:
+ current==='Orders'?<Orders {...session} denied={refresh}/>:
  current==='Meta ads'?<Ads {...session} denied={refresh}/>:
  current==='Webhooks'?<Webhooks {...session} denied={refresh}/>:
  current==='Duplicate leads'?<Duplicates {...session} denied={refresh}/>:

@@ -7,7 +7,7 @@ import type {Picked} from './files'
 export type {Picked}
 export const TOO_BIG='too_big'
 // Android names CSV files differently depending on the app that made them.
-const accepts={csv:['text/csv','text/comma-separated-values','application/csv','application/vnd.ms-excel','text/plain'],image:['image/jpeg','image/png'],attachment:['image/jpeg','image/png','application/pdf']}
+const accepts={csv:['text/csv','text/comma-separated-values','application/csv','application/vnd.ms-excel','text/plain'],image:['image/jpeg','image/png'],attachment:['image/jpeg','image/png','application/pdf'],document:['text/plain','application/pdf']}
 // Phone photos are usually larger than the limit. A smaller JPEG copy is made: 1600 points wide, then 1000 if needed.
 // The size is limited while opening, so a very large photo does not fill the memory. A PNG stays a PNG if it fits, as it may be see-through.
 async function smaller(uri:string,limit:number,png:boolean){

@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {rule,type Template} from './marketing.ts'
+import {orderParts,rule,type Template} from './marketing.ts'
 import {reached} from './canvas.ts'
 const target=z.string()
 // go: the step after this one, when it is not the next in the list. x and y: its place on the drag-and-drop page.
@@ -17,8 +17,10 @@ export const step=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('assign'),agent:z.string(),free:z.boolean()}),
  z.object({...base,type:z.literal('handoff')})])
 export type Step=z.infer<typeof step>
-export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule']),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
+export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule','form','cart','order']),form:z.string().optional(),status:z.string().optional(),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
 export type Graph=z.infer<typeof graph>
+export const adForms=z.array(z.object({id:z.uuid(),name:z.string()}))
+export type AdForm=z.infer<typeof adForms>[number]
 export const workflows=z.array(z.object({id:z.uuid(),name:z.string(),draft:graph,enabled:z.boolean(),published:z.number(),version:z.number(),mine:z.boolean(),changed:z.boolean(),counts:z.record(z.string(),z.number()),
  recent:z.array(z.object({id:z.uuid(),state:z.string(),reason:z.string().nullable(),started_at:z.string(),lead_name:z.string().nullable(),log:z.array(z.string())}))}))
 // Monday is 1, as in the database.
@@ -30,7 +32,7 @@ export const stepNames:Record<Step['type'],string>={message:'Send message',templ
 export const endings:Record<string,string>={ready:'Starting',waiting:'Waiting',asking:'Waiting for an answer',done:'Finished',handed_off:'Handed to a person',stopped:'Stopped'}
 export const reasons:Record<string,string>={human_replied:'A person replied',turned_off:'The automation was turned off',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed',workspace_restricted:'Sending was paused for this workspace',
  no_lead:'Not linked to a lead',no_phone:'No phone number',no_consent:'No marketing permission recorded',template_unavailable:'Template is no longer approved',template_changed:'Template changed after publishing',
- missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat'}
+ missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat',bought:'The customer bought',cart_emptied:'The cart was emptied',order_cancelled:'The order was cancelled',order_returned:'The order was returned'}
 export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='template'?{id,type,template:'',mapping:{}}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
  type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:type==='assign'?{id,type,agent:'least',free:true}:{id,type}
 // IDs are kept when steps move, so jumps keep pointing at the same step.
@@ -49,7 +51,7 @@ export function problems(g:Graph,approved:Template[]=[]){
    if(s.type==='template'){
      const t=approved.find(x=>x.id===s.template)
      if(!t)say('choose an approved template.')
-     else if(t.variables.some(v=>{const r=s.mapping[v];return !r||r.from==='text'&&!r.text.trim()}))say('choose what fills each part of the template.')
+     else if(t.variables.some(v=>{const r=s.mapping[v];return !r||r.from==='text'&&!r.text.trim()||r.from==='order'&&!orderParts[g.trigger.type]?.some(p=>p[0]===r.part)}))say('choose what fills each part of the template.')
    }
    if(s.type==='ask'){
      const labels=s.options.map(o=>o.label.trim().toLowerCase())
@@ -74,3 +76,7 @@ export const recipes:Record<string,{name:string,graph:Graph}>={
    {id:'s1',type:'condition',test:'hours',value:'9-18',yes:'end',no:'next'},{id:'s2',type:'message',text:'Hello {{name}}, our office is closed now. We will reply after 9 am.'},{id:'s3',type:'handoff'}]}},
  'Follow up after 2 days':{name:'Two day follow-up',graph:{trigger:{type:'created'},steps:[{id:'s1',type:'wait',minutes:2880},{id:'s2',type:'task',title:'Check in with this lead',days:0}]}},
  'Every Monday':{name:'Monday check-in',graph:{trigger:{type:'schedule',days:[1],hour:10,tag:'weekly'},steps:[{id:'s1',type:'task',title:'Check in with this lead',days:0}]}}}
+// Examples that need an approved template first, so they stay drafts until the owner chose one.
+export const shopRecipes:typeof recipes={
+ 'Remind about a left cart':{name:'Cart reminder',graph:{trigger:{type:'cart'},steps:[{id:'s1',type:'template',template:'',mapping:{}},{id:'s2',type:'wait',minutes:1440},{id:'s3',type:'task',title:'Ask about the cart',days:0}]}},
+ 'Order updates':{name:'Order updates',graph:{trigger:{type:'order'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
