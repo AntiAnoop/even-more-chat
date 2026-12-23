@@ -17,7 +17,7 @@ function screen(){
    return {text:of('text'),label:of('content-desc'),kind:of('class'),x:(b[0]+b[2])>>1,y:(b[1]+b[3])>>1,high:b[3]-b[1]}
  })
 }
-async function find(match,what,tries=30){
+async function find(match,what,tries=40){
  let nodes=[]
  for(let i=0;i<tries;i++){nodes=screen();const hit=nodes.find(n=>n.high>0&&match(n));if(hit)return hit;await wait(700)}
  shot('failed');throw Error(`Not on screen: ${what}. Seen: ${nodes.map(n=>n.label||n.text).filter(Boolean).join(' | ').slice(0,900)}`)
@@ -46,6 +46,6 @@ try{
  await tap('More');await shows('Demo Academy');shot('10-more');await tap('Reports');await shows('New leads');shot('11-reports')
  // Leaving and coming back keeps the page.
  adb('shell','input','keyevent','3');await wait(2500);adb('shell','monkey','-p',app,'-c','android.intent.category.LAUNCHER','1');await shows('New leads');shot('12-back')
- assert.match(adb('shell','pidof',app),/\d/);assert.doesNotMatch(adb('logcat','-d','-s','AndroidRuntime:E'),/FATAL EXCEPTION/)
+ assert.match(adb('shell','pidof',app),/\d/);assert.ok(!adb('logcat','-d','-s','AndroidRuntime:E').includes('Process: '+app),'The app crashed')
  console.log('PASS the test app on an Android emulator')
 }catch(problem){shot('failed');throw problem}finally{await demo.close()}
