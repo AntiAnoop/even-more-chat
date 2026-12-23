@@ -74,7 +74,7 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - The workspace export leaves out conversations that are not linked to a lead.
 - Daily limits still reset at midnight UTC, whatever the workspace time zone.
 - Deleting a closed workspace leaves sign-in accounts, because a person can belong to other workspaces.
-- No physical phone test. Mobile evidence is JavaScript export only.
+- No physical phone test. The Android test app passed on a GitHub emulator (Android 14): connect, sign in, one reply sent once, leads, tasks, reports and returning from the background. iPhone evidence is JavaScript export only.
 - No Meta connection, no hosted environment, no real customer data.
 
 ## Next task
