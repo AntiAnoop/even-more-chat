@@ -2,10 +2,10 @@
 
 ## Start here
 
-- Codex · branch feature/shared-launch-checklist · base develop 2843c84 (same files as main at PR 66). See [TASKS](TASKS.md) for the shared priority list.
-- R1 is in review. Check the open PR and its latest GitHub checks before switching tools. Keep practice mode isolated. Live services have no approval.
-- R1 changes the scripted restore, worker, tests and runbook together. Use matching versions. The empty marker schemas are created fresh on restore and deliberately excluded from backups.
-- Earlier local volume prototype files were outside this branch. D2 must be reproducible from GitHub alone. Do not rely on access to an older checkout.
+- Codex · feature/r2-restore-review from develop after PR 67. [TASKS](TASKS.md) tracks shared work.
+- R1 passed all GitHub checks. R2 inventory is in review. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
+- infra/restore-review.sql reports aggregate counts under the restore marker owner. See docs/LAUNCH.md. Scripted imports recreate both markers in sequence. An empty inventory is insufficient to release a hold.
+- Older local prototype files are outside this branch. D2 must be reproducible from GitHub alone.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -86,7 +86,7 @@
 
 ## Verification
 
-Local Node 26 on Windows. The focused worker suite covers incomplete restore, review hold, denied worker removal and safe resumption. See PROGRESS.md for results. The encrypted Docker rehearsal, Supabase Auth, browser and mobile checks run in GitHub Actions. Inspect the current run before merging.
+The embedded R2 test covers two tenants, queued replies and pending campaigns, repeated reads, role denial, incomplete import and continued worker hold. The Docker rehearsal verifies the report during a real isolated restore. Check its run on this PR.
 
 ## Known limits
 - Every tick is simulated. Nothing has been delivered to a real person.
@@ -98,4 +98,4 @@ Local Node 26 on Windows. The focused worker suite covers incomplete restore, re
 
 ## Next task
 
-After R1 passes, start R2 with a synthetic backup taken before a STOP, an erasure and a confirmed delivery. Document the source of recovery evidence and keep the hold when evidence is incomplete. Use [TASKS](TASKS.md) for acceptance criteria. No account setup or deployment. See [TESTING](TESTING.md) for commands.
+Continue R2 with a synthetic backup taken before a STOP, an erasure and a confirmed delivery. Document the source of recovery evidence and keep the hold when evidence is incomplete. Use [TASKS](TASKS.md) for acceptance criteria. No account setup or deployment. See [TESTING](TESTING.md) for commands.

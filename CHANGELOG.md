@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Restore administrators can inspect queued replies and campaigns without opening message contents or lifting the worker hold.
 - Scripted restores pause the practice worker until administrator review. Health reports restore-hold during the pause.
 
 ## v1.4 — 22 Dec 2026 (documentation only)

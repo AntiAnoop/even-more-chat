@@ -10,8 +10,8 @@ Through [PR 66](https://github.com/AntiAnoop/whatsapp-crm/pull/66), practice acc
 
 | Priority | Task | Status | Completion evidence needed |
 |---|---|---|---|
-| 1 | R1 · Pause the worker on restore (K-036) | In review | Both restore markers stop work, worker cannot clear them, isolated restore returns 503 until admin release and then recovers |
-| 2 | R2 · Reconcile restored data (K-036, K-041) | Next | Simulate post-backup STOPs, erasures, late ad events, accepted replies and campaigns. Reapply suppressions and deletions. Keep uncertain sends held. Prove repeat recovery never duplicates sends or recreates erased contacts |
+| 1 | R1 · Pause the worker on restore (K-036) | Passed PR 67 | Both restore markers stop work, worker cannot clear them, isolated restore returns 503 until admin release and then recovers |
+| 2 | R2 · Reconcile restored data (K-036, K-041) | Inventory in review, reconciliation pending | Simulate post-backup STOPs, erasures, late ad events, accepted replies and campaigns. Reapply suppressions and deletions. Keep uncertain sends held. Prove repeat recovery never duplicates sends or recreates erased contacts |
 | 3 | D1 · Complete workspace exports | Ready | Include unlinked chats, paginate, test owner-only access, cross-tenant denial and export before closing. Preserve compatibility with existing readers |
 | 4 | D2 · Demonstrate volume and failures (K-032) | Ready | Bring the volume demo into the current signed-in app, cover outage and slow delivery, check small screens. Measure the actual queue separately across five synthetic workspaces |
 | 5 | D3 · Practice onboarding and integrations (K-003, K-045) | Ready | Exercise fake connection, permission denial, revocation, reconnection, ad and shop replay with duplicate IDs. No external traffic |
