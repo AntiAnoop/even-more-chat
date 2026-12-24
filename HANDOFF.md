@@ -2,8 +2,8 @@
 
 ## Start here
 
-- Codex · feature/r2-replay from develop after PR 70. [TASKS](TASKS.md) tracks shared work.
-- R1 passed all GitHub checks. R2 inventory passed PR 68. Delivery review passed PR 70. Synthetic replay tests are in review. Keep PR 69 separate and in draft pending the owner decision about unrelated delayed leads. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
+- Codex · feature/d1-unlinked from develop after PR 71. [TASKS](TASKS.md) tracks shared work.
+- R1 passed all GitHub checks. R2 inventory passed PR 68. Delivery review passed PR 70. Synthetic replay passed PR 71. Keep PR 69 separate and in draft pending the owner decision about unrelated delayed leads. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
 - infra/restore-review.sql reports aggregate counts under the restore marker owner. See docs/LAUNCH.md. Scripted imports recreate both markers in sequence. An empty inventory is insufficient to release a hold.
 - Older local prototype files are outside this branch. D2 must be reproducible from GitHub alone.
 
@@ -94,7 +94,7 @@ The embedded R2 test covers two tenants, queued replies and pending campaigns, r
 
 ## Known limits
 - Every tick is simulated. Nothing has been delivered to a real person.
-- The workspace export leaves out conversations that are not linked to a lead.
+- Download both workspace-data.json and unlinked-chats.json before closure. Migration 072 adds the second export. Pages are assembled in memory and concurrent edits can change results between pages.
 - Daily limits still reset at midnight UTC, whatever the workspace time zone.
 - Deleting a closed workspace leaves sign-in accounts. Each person deletes their own from the list of workspaces.
 - No physical phone test. The Android test app passed on a GitHub emulator (Android 14): connect, sign in, one reply sent once, leads, tasks, reports and returning from the background. iPhone evidence is JavaScript export only.
@@ -102,4 +102,4 @@ The embedded R2 test covers two tenants, queued replies and pending campaigns, r
 
 ## Next task
 
-Next D1. Keep workspace-data.json compatible. Offer a separate owner-only export for unlinked conversations with pagination, audit and access tests. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
+Next D2. Add a signed-in synthetic volume simulator and measure the five-workspace queue separately. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.

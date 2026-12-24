@@ -48,4 +48,6 @@
 | K-045 | Low | Open | No online shop is connected. Later changes to an order in an outside shop are not copied. An order without its cart number does not stop a reminder for a cart that arrives after it |
 | K-046 | Low | Open | Shop limits: rupees only, one picture per product, 1,000 products and 60 MB of pictures per workspace. Tracking and cart links have at most 200 characters |
 
+| K-047 | Low | Open | D1 owner downloads assemble pages in memory. Linking chats between downloads can omit a chat. Export during a quiet period. File contents excluded. CRM team to evaluate streaming from one snapshot. |
+
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.

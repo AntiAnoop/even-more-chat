@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Owners can download chats without a lead separately, including opt-outs, messages, notes and attachment details.
 - Restore administrators can inspect queued replies and campaigns without opening message contents or lifting the worker hold.
 - Scripted restores pause the practice worker until administrator review. Health reports restore-hold during the pause.
 
