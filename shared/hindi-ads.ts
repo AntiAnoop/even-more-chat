@@ -11,6 +11,7 @@ export const ads:Record<string,string>={
  'Send a practice lead who':'ऐसी अभ्यास लीड भेजें जिसने','Said yes':'हाँ कहा','Said no':'ना कहा','Did not answer':'जवाब नहीं दिया','Practice lead for *: *':'* के लिए अभ्यास लीड: *',
  // What became of each person
  'Permission recorded':'अनुमति दर्ज हुई','Permission taken back':'अनुमति वापस ली','Did not say yes':'हाँ नहीं कहा','Did not answer about permission':'अनुमति का जवाब नहीं दिया','Answer about permission not clear':'अनुमति का जवाब साफ़ नहीं',
+ 'This form arrived after a deletion. Ask for a new submission.':'यह फ़ॉर्म रिकॉर्ड मिटाने के बाद मिला। दोबारा फ़ॉर्म भरने को कहें।' ,
  'Sent STOP before':'पहले STOP भेजा था','A newer decision counts':'बाद का फ़ैसला मान्य है',
  'No welcome was on':'कोई स्वागत संदेश चालू नहीं था','Welcome sent':'स्वागत संदेश भेजा गया','Welcome not delivered':'स्वागत संदेश नहीं पहुँचा','Welcome was refused, so it was not sent':'स्वागत संदेश मना हुआ, इसलिए नहीं गया','Welcome not confirmed':'स्वागत संदेश की पुष्टि नहीं हुई','Welcome is on its way':'स्वागत संदेश जा रहा है',
  'No welcome: *':'स्वागत संदेश नहीं गया: *','No template was sent':'कोई टेम्पलेट नहीं भेजा गया','Automation “*” ran':'ऑटोमेशन “*” चला',

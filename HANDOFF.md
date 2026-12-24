@@ -2,8 +2,8 @@
 
 ## Start here
 
-- Codex · feature/r2-restore-review from develop after PR 67. [TASKS](TASKS.md) tracks shared work.
-- R1 passed all GitHub checks. R2 inventory is in review. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
+- Codex · feature/r2-late-ads from develop 5d67861 after PR 68. [TASKS](TASKS.md) tracks shared work.
+- R1 passed all GitHub checks. R2 inventory passed PR 68. K-041 is a proposal. Keep it out of develop pending a decision on unrelated delayed forms. Continue independent R2 work from develop. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
 - infra/restore-review.sql reports aggregate counts under the restore marker owner. See docs/LAUNCH.md. Scripted imports recreate both markers in sequence. An empty inventory is insufficient to release a hold.
 - Older local prototype files are outside this branch. D2 must be reproducible from GitHub alone.
 
@@ -85,6 +85,8 @@
 - Audit fixes (migrations 059 and 060, `tests/audit.test.ts`, `tests/audit-logic.test.ts`): `sender_allowed` and the STOP checks go by phone number, also after the number is changed or in a second chat. Rights survive closing and reopening. A stage event stores its stage in `body`.
 
 ## Verification
+
+Migration 071 and K-041 tests cover exact cutoff, existing contacts, duplicate submissions, fresh consent and a second tenant. 26 local tests passed. PostgreSQL concurrency needs CI. See docs/BUILD_LOG.md for the changed expectation.
 
 The embedded R2 test covers two tenants, queued replies and pending campaigns, repeated reads, role denial, incomplete import and continued worker hold. The Docker rehearsal verifies the report during a real isolated restore. Check its run on this PR.
 
