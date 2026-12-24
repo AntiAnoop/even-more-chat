@@ -2,8 +2,8 @@
 
 ## Start here
 
-- Codex · feature/r2-evidence from develop 5d67861 after PR 68. [TASKS](TASKS.md) tracks shared work.
-- R1 passed all GitHub checks. R2 inventory passed PR 68. Delivery review is in progress. Keep PR 69 separate and in draft pending the owner decision about unrelated delayed leads. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
+- Codex · feature/r2-replay from develop after PR 70. [TASKS](TASKS.md) tracks shared work.
+- R1 passed all GitHub checks. R2 inventory passed PR 68. Delivery review passed PR 70. Synthetic replay tests are in review. Keep PR 69 separate and in draft pending the owner decision about unrelated delayed leads. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
 - infra/restore-review.sql reports aggregate counts under the restore marker owner. See docs/LAUNCH.md. Scripted imports recreate both markers in sequence. An empty inventory is insufficient to release a hold.
 - Older local prototype files are outside this branch. D2 must be reproducible from GitHub alone.
 
@@ -86,6 +86,8 @@
 
 ## Verification
 
+R2 rehearses delivery settlement and privacy replay in tests only. Evidence is sampled from the surviving synthetic source. No real journal, account action or operational replay tool exists. Never use the fixture to clear a real hold.
+
 The local restore rehearsal matched separate synthetic evidence for an accepted campaign and reply. The read-only planner in server/recovery.ts always requires a hold. Eight focused tests and types passed. Verify GitHub checks before merge.
 
 The embedded R2 test covers two tenants, queued replies and pending campaigns, repeated reads, role denial, incomplete import and continued worker hold. The Docker rehearsal verifies the report during a real isolated restore. Check its run on this PR.
@@ -100,4 +102,4 @@ The embedded R2 test covers two tenants, queued replies and pending campaigns, r
 
 ## Next task
 
-Continue R2 by replaying independent synthetic STOP and erasure records against a held snapshot. Confirmed deliveries are classified only. Applying outcomes and proving no replay after release are still pending. Document the source of recovery evidence and keep the hold when evidence is incomplete. Use [TASKS](TASKS.md) for acceptance criteria. No account setup or deployment. See [TESTING](TESTING.md) for commands.
+Next D1. Keep workspace-data.json compatible. Offer a separate owner-only export for unlinked conversations with pagination, audit and access tests. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.

@@ -81,6 +81,10 @@ The restore administrator can inspect counts by workspace, queue and state durin
 
 The test snapshots a queued reply and campaign, lets the synthetic source finish, and compares its results with the held restored copy. The planner matches workspace, message kind, item and any existing attempt. Duplicate evidence is idempotent. Conflicting or missing evidence keeps messages on hold. The report does not change queue rows or authorize release. A real independent source and safe settlement remain outstanding.
 
+## R2 · Repeated recovery in disposable databases
+
+The source database survives in these tests. Its accepted attempt IDs, erasure records and STOP fingerprints are read after the backup. Missing delivery evidence rolls back settlement. Two passes with complete evidence preserve quota totals and the original attempt IDs. Two subsequent worker rounds produce no repeated sends. Separate privacy checks cover failed role authorization, incomplete imports and a duplicate contact in another workspace. No production replay code or external journal was added.
+
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
 

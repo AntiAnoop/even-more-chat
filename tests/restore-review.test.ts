@@ -38,7 +38,7 @@ test('restore review is read-only and only available on completed held restores'
    // The source continues after the backup. Only its simulated results survive separately.
    const backup=await db.dumpDataDir()
    await simulatorRound(db)
-   const proof=(await db.query(`select tenant_id tenant,id item,'reply' kind,attempt,'accepted' outcome
+   const proof=(await db.query<{attempt:string,kind:string}>(`select tenant_id tenant,id item,'reply' kind,attempt,'accepted' outcome
      from crm_fake.outbound_intents where tenant_id=$1 and state='sent'
      union all select tenant_id,id,'campaign',attempt,'accepted'
      from crm_fake.recipients where tenant_id=$2 and state='sent'`,[w,workspace])).rows
@@ -60,12 +60,52 @@ test('restore review is read-only and only available on completed held restores'
    const queue=(await restored.query(`select tenant_id tenant,id item,'reply' kind,state,attempt
      from crm_fake.outbound_intents where tenant_id=$1 and state='queued'
      union all select tenant_id,id,'campaign',state,attempt
-     from crm_fake.recipients where tenant_id=$2 and state='pending'`,[w,workspace])).rows
+     from crm_fake.recipients where tenant_id=$2 and state='pending' order by kind desc`,[w,workspace])).rows
    const plan=reviewDeliveryEvidence(queue,proof)
    assert.deepEqual(plan.decisions.map(x=>x.decision),['confirm_sent','confirm_sent'])
    assert.equal(plan.requiresHold,true)
    assert.deepEqual(reviewDeliveryEvidence(queue,proof),plan)
    assert.deepEqual(await inspect(),first)
+   // Exercise only this isolated snapshot. Never clear a hold in application code.
+   const settle=async(records:unknown[])=>restored.transaction(async tx=>{
+     const gate=await tx.query("select 1 from pg_namespace where nspname='crm_restore_hold' and nspowner=current_user::regrole and not exists(select from pg_namespace where nspname='crm_restore_incomplete')")
+     assert.equal(gate.rows.length,1)
+     const review=reviewDeliveryEvidence(queue,records)
+     assert.equal(review.unmatched,0)
+     for(const row of review.decisions){
+       if(row.decision!=='confirm_sent')throw Error('Incomplete evidence')
+       const args=[row.tenant,row.item,row.reference]
+       if(row.kind==='campaign'){
+         const reserved=await tx.query<{v:string}>("select crm_fake.reserve($1,'outbound',$2,1) v",args.slice(0,2))
+         assert.ok(['reserved','settled'].includes(reserved.rows[0].v))
+         await tx.query("update crm_fake.recipients set state='sending',attempt=$3,started_at=now() where tenant_id=$1 and id=$2 and state='pending' and attempt is null",args)
+       }else{
+         await tx.query("update crm_fake.outbound_intents set state='sending',attempt=$3,started_at=now() where tenant_id=$1 and id=$2 and state='queued' and attempt is null",args)
+       }
+       const finish=row.kind==='reply'?'finish_attempt':'finish_recipient'
+       const result=await tx.query<{v:string}>("select crm_fake."+finish+"($1,$2,$3,'sent') v",args)
+       assert.equal(result.rows[0].v,'sent')
+     }
+   })
+   const usage=async(db:PGlite)=>(await db.query("select tenant_id,sum(committed)::int used,sum(reserved)::int held from crm_fake.quota_windows where resource='outbound' group by tenant_id order by tenant_id")).rows
+   const before=await usage(restored)
+   await assert.rejects(settle(proof.filter(x=>x.kind==='reply')),/Incomplete evidence/)
+   assert.deepEqual(await usage(restored),before)
+   assert.deepEqual(await inspect(),first)
+   await settle(proof)
+   await settle(proof)
+   assert.deepEqual(await inspect(),[])
+   assert.deepEqual(await usage(restored),await usage(db))
+   await assert.rejects(simulatorRound(restored),/paused for restore review/)
+   await restored.exec('drop schema crm_restore_hold restrict')
+   for(let n=0;n<2;n++){
+     const round=await simulatorRound(restored)
+     assert.deepEqual(round.outcomes,{})
+     assert.deepEqual(round.campaigns,{})
+   }
+   assert.deepEqual(await usage(restored),await usage(db))
+   const final=await restored.query<{attempt:string}>("select attempt from crm_fake.recipients where tenant_id=$1 and state='sent' union all select attempt from crm_fake.outbound_intents where tenant_id=$2 and state='sent'",[workspace,w])
+   assert.deepEqual(final.rows.map(x=>x.attempt).sort(),proof.map(x=>x.attempt).sort())
    }finally{await restored.close()}
  }finally{await db.close()}
 })
