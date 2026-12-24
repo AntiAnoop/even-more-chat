@@ -197,8 +197,25 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await owner.page.locator('[aria-label="Time zone: Dubai"]:not([aria-disabled="true"])').waitFor()
  for(let n=0;n<20&&(await demo.db.query("select 1 from tenants where time_zone='Asia/Dubai'")).rows.length===0;n++)await owner.page.waitForTimeout(100)
  assert.equal((await demo.db.query("select 1 from tenants where time_zone='Asia/Dubai'")).rows.length,1)
+ // Seed an unlinked conversation, leaving the legacy lead-only file unchanged.
+ await demo.db.query(`with t as (
+   insert into crm_fake.threads(tenant_id,phone,contact,last_inbound)
+   select tenant_id,phone,gen_random_uuid(),now() from crm_fake.numbers where tenant_id=$1 limit 1
+   returning tenant_id,phone,contact)
+   insert into crm_fake.inbound(tenant_id,phone,external_id,contact,kind,body,occurred_at)
+   select tenant_id,phone,gen_random_uuid(),contact,'text','Unlinked export example',now() from t`,[demo.workspace])
  const [everything]=await Promise.all([owner.page.waitForEvent('download'),owner.click('Export workspace data')])
  assert.equal(everything.suggestedFilename(),'workspace-data.json')
+ const legacy=JSON.parse(await readFile(await everything.path(),'utf8'))
+ assert.ok(legacy.every(entry=>entry.lead.id))
+ assert.ok(JSON.stringify(legacy).includes('Earlier 60'))
+ assert.ok(!JSON.stringify(legacy).includes('Unlinked export example'))
+ const [separate]=await Promise.all([owner.page.waitForEvent('download'),owner.click('Export unlinked chats')])
+ assert.equal(separate.suggestedFilename(),'unlinked-chats.json')
+ const unlinked=JSON.parse(await readFile(await separate.path(),'utf8'))
+ assert.ok(unlinked.some(t=>t.messages.some(m=>m.text==='Unlinked export example')))
+ assert.ok(!JSON.stringify(unlinked).includes('Earlier 60'))
+
  await owner.click('Close workspace');assert.equal(await owner.page.getByRole('button',{name:'Close it',exact:true}).isDisabled(),true)
  await owner.page.getByLabel('Type Demo Academy to confirm').fill('Demo Academy');await owner.fits();await shot(owner.page,'closing-desktop');await owner.click('Close it')
  await owner.page.getByText('This workspace is closed').waitFor();await owner.fits();await shot(owner.page,'closed-desktop')

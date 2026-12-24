@@ -99,3 +99,7 @@ Every pull request had to pass all GitHub checks before merging: types, database
 | Pilot with a few customers, then stores | Both | |
 | A real AI service for the assistant | Owner decides, then coding tool | The practice one only quotes. Needs an account, a cost limit and a privacy review |
 | A real online shop connection | Owner names the shop, then coding tool | Practice carts and orders only today |
+
+### D1 · Unlinked chats
+
+Migration 072 checks owner access on each page of 20 threads and records export activity. Existing lead JSON stays compatible. TypeScript, workspace and unlinked database tests, English and Hindi browser suites passed locally. Browser coverage checks the two downloads against the same fixture.
