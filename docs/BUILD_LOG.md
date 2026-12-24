@@ -77,6 +77,10 @@ The restore script creates a marker before importing CRM data. An updated worker
 ## R2 · Restored queue inventory
 The restore administrator can inspect counts by workspace, queue and state during the hold. The report has no message bodies, phone numbers or release action. Missing post-backup events must still be reconciled independently.
 
+## R2 · Delivery evidence rehearsal
+
+The test snapshots a queued reply and campaign, lets the synthetic source finish, and compares its results with the held restored copy. The planner matches workspace, message kind, item and any existing attempt. Duplicate evidence is idempotent. Conflicting or missing evidence keeps messages on hold. The report does not change queue rows or authorize release. A real independent source and safe settlement remain outstanding.
+
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
 
