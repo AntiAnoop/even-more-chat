@@ -71,6 +71,9 @@ Three other agents then tried to break the result. What they found, all fixed wi
 - **Assistant:** 16 of 143 test messages got a confidently wrong answer, an old price could be sent, and a 2 KB PDF could take 2 GB of memory. Now no wrong answer in those 143, at the price of more handovers.
 - **Many at once:** the test on a real PostgreSQL found two workers blocking each other on one automation template (migration 068).
 
+## R1 · Restore review
+The restore script creates a marker before importing CRM data. An updated worker checks for both the incomplete and completed markers before processing each round. The rehearsal expects HTTP 503 before administrator release and healthy service afterwards. See TASKS.md for the remaining reconciliation work.
+
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
 

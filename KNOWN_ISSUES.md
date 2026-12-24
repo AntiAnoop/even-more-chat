@@ -36,7 +36,7 @@
 | K-031 | Low | Open | A scheduled automation covers at most 200 leads a day, newest first, and is skipped if the worker is down for more than three hours. Rights per person cover seeing every lead, export and campaigns; everything else follows the role |
 | K-032 | Low | Open | The chat list reads every chat of a workspace each time: about 0.2 s with 5,000 chats and 0.8 s with 20,000, measured on the embedded database. Keep running totals per chat before a workspace grows past that |
 | K-033 | Medium | Closed | A build for a real server writes its own address into the content security policy (`web/site.ts`), and Caddy sends `frame-ancestors 'none'` as a header |
-| K-036 | High | Open | After a restore, messages that were waiting in the backup would be sent, although some may have left before. Harmless with the practice provider. A live connection needs a hold on every restored message, and a way to reapply later STOPs and erasures |
+| K-036 | High | Partial | R1 pauses the updated worker on scripted restores. R2 still needs independent evidence of later sends, STOPs and erasures. Keep live sending disabled until reconciliation and duplicate prevention pass. |
 | K-037 | Medium | Open | Backups stay on the server until somebody copies them. An automatic copy to an independent place needs the owner's choice of place |
 | K-038 | Low | Open | Webhook secrets are readable for whoever can read the private schema, so also in a backup. Move them to a vault before live use |
 | K-039 | Low | Open | If several automations start from one ad form, only the oldest runs. The page warns about it |
