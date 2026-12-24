@@ -74,6 +74,9 @@ Three other agents then tried to break the result. What they found, all fixed wi
 ## R1 · Restore review
 The restore script creates a marker before importing CRM data. An updated worker checks for both the incomplete and completed markers before processing each round. The rehearsal expects HTTP 503 before administrator release and healthy service afterwards. See TASKS.md for the remaining reconciliation work.
 
+## R2 · Restored queue inventory
+The restore administrator can inspect counts by workspace, queue and state during the hold. The report has no message bodies, phone numbers or release action. Missing post-backup events must still be reconciled independently.
+
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
 

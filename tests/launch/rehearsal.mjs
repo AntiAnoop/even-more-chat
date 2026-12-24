@@ -126,7 +126,12 @@ await certify();for(const what of ['tables','functions','sequences'])db(`alter d
 const report=restore();console.log(report);assert.match(report,/Restored 1 workspaces/);assert.deepEqual(readdirSync(keys).filter(f=>f.startsWith('open')),[]);assert.equal(bulk(),filled);assert.equal(rights(),allowed);signIn();compose('start','worker','backup')
 await until('Restored worker stays paused',()=>health()==='restore-hold 503',90)
 assert.equal(db("select count(*) from pg_namespace where nspname='crm_restore_hold'"),'1')
+const review=readFileSync('infra/restore-review.sql','utf8')
+const held=db(review)
+assert.equal(db(review),held)
+assert.equal(health(),'restore-hold 503')
 db('drop schema crm_restore_hold restrict')
+assert.throws(()=>db(review))
 await until('Health after the restore',()=>health()==='ok 200',90)
 const again=member();await ok(again.auth.signInWithPassword(login));const [saved]=(await ok(again.auth.mfa.listFactors())).totp
 assert.deepEqual(await ok(again.from('tenants').select('id')),[]) // Still asks for the second step.
