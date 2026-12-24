@@ -81,7 +81,7 @@ export default function Ads({client,workspace,denied}:Scope){
  {!!data.campaigns.length&&<Card><Heading>Results by campaign</Heading>{data.campaigns.map((c,i)=><Row key={c.name+i} between><View style={{flex:1,minWidth:0}}><Body raw>{c.name}</Body></View><Muted>{`${c.leads} ${c.leads===1?'lead':'leads'} · ${c.won} won`}</Muted></Row>)}</Card>}
  {!!data.recent.length&&<Card><Heading>Latest from your ads</Heading>{data.recent.map(r=><View key={r.id} style={{gap:2}}><Row between><Body strong raw={!!r.lead}>{r.lead??(r.state==='refused'?'Not added':'Lead removed')}</Body><Pill tone={states[r.state][1]} label={states[r.state][0]}/></Row>
  <Muted raw>{[r.campaign,r.form==='WhatsApp chat'?say(r.form):r.form,when(r.at)].filter(Boolean).join(' · ')}</Muted>{r.reason&&<Muted>{reasons[r.reason]}</Muted>}
- {!!(r.permission||r.welcome)&&<Muted raw>{[r.permission?say(permissions[r.permission]):'',r.welcome?welcomed(r.welcome):''].filter(Boolean).join(' · ')}</Muted>}</View>)}</Card>}
+ {!!(r.permission||r.welcome)&&<Muted raw>{[r.state==='refused'&&r.permission==='older'&&!r.reason?say('This form arrived after a deletion. Ask for a new submission.'):r.permission?say(permissions[r.permission]):'',r.welcome?welcomed(r.welcome):''].filter(Boolean).join(' · ')}</Muted>}</View>)}</Card>}
  <Muted>Filling in a form or starting a chat is not permission for marketing messages. Record that on the lead when you have it.</Muted></>}</>
 }
 function FormCard({form,fields,agents,busy,close,save}:{form?:Form,fields:Config['fields'],agents:Member[],busy:boolean,close:()=>void,save:(args:{label:string,agent:string|null,active:boolean,questions:Record<string,string>,permission:object})=>Promise<void>}){

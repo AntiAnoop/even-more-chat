@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Proposed practice rule for late ad forms. An unmatched form from before an erasure needs a new submission. English and Hindi messages explain why.
 - Restore administrators can inspect queued replies and campaigns without opening message contents or lifting the worker hold.
 - Scripted restores pause the practice worker until administrator review. Health reports restore-hold during the pause.
 

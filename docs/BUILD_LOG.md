@@ -77,6 +77,12 @@ The restore script creates a marker before importing CRM data. An updated worker
 ## R2 · Restored queue inventory
 The restore administrator can inspect counts by workspace, queue and state during the hold. The report has no message bodies, phone numbers or release action. Missing post-backup events must still be reconciled independently.
 
+## R2 · K-041 proposed privacy policy
+
+An old form could recreate an erased lead. Keeping phone fingerprints conflicts with the erasure tests. Migration 071 records an explicit deletion flag alongside the existing timestamp and ID. It serializes erasure and intake using the same workspace lock. Merges and earlier tombstones do not set this flag.
+
+A delayed form may match a contact already present at the time of erasure. Otherwise the workspace cannot tell whether the submission belongs to an erased person. It refuses it, including unrelated late submissions. Fresh forms still work. A new submission cannot override a STOP. The old pause test expected a five-minute-old unrelated form to start a welcome. The revised test explicitly checks refusal, absence of a lead and welcome, then exercises the original queue and pause assertions with a fresh submission. This changes behavior and needs review. No historical numbers were recovered.
+
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
 

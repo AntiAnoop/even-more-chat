@@ -327,3 +327,16 @@ if(process.env.AT_ONCE_CONTAINER)test('a backup taken while everybody works can 
  await assert.rejects(early.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query('select * from crm_fake.threads')}),{code:'42501'})
  assert.deepEqual((await early.query("select oid::regclass::text v from pg_class where relkind='r' and relnamespace::regnamespace::text in ('public','crm_fake') and not relrowsecurity")).rows,[])
 })
+test('K-041 delayed form events racing erasure cannot recreate the lead',async t=>{
+ const db=await fresh(t),ad=await adForm(db)
+ for(let i=0;i<4;i++){
+   const phone='+9198666'+String(10000+i),id=await lead(db,'Remove me',phone)
+   const version=await db.one('select version v from public.leads where tenant_id=$1 and id=$2',[w,id])
+   const results=await together(6,n=>n===i
+     ?db.call(owner,'erase_lead($1,$2,$3)',[w,id,version])
+     :ad.arrive('old-'+i+'-'+n,phone,'Yes',120))
+   assert.deepEqual(results.filter(x=>x.code),[])
+   assert.equal(await ad.arrive('after-'+i,phone,'Yes',120),'refused')
+   assert.equal(await db.one('select count(*)::int v from public.leads where tenant_id=$1 and phone=$2',[w,phone]),0)
+ }
+})

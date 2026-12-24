@@ -193,7 +193,16 @@ test('merging, erasing, closing and pausing',async()=>{
  await simulatorRound(db);const version=(await db.query<{version:number}>('select version from public.leads where id=$1',[copy])).rows[0].version;await call(owner,'erase_lead($1,$2,$3)',[w,copy,version])
  for(const part of ['zebra',a,'Asha Copy',print])assert.deepEqual(await holding(part),[],part);assert.deepEqual((await arrival('m1')).welcome,null);assert.equal(await arrive('m1',a,'Yes'),'exists')
  // Paused: people still arrive and their answer is kept, but nothing starts.
- const {rows:[was]}=await db.query<{activation:string}>('select activation from public.tenants where id=$1',[w]);await arrive('q0',b,'Yes',5);await runAutomations(db);assert.equal((await sent(b))[0].state,'queued')
+ const {rows:[was]}=await db.query<{activation:string}>('select activation from public.tenants where id=$1',[w])
+ // Without retaining erased phone fingerprints the workspace cannot prove this delayed
+ // submission belongs to a different person. No welcome until a fresh submission.
+ assert.equal(await arrive('q0',b,'Yes',5),'refused')
+ assert.equal((await arrival('q0')).permission,'older')
+ await runAutomations(db)
+ assert.equal(await lead(b),undefined)
+ assert.equal((await sent(b)).length,0)
+ assert.equal(await arrive('q0-fresh',b,'Yes'),'created')
+ await runAutomations(db);assert.equal((await sent(b))[0].state,'queued')
  await db.query("update public.tenants set activation='restricted' where id=$1",[w]);await simulatorRound(db);assert.equal((await sent(b))[0].state,'cancelled')
  assert.equal(await arrive('q1','+919811150003','Yes'),'created');await simulatorRound(db);assert.equal(await consent('+919811150003'),'granted');assert.equal((await sent('+919811150003')).length,0)
  await db.query('update public.tenants set activation=$2 where id=$1',[w,was.activation])
@@ -215,5 +224,39 @@ test('the demo shows one yes with a welcome and one no without',async()=>{
  try{
  await showcase(demo);await simulatorRound(db);const {forms:[form],recent}=await call<Overview>(owner,'ad_overview($1)',[w])
  assert.equal(form.welcome.state,'on');assert.deepEqual(recent.map(r=>[r.lead,r.permission,r.welcome?.message??r.welcome?.reason]).sort(),[['Nisha Example','given','sent'],['Varun Example','declined','no_consent']])
+ }finally{await db.close()}
+})
+test('K-041 a delayed ad cannot recreate an erased person or restore consent',async()=>{
+ const {db,save,arrive,lead,call,w,consent}=await setup(),phone='+919811120077'
+ try{
+   await save(asks,null)
+   assert.equal(await arrive('initial',phone,'Yes',90),'created')
+   assert.equal(await arrive('existing','+919811120078','Yes',90),'created')
+   const id=await lead(phone)
+   const {rows}=await db.query<{version:number}>('select version from public.leads where tenant_id=$1 and id=$2',[w,id])
+   await call(owner,'erase_lead($1,$2,$3)',[w,id,rows[0].version])
+   assert.equal(await lead(phone),undefined)
+   assert.equal(await arrive('late',phone,'Yes',60),'refused')
+   assert.equal(await arrive('late',phone,'Yes',60),'exists')
+   assert.equal(await arrive('known-late','+919811120078','Yes',60),'matched')
+   assert.equal(await arrive('unknown-late','+919811120079','Yes',60),'refused')
+   assert.equal(await lead(phone),undefined)
+   const sameTime=await db.query<{state:string}>("select crm_fake.receive_ad_lead($1,(select id from crm_fake.ad_forms where tenant_id=$1 limit 1),'at_cutoff','Example',$2,e.at,'{}','{}') state from crm_fake.erased_leads e where tenant_id=$1 and lead_id=$3",[w,phone,id])
+   assert.equal(sameTime.rows[0].state,'refused')
+   assert.equal(await arrive('fresh',phone,'Yes'),'created')
+   assert.equal(await consent(phone),'granted')
+   const copy=randomUUID()
+   await call(owner,'capture_lead($1,$2,$3,$4,null,null)',[w,copy,'Duplicate',phone])
+   const v=(await db.query<{version:number}>('select version from public.leads where tenant_id=$1 and id=$2',[w,copy])).rows[0].version
+   await call(owner,'erase_lead($1,$2,$3)',[w,copy,v])
+   assert.equal(await arrive('older-yes',phone,'Yes',45),'refused')
+   assert.equal(await consent(phone),'granted')
+   assert.equal(await arrive('new-no',phone,'No'),'matched')
+   assert.equal(await consent(phone),'withdrawn')
+   const other=await call<string>(owner,'create_workspace($1)',['Other practice workspace'])
+   const otherForm=randomUUID()
+   await call(owner,"save_ad_form($1,$2,'Other',null,true,null,null)",[other,otherForm])
+   const otherResult=await db.query<{state:string}>("select crm_fake.receive_ad_lead($1,$2,'late','Example',$3,now()-interval '1 day','{}','{}') state",[other,otherForm,phone])
+   assert.equal(otherResult.rows[0].state,'created')
  }finally{await db.close()}
 })
