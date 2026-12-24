@@ -1,10 +1,11 @@
 # Current handoff
 
-Replace this page at the end of every session. Do not append. Git history keeps earlier versions.
+## Start here
 
-- **Updated:** 24 December 2026, Claude Code
-- **Based on:** develop after PR 65 (ad welcome, shop tools, practice assistant; migrations 062 to 070). The full story is in docs/BUILD_LOG.md.
-- **Phase:** P6 preparation. P1, P3, P4 and P5 are usable locally with made-up data. Nothing is live.
+- Codex · branch feature/shared-launch-checklist · base develop 2843c84 (same files as main at PR 66). See [TASKS](TASKS.md) for the shared priority list.
+- R1 is in review. Check the open PR and its latest GitHub checks before switching tools. Keep practice mode isolated. Live services have no approval.
+- R1 changes the scripted restore, worker, tests and runbook together. Use matching versions. The empty marker schemas are created fresh on restore and deliberately excluded from backups.
+- Earlier local volume prototype files were outside this branch. D2 must be reproducible from GitHub alone. Do not rely on access to an older checkout.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -83,10 +84,9 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - Deleting an account (migration 061): `delete_my_account`. Refused for the owner of a workspace and for an operator.
 - Audit fixes (migrations 059 and 060, `tests/audit.test.ts`, `tests/audit-logic.test.ts`): `sender_allowed` and the STOP checks go by phone number, also after the number is changed or in a second chat. Rights survive closing and reopening. A stage event stores its stage in `body`.
 
-## Verified for this change
-- macOS: types, all Node tests, web build, `tests/browser.cjs`, every `tests/demo-*.mjs` in headless Chromium, and Android and iOS bundle export.
-- Migrations 062 to 070 were reviewed by three agents that had not written them. Their findings are fixed, each with a test.
-- Real Supabase Auth, including account recovery, runs only in CI. Require it to be green before merging.
+## Verification
+
+Local Node 26 on Windows. The focused worker suite covers incomplete restore, review hold, denied worker removal and safe resumption. See PROGRESS.md for results. The encrypted Docker rehearsal, Supabase Auth, browser and mobile checks run in GitHub Actions. Inspect the current run before merging.
 
 ## Known limits
 - Every tick is simulated. Nothing has been delivered to a real person.
@@ -97,9 +97,5 @@ Replace this page at the end of every session. Do not append. Git history keeps 
 - No Meta connection, no online shop, no AI service, no hosted environment, no real customer data.
 
 ## Next task
-The owner wants everything built and tested in practice mode first, without any Meta account. Do not ask for one. Practice gaps still open are in KNOWN_ISSUES.md and PROGRESS.md. iPhone-specific work waits, at the owner's request.
-To go online in practice mode, follow docs/LAUNCH.md with the owner: it needs a name, a domain, a server and a Supabase project, all chosen and paid by the owner.
-Live work needs P0. Follow docs/BUILD_BRIEF.md section 12.
 
-## Checks
-See TESTING.md.
+After R1 passes, start R2 with a synthetic backup taken before a STOP, an erasure and a confirmed delivery. Document the source of recovery evidence and keep the hold when evidence is incomplete. Use [TASKS](TASKS.md) for acceptance criteria. No account setup or deployment. See [TESTING](TESTING.md) for commands.

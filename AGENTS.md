@@ -1,5 +1,7 @@
 # Coding agent instructions — WhatsApp CRM
 
+[Shared task queue for Claude and Codex](TASKS.md) · [Current handoff](HANDOFF.md)
+
 ## Read order before editing
 1. This file, PROJECT.md, ROADMAP.md, HANDOFF.md and PROGRESS.md.
 2. Relevant sections of docs/BUILD_BRIEF.md (canonical detailed requirements v1.4).

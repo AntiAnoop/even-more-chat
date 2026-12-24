@@ -32,6 +32,12 @@ test('the worker account can do every job, but not touch accounts, operators or 
  await db.exec("update crm_fake.jobs set queued_at=clock_timestamp() where finished_at is null;update public.tenants set closed_at=clock_timestamp()-interval '31 days' where id<>'"+demo.workspace+"'")
  const before=(await db.query<{n:number}>('select count(*)::int n from public.tenants')).rows[0].n
  await db.exec('set role crm_worker')
+ await db.exec('reset role; create schema crm_restore_incomplete; set role crm_worker')
+ await assert.rejects(simulatorRound(db),/paused for restore review/)
+ await db.exec('reset role; alter schema crm_restore_incomplete rename to crm_restore_hold; set role crm_worker')
+ await assert.rejects(simulatorRound(db),/paused for restore review/)
+ await assert.rejects(db.exec('drop schema crm_restore_hold'),{code:'42501'})
+ await db.exec('reset role; drop schema crm_restore_hold restrict; set role crm_worker')
  for(let i=0;i<4;i++){await simulatorRound(db);await tidy(db)}
  await db.query("select crm_fake.report_service('worker')")
  const state=(await db.query<{v:{worker:number,failed:number,backup:number|null}}>('select crm_fake.service_state() v')).rows[0].v
@@ -52,6 +58,10 @@ test('the worker account sends a plain reply in a chat without a lead',async()=>
  await round()
  const {chats}=await call(o,"chat_list($1,'open','',50,null,null)",[w]) as {chats:{thread_id:string}[]}
  assert.equal(await call(o,'demo_reply($1,$2,$3,$4)',[w,chats[0].thread_id,randomUUID(),'Hello']),'queued')
+ await db.exec('create schema crm_restore_hold')
+ await assert.rejects(round(),/paused for restore review/)
+ assert.deepEqual((await db.query('select state,attempt from crm_fake.outbound_intents where tenant_id=$1',[w])).rows,[{state:'queued',attempt:null}])
+ await db.exec('drop schema crm_restore_hold restrict')
  await round()
  const {items}=await call(o,'demo_thread($1,$2)',[w,chats[0].thread_id]) as {items:{direction:string,state:string}[]}
  assert.equal(items.find(x=>x.direction==='out')?.state,'sent')

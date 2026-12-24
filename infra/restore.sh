@@ -11,7 +11,7 @@ work=$(mktemp -d "$(dirname "$1")/open.XXXXXX"); trap 'rm -rf "$work"' EXIT
 [ ! -f "$1.sha256" ] || (cd "$(dirname "$1")" && sha256sum -c "$(basename "$1").sha256" > /dev/null) || { echo 'The backup file is damaged.'; exit 1; }
 age -d -i "$2" -o "$work/dump" "$1"
 pg_restore -l "$work/dump" > "$work/list"
-run "do \$\$ declare r text; begin foreach r in array array['crm_worker','crm_backup'] loop
+run "create schema crm_restore_incomplete; do \$\$ declare r text; begin foreach r in array array['crm_worker','crm_backup'] loop
   if not exists(select from pg_roles where rolname=r) then execute format('create role %I nologin bypassrls',r); end if; end loop; end \$\$;
   grant pg_read_all_data to crm_backup; create schema if not exists supabase_migrations;
   alter default privileges in schema public revoke all on tables from anon,authenticated,service_role;
@@ -32,6 +32,8 @@ run "grant usage on schema public,crm_fake to crm_worker; grant usage on schema 
   alter default privileges in schema public,crm_fake grant usage on sequences to crm_worker;
   delete from crm_fake.service;
   do \$\$ begin if exists(select from pg_publication where pubname='supabase_realtime') then alter publication supabase_realtime add table public.access_signals; end if; end \$\$;
+  alter schema crm_restore_incomplete rename to crm_restore_hold;
   notify pgrst,'reload schema'"
 echo "Restored $(run 'select count(*) from public.tenants') workspaces and $(run 'select count(*) from auth.users') accounts."
+echo 'Worker paused for restore review. Follow docs/LAUNCH.md before starting the worker.'
 echo 'Changes made after this backup are missing, also STOP requests and sent messages. See docs/LAUNCH.md before anybody continues.'

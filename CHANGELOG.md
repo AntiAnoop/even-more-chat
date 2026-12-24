@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Scripted restores pause the practice worker until administrator review. Health reports restore-hold during the pause.
+
 ## v1.4 — 22 Dec 2026 (documentation only)
 - Unified Codex/Claude Code A–Z implementation handoff with canonical latest free-forever/direct-provider payment model.
 - Added root agent instructions, roadmap, phase/handoff and test evidence files, Git hygiene and ADR template.

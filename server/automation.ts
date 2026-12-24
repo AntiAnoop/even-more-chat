@@ -41,7 +41,12 @@ async function receive(db:Db,limit=50){
  }
 }
 // Incoming messages and delivery reports first, then automations, replies, campaigns and webhooks. Webhooks use the simulated sender, so nothing leaves this machine.
+// The administrator creates this marker before importing any CRM data.
+// Inspect the catalog directly. The worker has no rights on the marker schema.
+export class RestoreHold extends Error {}
 export async function simulatorRound(db:Db){
+ const gate=await db.query<{ready:boolean}>("select not exists(select from pg_catalog.pg_namespace where nspname in ('crm_restore_incomplete','crm_restore_hold')) as ready")
+ if(gate.rows[0]?.ready!==true)throw new RestoreHold('Worker paused for restore review')
  await receive(db)
  await db.query('select crm_fake.simulate_progress(100)')
  const automations=await runAutomations(db)

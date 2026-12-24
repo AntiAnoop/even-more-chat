@@ -87,10 +87,13 @@ Only into a new, empty Supabase project. The script refuses any other.
      crm-backup sh /usr/local/bin/restore.sh /work/FILE.dump.age /work/crm-backup-key.txt
    ```
    Delete the folder `work` afterwards.
-3. Give `crm_worker` and `crm_backup` new passwords, change `infra/.env` and the secrets to the new project, then `docker compose up -d --build`.
-4. Everybody signs in again. Passwords and authenticators stay the same.
+3. Keep the new project isolated. Use matching, updated restore and worker images. During import, the administrator owns an empty schema named crm_restore_incomplete. If that remains, the restore failed. Do not remove it or use this project. Investigate and retry into a fresh empty project.
+4. Give `crm_worker` and `crm_backup` new passwords, change `infra/.env` and the secrets to the new project, then `docker compose up -d --build`.
+5. A successful import renames the marker to crm_restore_hold. The updated worker reports HTTP 503 with restore-hold and skips all rounds including cleanup. Inspect the restore report, data, identity and access checks, pending messages, campaigns and opt-outs before resuming. Old workers, manual SQL and other entry points are outside this guard.
+6. **Only for an isolated synthetic practice restore**, after review, the database administrator may run `DROP SCHEMA crm_restore_hold RESTRICT;` on the restored database. The worker retries automatically. Verify health and a single synthetic reply. Never release a live queue using this procedure.
+7. Everybody signs in again. Passwords and authenticators stay the same.
 
-**Changes made after the backup are lost**, also a STOP, an erased lead or a deleted account. Before sending anything, ask your users to repeat those. Messages still waiting in the backup may have left already. In practice mode that is harmless, but a live connection needs a hold on every restored message first (K-036).
+**Changes made after the backup are lost**, also a STOP, an erased lead or a deleted account. Keep live sending disabled until an independent record of later opt-outs, erasures and delivery outcomes has been reconciled. Uncertain messages must remain held (K-036).
 
 ## If something goes wrong
 - **Stop all sending:** `docker compose stop worker`. People can still read and export.
