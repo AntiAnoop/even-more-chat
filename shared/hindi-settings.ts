@@ -1,5 +1,19 @@
 // Hindi for the pages under More. Same rules as hindi.ts. The operator's own pages stay in English.
 export const settings:Record<string,string>={
+ 'Volume simulator':'संदेश संख्या का सिमुलेशन',
+ 'Typical day':'सामान्य दिन',
+ 'Provider outage':'सेवा बंद',
+ 'Slow delivery':'धीमी डिलीवरी',
+ 'Fixed examples only. No messages are sent or limits used. These figures do not measure capacity.':'ये केवल उदाहरण हैं। कोई संदेश नहीं जाता और सीमा नहीं कटती। ये आँकड़े क्षमता नहीं मापते।',
+ 'Simulated recipients':'काल्पनिक प्राप्तकर्ता',
+ 'Blocked before sending':'भेजने से पहले रोके गए',
+ 'Still queued':'कतार में बाकी',
+ 'Unconfirmed attempts':'अपुष्ट प्रयास',
+ 'Failed attempts':'विफल प्रयास',
+ 'Sent only':'केवल भेजे गए',
+ 'Delivered but unread':'पहुँचे पर पढ़े नहीं गए',
+ 'Read messages':'पढ़े गए संदेश',
+ 'Check unconfirmed attempts before retrying to avoid duplicates.':'दोबारा भेजने से पहले अपुष्ट प्रयास जाँचें ताकि संदेश दो बार न जाए।',
  // Shared words
  On:'चालू',Off:'बंद',Draft:'ड्राफ़्ट',Sending:'भेजा जा रहा है',Waiting:'इंतज़ार में',Rejected:'अस्वीकार',Skipped:'छोड़े गए',Scheduled:'तय समय पर',Paused:'रुका हुआ',Finished:'पूरा',Stopped:'रुक गया',Failed:'नहीं हुआ',
  'Turn on':'चालू करें','Turn off':'बंद करें',Pause:'रोकें',Resume:'फिर चलाएँ',Continue:'आगे बढ़ें','Keep it':'रहने दें',Now:'अभी',Text:'टेक्स्ट',Copy:'कॉपी करें',Field:'फ़ील्ड',Who:'किसे',When:'कब',Then:'फिर',Undo:'वापस लें',

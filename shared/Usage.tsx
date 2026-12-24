@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react'
 import {View} from 'react-native'
 import {z} from 'zod'
+import VolumeDemo from './VolumeDemo'
 import Unconfirmed from './Unconfirmed'
 import {requestId} from './crm'
 import {useAction,useLoad,type Session} from './data'
@@ -40,6 +41,7 @@ export default function Usage(session:Session & {denied:()=>void}){
  {page.failed?<Notice>Could not load usage. Refresh to check your access.</Notice>:!u?<Muted>Loading…</Muted>:<>
  {u.meters.map(m=><MeterCard key={m.resource} m={m} reset={`${say('Starts again at midnight UTC. In your time zone:')} ${u.resets} (${u.zone})`} campaigns={u.campaigns} busy={busy} ask={ask}/>)}
  <Card><Heading>Other limits</Heading>{u.counts.filter(c=>counted[c.name]).map(c=><Row key={c.name} between><Body>{counted[c.name]}</Body><Muted>{amountOf(c)}</Muted></Row>)}</Card></>}
+ <VolumeDemo/>
  <Unconfirmed {...session} settled={page.reload}/></>
 }
 function MeterCard({m,reset,campaigns,busy,ask}:{m:Meter,reset:string,campaigns:number,busy:boolean,ask:(kind:Kind,request:string,reason:string)=>Promise<boolean>}){
