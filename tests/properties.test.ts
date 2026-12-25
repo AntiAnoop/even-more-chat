@@ -190,3 +190,30 @@ test('withdrawal leaves the property free for another enquiry and cannot be undo
    assert.equal((await db.query('select 1 from public.deals where tenant_id=$1',[w])).rows.length,0)
  }finally{await db.close()}
 })
+
+test('final cleanup removes booked flats and planned project visits only after the closure window',async()=>{
+ const {db,call,w,ids,project,save,add,unit,lead,mark}=await setup()
+ try{
+   const other=await call(owner,"create_workspace('Other practice workspace')")
+   const {version}=await call<{version:number}>(owner,'workspace_setup($1)',[w])
+   await call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'visits',shown:true}])])
+   const mira=await lead('Mira Example')
+   await save(owner,project,'Practice Heights')
+   await call(owner,"book_visit($1,$2,$3,$4,null,$5,date_trunc('hour',now())+interval '45 days',60,'')",[w,randomUUID(),mira,project,ids[agent]])
+   await assert.rejects(call(owner,'remove_item($1,$2,0)',[w,project]),{code:'VS002'})
+   await add(owner,'A',1,1)
+   const flat=await unit('101'),deal=randomUUID()
+   await call(agent,"advance_booking($1,$2,$3,$4,null,'enquiry',$5)",[w,mira,deal,flat.id,flat.version])
+   await mark(agent,'101','booked',mira)
+   const clean=async()=>(await db.query<{id:string|null}>('select crm_fake.delete_closed() id')).rows[0].id
+   await call(owner,"close_workspace($1,'Demo Academy')",[w])
+   assert.equal(await clean(),null)
+   assert.equal((await db.query('select from crm_fake.item_claims where tenant_id=$1',[w])).rows.length,1)
+   await db.query("update public.tenants set closed_at=now()-interval '31 days' where id=$1",[w])
+   assert.equal(await clean(),w)
+   for(const table of ['public.deals','crm_fake.items','crm_fake.item_claims','crm_fake.visits','crm_fake.visit_times','crm_fake.visit_events']){
+     assert.equal((await db.query('select from '+table+' where tenant_id=$1',[w])).rows.length,0,table)
+   }
+   assert.equal((await db.query('select from public.tenants where id=$1',[other])).rows.length,1)
+ }finally{await db.close()}
+})

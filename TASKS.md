@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Codex | C1 flat bookings on feature/c1-bookings | Deals, LeadUnits, booking controls, Hindi and property tests | 077 | lead_deals, save_deal, close_deal, lead_file |
+| Codex | C1 flat bookings on feature/c1-bookings | Deals, LeadUnits, booking controls, Hindi and property tests | 077 | lead_deals, save_deal, close_deal, lead_file, release_claims, release_places |
 
 ## Work that can proceed without accounts
 

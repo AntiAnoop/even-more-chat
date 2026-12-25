@@ -151,3 +151,25 @@ begin
     join public.templates t on t.tenant_id=c.tenant_id and t.id=c.template_id where r.tenant_id=workspace and r.lead_id=lead),
   'ads',crm_fake.ads_of(workspace,lead),'orders',crm_fake.orders_of(workspace,lead),'assistant',crm_fake.assistant_of(workspace,lead),'properties',crm_fake.properties_of(workspace,lead),'visits',crm_fake.visits_of(workspace,lead));
 end $function$;
+
+-- During final workspace deletion the cleanup loop removes dependants and retries blocked parents.
+create or replace function crm_fake.release_claims() returns trigger language plpgsql security definer set search_path='' as $$
+declare keep uuid:=nullif(current_setting('crm.merging',true),'')::uuid;
+begin
+ if current_setting('crm.deleting',true)=old.tenant_id::text then return old; end if;
+ if keep is not null then update crm_fake.item_claims set lead_id=keep where tenant_id=old.tenant_id and lead_id=old.id;
+ else
+   delete from crm_fake.item_claims where tenant_id=old.tenant_id and lead_id=old.id and (ended_at is not null or state='hold');
+   update crm_fake.item_claims set lead_id=null where tenant_id=old.tenant_id and lead_id=old.id;
+ end if;
+ return old;
+end $$;
+
+-- During final workspace deletion the cleanup loop removes dependants and retries blocked parents.
+create or replace function crm_fake.release_places() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if current_setting('crm.deleting',true)=old.tenant_id::text then return old; end if;
+ if exists(select from crm_fake.visits a where a.tenant_id=old.tenant_id and a.item_id=old.id and a.state='planned' and a.ends>clock_timestamp()) then raise exception 'visits_planned' using errcode='VS002'; end if;
+ update crm_fake.visits set item_id=null where tenant_id=old.tenant_id and item_id=old.id;
+ return old;
+end $$;

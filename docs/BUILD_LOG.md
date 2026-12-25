@@ -127,3 +127,5 @@ C1 PR 77 adds the weekly calendar, hours, lead and chat booking, simulated detai
 PR 77 merged into develop (ec58c06). All four checks passed on 9f13c43. GitHub run 51808738153 confirmed the simultaneous host reservation test. C1 continues with booking stages in 077.
 
 PR 79 · Migration 077 and Deals controls add one open enquiry per flat, explicit buyer confirmation, withdrawal, property grid synchronization, Hindi and export coverage. Local npm run check passed 261 tests. Follow-up TypeScript and six focused checks passed. PostgreSQL concurrency awaits CI.
+
+PR 79 follow-up · Practice schedule testing exposed a workspace_closed error when deletion tried to anonymize a booked claim. Final cleanup now defers claims and visits to the existing foreign-key retry loop. All 18 focused tests passed locally.
