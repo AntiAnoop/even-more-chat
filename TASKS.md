@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C2 own-section automations on `feature/c2-own-automations` | Automations, StepForm, TemplateStep, Variables, own section files | 083 and 084 | 083: `valid_graph`, `next_event`, `order_part`, `require_order_start`, `valid_template_step`, `template_refusal`, `queue_template`, `end_event_runs`, `save_record`, `delete_record` |
+| Claude | C3 education on `feature/c3-courses` | Course files, packs, Access, ChatTools, Sections, demo samples | 084 to 087 | 084: `section_list`, `section_use`, `remove_item` |
 
 ## Work that can proceed without accounts
 

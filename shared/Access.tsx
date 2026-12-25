@@ -20,6 +20,7 @@ import Products from './Products'
 import Properties from './Properties'
 import Visits from './Visits'
 import Payments from './Payments'
+import Courses from './Courses'
 import Offers from './Offers'
 import Orders from './Orders'
 import Assistant from './Assistant'
@@ -40,7 +41,7 @@ import NoticesPage,{useNotices} from './Notices'
 import {Avatar,Badge,Empty,Heading,Item,Muted,color} from './ui'
 
 type Props=Session & {name:string,paused:boolean,without:string[],layout:Layout,relayout:(next:Layout)=>void,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
-const extras:Record<string,string[]>={owner:['Sections','Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Meta ads','AI assistant','Properties','Site visits','Payments','Offers','Products','Orders','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','AI assistant','Properties','Site visits','Payments','Offers','Products','Orders','Import and export'],agent:['Home','Notifications','Reports','Properties','Site visits','Payments','Offers','Products','Orders','Import and export'],analyst:['Home','Notifications','Reports']}
+const extras:Record<string,string[]>={owner:['Sections','Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Meta ads','AI assistant','Properties','Courses','Site visits','Payments','Offers','Products','Orders','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','AI assistant','Properties','Courses','Site visits','Payments','Offers','Products','Orders','Import and export'],agent:['Home','Notifications','Reports','Properties','Courses','Site visits','Payments','Offers','Products','Orders','Import and export'],analyst:['Home','Notifications','Reports']}
 // The menu in groups. The sections of the business come first, in the owner's order. A role sees only its own pages, and empty groups disappear.
 const groups:[string,string[]][]=[['',['Home','Notifications','Reports']],['Messages',['Campaigns','Templates','Saved replies','Automations']],['Leads',['Pipeline and fields','Duplicate leads','Import and export']],['Workspace',['Team','Usage','History','Data and closing']],['Connections',['API keys','Webhooks']]]
 export default function Access({client,workspace,role,name,paused,without,layout,relayout,page,go,busy,refresh,invites,account}:Props){
@@ -72,6 +73,7 @@ export default function Access({client,workspace,role,name,paused,without,layout
  current==='Products'?<Products {...session} denied={refresh}/>:
  current==='Properties'?<Properties {...session} denied={refresh}/>:
  current==='Site visits'?<Visits {...session} denied={refresh}/>:
+ current==='Courses'?<Courses {...session} denied={refresh}/>:
  current==='Offers'?<Offers {...session} denied={refresh}/>:
  current==='Payments'?<Payments {...session} denied={refresh}/>:
  current==='Orders'?<Orders {...session} denied={refresh}/>:
