@@ -401,6 +401,17 @@ test('entries move on while automations start and customers are exchanged, and n
  // Whatever waited for the first step has been stopped.
  assert.equal(await db.one("select count(*)::int v from crm_fake.runs x join crm_fake.record_events e on e.tenant_id=x.tenant_id and e.id=x.event_id where e.step=$1 and x.state in ('ready','waiting','asking')",[steps[0].id]),0)
 })
+test('paper reminders start once, while papers arrive and students move on, and nothing locks up',async t=>{
+ const db=await fresh(t),course=randomUUID(),id=randomUUID(),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true}])]);await db.call(owner,"save_course($1,$2,null,'BBA',null,'{\"papers\":[\"Photo\"]}')",[w,course])
+ await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,'Papers',JSON.stringify({trigger:{type:'application',status:'papers'},steps:[{id:'w',type:'wait',minutes:60},{id:'k',type:'task',title:'Call',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])
+ const apps=Array.from({length:12},()=>randomUUID());for(let n=0;n<12;n++)await db.call(owner,'save_application($1,$2,null,$3,$4,null,$5,null,null)',[w,apps[n],await lead(db,'Paper '+n,'+9198445000'+(10+n),agent),course,'Paper '+n])
+ const at=await db.one("select ((crm_fake.today($1)+3)+time '11:00') at time zone time_zone v from public.tenants where id=$1",[w]),remind=()=>db.one('select crm_fake.paper_reminders($1) v',[at])
+ const all=await together(32,n=>n%4===0?remind():n%4===1?db.call(owner,"mark_paper($1,$2,0,'Photo',true)",[w,apps[n>>2]]):n%4===2?db.call(owner,"move_application($1,$2,0,'offered')",[w,apps[n>>2]]):db.one('select crm_fake.next_event() v'))
+ assert.deepEqual(all.filter(x=>x.code&&x.code!=='P0001'),[],JSON.stringify(all));for(let i=0;i<2;i++)await remind();while(await db.one('select crm_fake.next_event() v'));
+ for(const [n,a] of apps.entries()){const count=await db.one("select count(*)::int v from crm_fake.application_events where application_id=$1 and kind='papers'",[a]);assert.ok(n<8?count<=1:count===1,n+': '+count)}
+ // The first eight have their paper or moved on, so nothing about papers still waits.
+ assert.equal(await db.one("select count(*)::int v from crm_fake.runs x join crm_fake.application_events e on e.tenant_id=x.tenant_id and e.id=x.event_id where e.application_id=any($1) and e.kind='papers' and x.state in ('ready','waiting','asking')",[apps.slice(0,8)]),0)
+})
 test('the last seats of a batch are given once, also while students change batch',async t=>{
  const db=await fresh(t),course=randomUUID(),small=randomUUID(),other=randomUUID(),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true}])])
  await db.call(owner,"save_course($1,$2,null,'BBA',null,'{}')",[w,course]);await db.call(owner,"save_batch($1,$2,$3,null,'Small','{\"seats\":2}')",[w,course,small]);await db.call(owner,"save_batch($1,$2,$3,null,'Other','{\"seats\":9}')",[w,course,other])

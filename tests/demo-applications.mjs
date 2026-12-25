@@ -17,5 +17,7 @@ await withDemo(async({demo,people,enter,shot})=>{
  await click('Received: Photo');await page.getByText('Papers received: 1 of 2',{exact:true}).waitFor()
  const agent=await enter(people.agent,1280),a=agent.page;await agent.click('Chats');await agent.click('Open conversation with Mira Example');await agent.click('Attach and more');await agent.click('Ask for papers');await a.getByText('Marksheet',{exact:true}).waitFor();await agent.fits();await shot(a,'applications-4-papers')
  await agent.click('Ask papers of Kabir Example');await a.getByText(/Papers for Kabir Example, BBA:\s+- Marksheet\s+Please/).last().waitFor()
+ // The owner sets up the automatic reminder from an example.
+ const boss=await enter(people.owner,360);await boss.click('More');await boss.click('Automations');await boss.click('Start from Remind about missing papers');await boss.page.getByText(/^Goes out 3 and 7 days after the last change/).waitFor();await boss.fits();await shot(boss.page,'applications-5-reminder')
  console.log('PASS students apply, get a seat, and a full batch refuses')
 })
