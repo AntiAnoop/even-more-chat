@@ -17,7 +17,7 @@ export const step=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('assign'),agent:z.string(),free:z.boolean()}),
  z.object({...base,type:z.literal('handoff')})])
 export type Step=z.infer<typeof step>
-export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule','form','cart','order','visit','payment']),form:z.string().optional(),status:z.string().optional(),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
+export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule','form','cart','order','visit','payment','own']),section:z.string().optional(),form:z.string().optional(),status:z.string().optional(),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
 export type Graph=z.infer<typeof graph>
 export const adForms=z.array(z.object({id:z.uuid(),name:z.string()}))
 export type AdForm=z.infer<typeof adForms>[number]
@@ -32,7 +32,7 @@ export const stepNames:Record<Step['type'],string>={message:'Send message',templ
 export const endings:Record<string,string>={ready:'Starting',waiting:'Waiting',asking:'Waiting for an answer',done:'Finished',handed_off:'Handed to a person',stopped:'Stopped'}
 export const reasons:Record<string,string>={human_replied:'A person replied',turned_off:'The automation was turned off',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed',workspace_restricted:'Sending was paused for this workspace',
  no_lead:'Not linked to a lead',no_phone:'No phone number',no_consent:'No marketing permission recorded',template_unavailable:'Template is no longer approved',template_changed:'Template changed after publishing',
- missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat',bought:'The customer bought',cart_emptied:'The cart was emptied',order_cancelled:'The order was cancelled',order_returned:'The order was returned',visit_changed:'The visit was changed',payment_changed:'The payment was made or changed'}
+ missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat',bought:'The customer bought',cart_emptied:'The cart was emptied',order_cancelled:'The order was cancelled',order_returned:'The order was returned',visit_changed:'The visit was changed',payment_changed:'The payment was made or changed',entry_changed:'The entry was moved or changed'}
 export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='template'?{id,type,template:'',mapping:{}}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
  type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:type==='assign'?{id,type,agent:'least',free:true}:{id,type}
 // IDs are kept when steps move, so jumps keep pointing at the same step.
@@ -43,6 +43,7 @@ export function problems(g:Graph,approved:Template[]=[]){
  if(!g.steps.length)found.push('Add at least one step.')
  if(g.trigger.type==='stage'&&!g.trigger.stage)found.push('Choose the stage that starts this.')
  if(g.trigger.type==='tag'&&!g.trigger.tag?.trim())found.push('Write the tag that starts this.')
+ if(g.trigger.type==='own'&&!g.trigger.section)found.push('Choose the section that starts this.')
  if(g.trigger.type==='schedule'&&!g.trigger.days?.length)found.push('Choose at least one day.')
  g.steps.forEach((s,i)=>{
    const say=(text:string)=>found.push(`Step ${i+1}: ${text}`)
@@ -51,7 +52,7 @@ export function problems(g:Graph,approved:Template[]=[]){
    if(s.type==='template'){
      const t=approved.find(x=>x.id===s.template)
      if(!t)say('choose an approved template.')
-     else if(t.variables.some(v=>{const r=s.mapping[v];return !r||r.from==='text'&&!r.text.trim()||r.from==='order'&&!orderParts[g.trigger.type]?.some(p=>p[0]===r.part)}))say('choose what fills each part of the template.')
+     else if(t.variables.some(v=>{const r=s.mapping[v];return !r||r.from==='text'&&!r.text.trim()||r.from==='order'&&!orderParts[g.trigger.type]?.some(p=>p[0]===r.part)&&!(g.trigger.type==='own'&&/^[0-9a-f-]{36}$/.test(r.part))}))say('choose what fills each part of the template.')
    }
    if(s.type==='ask'){
      const labels=s.options.map(o=>o.label.trim().toLowerCase())
@@ -93,6 +94,8 @@ export const recipes:Record<string,{name:string,graph:Graph}>={
 export const shopRecipes:typeof recipes={
  'Remind about a left cart':{name:'Cart reminder',graph:{trigger:{type:'cart'},steps:[{id:'s1',type:'template',template:'',mapping:{}},{id:'s2',type:'wait',minutes:1440},{id:'s3',type:'task',title:'Ask about the cart',days:0}]}},
  'Order updates':{name:'Order updates',graph:{trigger:{type:'order'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
+// The section is filled in when it is opened.
+export const ownRecipes:typeof recipes={'Tell the customer about a new step':{name:'Step update',graph:{trigger:{type:'own'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 export const paymentRecipes:typeof recipes={
  'Payment due soon':{name:'Payment due soon',graph:{trigger:{type:'payment',status:'soon'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'Payment due today':{name:'Payment due today',graph:{trigger:{type:'payment',status:'today'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},

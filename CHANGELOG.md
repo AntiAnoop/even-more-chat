@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- An automation can start when an entry in your own section reaches a step, and the message can use its fields.
 - Build your own section: a name, a picture, your own fields and steps, for everyone or only for owners and managers. Entries can belong to a customer and show on the lead.
 - Reports show how many people booked a flat after their site visit, by project, team member and source. Marking a visit done moves that person's enquiry to visited.
 - Offers: festival and launch offers with a first and last day. The team sends them in a chat only while they run.

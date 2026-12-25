@@ -13,7 +13,7 @@ import Examples from './Examples'
 import {useLayout} from './layout'
 import {anyRecipes} from './packs'
 import {staff,type Member} from './Team'
-import {adForms,endings,fresh,hourName,weekdays,problems,reasons,recipes,shopRecipes,stepId,stepNames,trial,paymentRecipes,visitRecipes,workflows,type AdForm,type Graph,type Step} from './automation'
+import {adForms,endings,fresh,hourName,weekdays,problems,reasons,recipes,shopRecipes,stepId,stepNames,trial,ownRecipes,paymentRecipes,visitRecipes,workflows,type AdForm,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
@@ -28,7 +28,7 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
    const [w,t,config,team,f]=await Promise.all([client.rpc('list_workflows',{workspace}).throwOnError(),client.rpc('list_templates',{workspace}).throwOnError(),loadConfig(client,workspace),role==='owner'?client.rpc('member_scopes',{workspace}).throwOnError():null,client.rpc('ad_form_names',{workspace}).throwOnError()])
    return {workflows:workflows.parse(w.data),templates:templateList.parse(t.data).filter(x=>x.state==='approved'),config,forms:adForms.parse(f.data),agents:team?staff.parse(team.data):null}
  },workspace+role)
- const {pack,on}=useLayout()
+ const {pack,on,own}=useLayout(),mine=own.filter(s=>s.shown)
  const send=async(fn:string,args:Record<string,unknown>)=>{
    const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()})
    list.reload();return done
@@ -40,12 +40,12 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  if(editing)return <Editor full={full} scope={{client,workspace}} key={editing.id} start={editing} config={config} templates={list.data.templates} forms={list.data.forms} agents={list.data.agents} busy={busy} problem={problem} close={()=>edit(null)}
    save={async(title,graph)=>{if(await send('save_workflow',{workflow:editing.id,expected:editing.version,title,graph}))edit(null)}}
    test={async(graph,answers,sample)=>{let result:z.infer<typeof trial>|null=null;await act(async()=>{result=trial.parse((await client.rpc('simulate_workflow',{workspace,graph,stage:config.stages[0]?.id??null,tags:[],hour:new Date().getHours(),answers,sample_details:sample}).throwOnError()).data)});return result}}/>
- const every={...recipes,...shopRecipes,...visitRecipes,...paymentRecipes}
+ const every={...recipes,...shopRecipes,...visitRecipes,...paymentRecipes,...ownRecipes}
  const open=(name:string,graph:Graph)=>edit({id:requestId(),version:null,name,graph})
  return <><Row><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
  {!!problem&&<Told>{problem}</Told>}
- <Card><Heading>Start from an example</Heading><Examples all={Object.keys(every).filter(k=>(on('visits')||!(k in visitRecipes))&&(on('payments')||!(k in paymentRecipes)))} mine={pack?[...pack.recipes,...anyRecipes,...on('orders')?Object.keys(shopRecipes):[],...on('visits')?Object.keys(visitRecipes):[],...on('payments')?Object.keys(paymentRecipes):[]]:[]} press={label=>open(every[label].name,every[label].graph)}/></Card>
+ <Card><Heading>Start from an example</Heading><Examples all={Object.keys(every).filter(k=>(on('visits')||!(k in visitRecipes))&&(on('payments')||!(k in paymentRecipes))&&(mine.length>0||!(k in ownRecipes)))} mine={pack?[...pack.recipes,...anyRecipes,...on('orders')?Object.keys(shopRecipes):[],...on('visits')?Object.keys(visitRecipes):[],...on('payments')?Object.keys(paymentRecipes):[],...mine.length?Object.keys(ownRecipes):[]]:[]} press={label=>{const {name,graph}=every[label];open(name,graph.trigger.type==='own'?{...graph,trigger:{type:'own',section:mine[0]?.id}}:graph)}}/></Card>
  {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
  {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading raw>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}
@@ -82,7 +82,7 @@ function Editor({full,scope,start,config,templates,forms,agents,busy,problem,clo
  const [fits,fit]=useState<Record<string,boolean>>({})
  // Only owners give leads to agents, by hand or by automation.
  const types=(Object.keys(stepNames) as Step['type'][]).filter(t=>t!=='assign'||!!agents)
- const {steps,trigger}=graph,issues=problems(graph,templates),seen=reached(steps)
+ const {own}=useLayout(),{steps,trigger}=graph,issues=problems(graph,templates),seen=reached(steps)
  const change=(next:Graph)=>{keep([...past.slice(-49),graph]);set(next);show(null);reply([])}
  // Moving a box changes nothing about the path, so a test result stays on screen.
  const draw=(next:Graph)=>{if(next===graph)return;keep([...past.slice(-49),graph]);set(next);if(JSON.stringify(next.steps.map(({x:_,y:__,...s})=>s))!==JSON.stringify(steps.map(({x:_,y:__,...s})=>s))){show(null);reply([])}}
@@ -93,7 +93,7 @@ function Editor({full,scope,start,config,templates,forms,agents,busy,problem,clo
  const checks=steps.flatMap(s=>s.type==='condition'&&s.test==='field'&&s.field?[{key:s.field+':'+s.value,field:s.field,value:s.value}]:[]).filter((c,i,all)=>all.findIndex(x=>x.field===c.field)===i)
  const run=async(said:string[])=>{const r=await test(graph,said,Object.fromEntries(checks.filter(c=>fits[c.key]!==false).map(c=>[c.field!,c.value||'Example'])));if(r){reply(said);show(r)}}
  const asked=result?.end==='asking'?steps[(result.trace.at(-1)?.step??1)-1]:undefined
- const starts=trigger.type==='schedule'?trigger.days?.length===7?fill('Every day at *',hourName(trigger.hour??0)):fill('Every * at *',trigger.days?.map(d=>say(weekdays[d-1])).join(', ')||'…',hourName(trigger.hour??0)):trigger.type==='created'?say('A lead is added'):trigger.type==='due'?say('A follow-up is due'):trigger.type==='form'?(name=>name?fill('The form “*” is filled in',name):say('An ad form is filled in'))(forms.find(f=>f.id===trigger.form)?.name):trigger.type==='cart'?say('A cart was left'):trigger.type==='order'?say('An order changes'):trigger.type==='visit'?say('A visit changes'):trigger.type==='payment'?say('A payment is due or made'):trigger.type==='tag'?fill('The tag “*” is added',trigger.tag||'…'):trigger.type==='stage'?(name=>name?fill('A lead reaches *',name):say('A lead reaches a stage'))(config.stages.find(s=>s.id===trigger.stage)?.name):trigger.keyword?.trim()?fill('A customer writes “*”',trigger.keyword.trim()):say('A customer writes')
+ const starts=trigger.type==='schedule'?trigger.days?.length===7?fill('Every day at *',hourName(trigger.hour??0)):fill('Every * at *',trigger.days?.map(d=>say(weekdays[d-1])).join(', ')||'…',hourName(trigger.hour??0)):trigger.type==='created'?say('A lead is added'):trigger.type==='due'?say('A follow-up is due'):trigger.type==='form'?(name=>name?fill('The form “*” is filled in',name):say('An ad form is filled in'))(forms.find(f=>f.id===trigger.form)?.name):trigger.type==='cart'?say('A cart was left'):trigger.type==='order'?say('An order changes'):trigger.type==='visit'?say('A visit changes'):trigger.type==='payment'?say('A payment is due or made'):trigger.type==='own'?(s=>{const step=s?.steps.find(x=>x.id===trigger.status)?.name;return s?step?fill('* reaches *',s.name,step):fill('Something changes in *',s.name):say('An entry reaches a step')})(own.find(s=>s.id===trigger.section)):trigger.type==='tag'?fill('The tag “*” is added',trigger.tag||'…'):trigger.type==='stage'?(name=>name?fill('A lead reaches *',name):say('A lead reaches a stage'))(config.stages.find(s=>s.id===trigger.stage)?.name):trigger.keyword?.trim()?fill('A customer writes “*”',trigger.keyword.trim()):say('A customer writes')
  const title=<Field label="Automation name" maxLength={80} editable={!busy} value={name} onChangeText={rename}/>
  const notes=issues.slice(0,5).map(p=><Muted key={p}>{p.split(': ').map(x=>say(x)).join(': ')}</Muted>)
  const trying=<Card><Heading>Try it</Heading><Muted>This shows the path with a sample customer. Nothing is sent or saved.</Muted>
@@ -103,7 +103,7 @@ function Editor({full,scope,start,config,templates,forms,agents,busy,problem,clo
  {result&&<Pill label={endings[result.end]??result.end}/>}
  {asked?.type==='ask'&&<Row>{asked.options.map(o=><Tap raw key={o.label} label={o.label} hint={'Test answer '+o.label} disabled={busy} press={()=>void run([...answers,o.label])}/>)}<Tap tone="quiet" label="Something else" disabled={busy} press={()=>void run([...answers,'?'])}/></Row>}</Card>
  const saving=<Tap tone="primary" label="Save automation" disabled={busy||!name.trim()||!!issues.length} press={()=>void save(name.trim(),graph)}/>
- const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} agents={agents??[]} busy={busy} drawn={drawing} start={trigger.type} put={s=>put(i,s)}/>
+ const form=(i:number)=><StepForm scope={scope} steps={steps} i={i} config={config} templates={templates} agents={agents??[]} busy={busy} drawn={drawing} start={trigger.type} section={trigger.section} put={s=>put(i,s)}/>
  useBar({title:start.version===null?'New automation':'Edit automation',back:close,backLabel:'Back to Automations',locked:busy,
    actions:drawing?<><Tap tone="quiet" label="Undo" disabled={busy||!past.length} press={undo}/><Tap tone="quiet" label="Tidy up" disabled={busy||!steps.length} press={()=>draw(tidy(graph))}/><Tap tone="quiet" label="Show as list" press={()=>list(true)}/>{saving}</>:drawable&&wide?<Tap tone="quiet" label="Drag and drop" press={()=>list(false)}/>:null})
  if(drawing){
