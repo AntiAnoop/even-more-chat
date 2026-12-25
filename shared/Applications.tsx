@@ -17,10 +17,12 @@ type Scope=Pick<Session,'client'|'workspace'> & {denied:()=>void}
 function Line({client,workspace,denied,item:a,lead,edit,changed}:Scope & {item:Application,lead?:boolean,edit:()=>void,changed:()=>void}){
  const {busy,problem,act}=useAction(denied),[moving,move]=useState(false),[,word,key,tone]=states.find(s=>s[0]===a.state)!
  const go=async(to_state:State)=>{if(await act(async()=>{await client.rpc('move_application',{workspace,application:a.id,expected:a.version,to_state}).throwOnError()}))move(false);changed()}
+ const tick=async(paper:string,got:boolean)=>{await act(async()=>{await client.rpc('mark_paper',{workspace,application:a.id,expected:a.version,paper,got}).throwOnError()});changed()}
  return <Card><Row between><View style={{flex:1,minWidth:0}}><Body strong raw>{a.student}</Body></View><Pill raw label={sayAs(word,key)} tone={tone}/></Row>
  <Body raw>{[a.course_name,a.batch_name].filter(Boolean).join(' · ')}</Body>{!lead&&a.lead_name!==a.student&&<Muted raw>{fill('Chat is with *',a.lead_name)}</Muted>}
  {(a.parent||a.parent_phone)&&<Muted raw>{fill('Parent: *',[a.parent,a.parent_phone].filter(Boolean).join(' · '))}</Muted>}
  {!!problem&&<Notice>{problem}</Notice>}
+ {!!a.papers.length&&<><Muted raw>{fill('Papers received: * of *',String(a.papers.filter(p=>p.got).length),String(a.papers.length))}</Muted><Row>{a.papers.map(p=><Tap raw key={p.name} label={(p.got?'✓ ':'')+p.name} hint={fill(p.got?'Not received: *':'Received: *',p.name)} selected={p.got} disabled={busy} press={()=>void tick(p.name,!p.got)}/>)}</Row></>}
  {moving?<Row>{states.filter(s=>s[0]!==a.state).map(([id,label,as])=><Tap raw key={id} label={sayAs(label,as)} hint={fill('Move * to *',a.student,sayAs(label,as))} disabled={busy} press={()=>void go(id)}/>)}<Tap tone="quiet" label="Keep it" disabled={busy} press={()=>move(false)}/></Row>
  :<Row><Tap label="Change step" hint={fill('Change step of *',a.student)} press={()=>move(true)}/><Tap tone="quiet" label="Edit" hint={fill('Edit application of *',a.student)} press={edit}/></Row>}</Card>
 }

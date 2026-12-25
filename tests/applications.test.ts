@@ -46,6 +46,16 @@ test('applications follow a joined lead, appear in the download, and go with an 
  const next=(await db.query<{id:string}>('select id from public.leads where tenant_id=$1 limit 1',[w])).rows[0].id;await put(owner,randomUUID(),{lead:next});await call(owner,"close_workspace($1,'Demo Academy')",[w]);await db.query("update public.tenants set closed_at=now()-interval '31 days' where id=$1",[w])
  assert.equal((await db.query<{id:string}>('select crm_fake.delete_closed() id')).rows[0].id,w);assert.equal(await count(),0)
 }))
+test('papers follow the course, are ticked once, and only the missing ones are asked for',()=>using(async({db,put,move,call,w,mira,course,list})=>{
+ const a=randomUUID(),request=randomUUID(),thread=(await db.query<{id:string}>('select id from crm_fake.threads where lead_id=$1',[mira])).rows[0].id,ask=(who:string,r=randomUUID())=>call<string>(who,'ask_papers($1,$2,$3,$4)',[w,thread,r,a]),tick=(who:string,expected:number,paper:string,got=true)=>call(who,'mark_paper($1,$2,$3,$4,$5)',[w,a,expected,paper,got])
+ const papers=(p:unknown,expected=0)=>call(owner,"save_course($1,$2,$3,'BBA',null,$4)",[w,course,expected,JSON.stringify(p===undefined?{}:{papers:p})]),of=async()=>(await list()).applications[0].papers.map(p=>p.name+(p.got?' yes':' no'))
+ await put(owner,a);await assert.rejects(ask(owner),stale);for(const p of ['x',[''],[7],['a','A'],Array(16).fill(0).map((_,i)=>'p'+i),['x'.repeat(61)],['a\nb']])await assert.rejects(papers(p),bad,JSON.stringify(p))
+ await papers([' Marksheet ','Photo']);assert.deepEqual(await of(),['Marksheet no','Photo no']);await tick(agent,0,'Photo');await assert.rejects(tick(agent,0,'Marksheet'),stale);await assert.rejects(tick(owner,1,'Passport'),stale);await assert.rejects(tick(analyst,1,'Marksheet'),denied)
+ for(let i=0;i<2;i++)assert.equal(await ask(agent,request),'queued');const sent=(await db.query<{body:string}>('select body from crm_fake.outbound_intents where id=$1',[request])).rows;assert.deepEqual(sent.map(s=>s.body),['Papers for Dev, BBA:\n- Marksheet\nPlease send a clear photo or PDF of each one here.'])
+ // An older app does not know the list. A removed list asks for nothing.
+ await papers(undefined,1);assert.deepEqual(await of(),['Marksheet no','Photo yes']);await tick(owner,1,'Photo',false);await tick(owner,2,'Photo');await tick(owner,3,'Marksheet');await assert.rejects(ask(owner),stale)
+ await papers([],2);assert.deepEqual(await of(),[]);await papers(['New one'],3);await move(owner,a,4,'withdrawn');await assert.rejects(ask(owner),stale);await assert.rejects(call(owner,'ask_papers($1,$2,$3,$4)',[w,thread,randomUUID(),randomUUID()]),stale)
+}))
 test('phone numbers are read the way people write them',()=>{
  assert.equal(phoneFrom('98765 43210'),'+919876543210');assert.equal(phoneFrom('+971 50-123 4567'),'+971501234567');assert.equal(phoneFrom(' '),null);for(const x of ['12345','1234567890','abc','+0123456789'])assert.equal(phoneFrom(x),undefined,x)
 })

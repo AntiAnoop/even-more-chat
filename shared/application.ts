@@ -1,6 +1,6 @@
 import {z} from 'zod'
 // Applications (085_applications.sql). Error codes besides the usual ones: AP001 the batch is full, AP002 a course still has applications, AP003 this student already applied.
-export const application=z.object({id:z.uuid(),version:z.number(),lead:z.uuid(),lead_name:z.string(),course:z.uuid(),course_name:z.string(),batch:z.uuid().nullable(),batch_name:z.string().nullable(),student:z.string(),parent:z.string().nullable(),parent_phone:z.string().nullable(),state:z.enum(['applied','documents','offered','enrolled','refused','withdrawn']),changed_at:z.string()})
+export const application=z.object({id:z.uuid(),version:z.number(),lead:z.uuid(),lead_name:z.string(),course:z.uuid(),course_name:z.string(),batch:z.uuid().nullable(),batch_name:z.string().nullable(),student:z.string(),parent:z.string().nullable(),parent_phone:z.string().nullable(),state:z.enum(['applied','documents','offered','enrolled','refused','withdrawn']),changed_at:z.string(),papers:z.array(z.object({name:z.string(),got:z.boolean()})).default([])})
 export type Application=z.infer<typeof application>
 export type State=Application['state']
 export const applicationList=z.object({states:z.record(z.string(),z.number()),applications:z.array(application)})

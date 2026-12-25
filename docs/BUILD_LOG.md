@@ -144,4 +144,6 @@ C2 own-section automations · PR 85, migration 083, trigger `own` in `shared/aut
 
 C3 courses · PR 86, migration 084, `shared/Courses.tsx`, `shared/SendCourse.tsx`. Courses and batches reuse the catalogue table of properties. A sent course leaves out batches that closed.
 
-C3 applications · Migration 085, `shared/Applications.tsx`. The last seat is given once, also when two people press at the same moment. Erasing a lead deletes its applications, joining moves them, the export names them.
+C3 applications · PR 87, migration 085, `shared/Applications.tsx`. The last seat is given once, also when two people press at the same moment. Erasing a lead deletes its applications, joining moves them, the export names them.
+
+C3 papers · Migration 086, `shared/AskPapers.tsx`. The course holds the list, the application only the names that came, so a changed list applies at once.
