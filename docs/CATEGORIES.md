@@ -1,7 +1,7 @@
 # Categories: what each business gets
 
 Status: draft of 25 December 2026, waiting for the owner's approval. Do not build from it yet.
-The technical side is in [ADR 014](adr/014-categories.md).
+Every possible feature is in [FEATURE_OPTIONS](FEATURE_OPTIONS.md); the owner is choosing from it. The technical side is in [ADR 014](adr/014-categories.md) and [ADR 015](adr/015-payments.md).
 
 ## What the owner decided
 
@@ -11,6 +11,7 @@ The technical side is in [ADR 014](adr/014-categories.md).
 4. A company can build its own section when nothing ready-made fits.
 5. List everything, find what can share the same base, then build one category at a time.
 6. Order: real estate, education, D2C, then others.
+7. Payments inside the app: UPI first, with a base ready for Razorpay and others.
 
 Everything else here is a proposal. Practice mode and made-up data still apply.
 
@@ -169,7 +170,7 @@ Nine shared parts do most of the work.
 | 1. Catalogue | Things on offer, in groups | Flats, courses, products, doctors' services, rooms, vehicles, menu |
 | 2. Calendar | Slots, people, no double booking | Site visits, counselling, appointments, test drives, tables, event dates |
 | 3. Journey | A record moving through steps | Flat booking, application, order, quote, job, claim |
-| 4. Payments due | Amounts, dates, received, refund due | Instalments, fees, rent, refunds. A record only, no money collected |
+| 4. Payments | Amounts, dates, UPI request, received, refund due | Booking amounts, orders, fees, rent, refunds. Money goes straight to the company |
 | 5. Documents | Checklist: needed, received, checked | Admission, loan, visa, flat booking |
 | 6. Offers | Codes, dates, limits | Coupons, scholarships, festival offers |
 | 7. People and partners | People who are not staff logins | Doctors, brokers, agents, vendors, parents, drivers |
@@ -209,7 +210,7 @@ Each step is finished, tested and shown to the owner before the next.
 | Step | What | Shared parts made |
 |---|---|---|
 | 0 | Category saved, sections on and off, the **+** page, rename, category words and templates. Products and Orders disappear where they do not fit | Section list |
-| 1 | Real estate | Catalogue, Calendar, Journey, Payments due, Partners |
+| 1 | Real estate | Catalogue, Calendar, Journey, Payments with practice UPI, Partners |
 | 2 | Build your own section | Section builder |
 | 3 | Education | Documents, batches, instalments |
 | 4 | D2C and boutique | Offers, returns, refunds, sizes |
@@ -220,11 +221,12 @@ Until its step is done, a category uses only finished sections. Unfinished ones 
 
 ## Left out for now
 
-Real WhatsApp, Meta, shop, courier, AI and payment connections. Collecting money. Medical records. Tax invoices and accounting. iPhone.
+Real WhatsApp, Meta, shop, courier, AI and payment connections until the owner approves going live. Money passing through us. Medical records. Tax invoices and accounting. iPhone.
 
 ## Questions for the owner
 
-1. Builders or brokers first? Proposal: builders, with brokers as partners. Broker listings come right after.
-2. Is any category missing, or not wanted?
-3. Are the four "First" sections right for each category?
-4. Free or paid? The project rules say all standard features are free with no charge per staff member. A plan with a staff limit was suggested in chat and never agreed. The free rule stays until the owner changes it.
+1. Which features from the list for each category? Choices come first, then the final shared base and build order.
+2. Builders or brokers first? Proposal: builders, with brokers as partners. Broker listings come right after.
+3. Is any category missing, or not wanted?
+4. Are the four "First" sections right for each category?
+5. Free or paid? The project rules say all standard features are free with no charge per staff member. A plan with a staff limit was suggested in chat and never agreed. The free rule stays until the owner changes it.

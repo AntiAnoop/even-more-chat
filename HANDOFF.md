@@ -104,4 +104,4 @@ The embedded R2 test covers two tenants, queued replies and pending campaigns, r
 
 Next D3. Rehearse fake onboarding, permission denial, revocation, reconnection and duplicate ad and shop events. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
 
-The owner asked for fully vertical categories on 25 December. The plan is in docs/CATEGORIES.md and docs/adr/014-categories.md. Do not build it until the owner approves; then C0 in TASKS comes first.
+The owner asked for fully vertical categories on 25 December. The plan is in docs/CATEGORIES.md and docs/adr/014-categories.md. Payments are in docs/adr/015-payments.md. The owner is choosing features from docs/FEATURE_OPTIONS.md. Do not build until the owner approves; then C0 in TASKS comes first.

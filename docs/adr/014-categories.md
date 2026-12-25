@@ -40,7 +40,7 @@ Two layers. **Packs** describe a category as data. **Engines** are shared tables
 | Shop | Keep `products` and `orders`. Add variants, returns and coupons beside them | `order_moves` stays the only list of allowed order states |
 | Calendar | `resources` (a person, room or place), `hours`, `time_off`, `bookings` with start, end and state | Overlap is refused by a database constraint, not by the screen |
 | Journey | Extend `deals` with kind, item and its own steps. Old deals keep kind `deal` | One open booking for each unit. Old app versions still read deals |
-| Payments due | `dues`: amount in paise, due date, direction in or out. `due_entries` for what was received or refunded | Notes only. The app never collects or sends money (ADR 013) |
+| Payments | `dues`, requests and entries behind one provider contract, see [ADR 015](015-payments.md) | Money goes to the company's own account. Nothing counts as paid without an entry |
 | Documents | `checklists` and `checklist_items`: needed, received, checked, refused | A checklist works without files. ID and medical files need a security review first |
 | Offers | `offers` with code, value, dates, limits. `offer_uses` | The use limit holds when two people use a code at once |
 | Partners | `partners`: broker, doctor, agent, vendor. No login | Not a membership and gives no access |
@@ -87,7 +87,7 @@ The cost of this choice is more work before the first category looks deep, and c
 
 ## Cost and approval required
 
-No new service or spending. Owner approval is needed for this plan, for collecting ID or medical files, and for any real connection. ADR 002 (free features) is unchanged.
+No new service or spending. Owner approval is needed for this plan, for the chosen [features](../FEATURE_OPTIONS.md), for collecting ID or medical files, and for any real connection. ADR 002 (free features) is unchanged.
 
 ## Rollback
 
