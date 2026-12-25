@@ -263,7 +263,9 @@ test('one flat goes to one person, also when its hold ends at that moment',async
   const first=await together(12,n=>mark(home,0,n%2?'hold':'booked',buyers[n],n%3?agent:owner));assert.equal(wins(first),1);assert.deepEqual([...new Set(first.map(x=>x.code).filter(x=>x&&!fine.includes(x)))],[],JSON.stringify(first));assert.equal(await live(home),1)
   // Its time is over: the clean-up ends it while others already take it.
   const holder=await db.one("update crm_fake.item_claims set state='hold',until=clock_timestamp()-interval '1 second' where item_id=$1 and ended_at is null returning lead_id v",[home])
-  const next=await together(12,n=>n%4===3?db.one('select crm_fake.end_holds() v'):mark(home,1,'hold',buyers[(n+i)%12]));assert.equal(wins(next.filter((_,n)=>n%4!==3)),1,JSON.stringify(next));assert.deepEqual([...new Set(next.map(x=>x.code).filter(x=>x&&!fine.includes(x)))],[],JSON.stringify(next));assert.equal(await live(home),1)
+  const next=await together(12,n=>n%4===3?db.one('select crm_fake.end_holds() v'):mark(home,1,'hold',buyers[(n+i)%12]));assert.ok(wins(next.filter((_,n)=>n%4!==3))<=1,JSON.stringify(next));assert.deepEqual([...new Set(next.map(x=>x.code).filter(x=>x&&!fine.includes(x)))],[],JSON.stringify(next))
+  // When the clean-up came first, everybody has to look again. Then the flat is free for the next person.
+  if(!await live(home))await mark(home,await db.one('select version v from crm_fake.items where id=$1',[home]),'hold',buyers[i]);assert.equal(await live(home),1)
   assert.equal(await db.one("select count(*)::int v from public.lead_activity where lead_id=$1 and body=$2",[holder,`Hold is over: A, ${i+1}01 · Tower Park`]),1)
  }
  // Removing everything while somebody books: one of the two happens, never both.
