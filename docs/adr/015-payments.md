@@ -1,7 +1,7 @@
 # ADR 015 — payments between a company and its customers
 
 Date: 25 December 2026
-Status: direction asked for by the owner. Details proposed, waiting for approval. No code yet.
+Status: practice UPI built in migration 078. Reminders and everything with real money are not built.
 Requirement and decision owner: on 25 December the owner asked for payments inside the app, UPI first, with a base ready for Razorpay and others.
 
 ## What changes
@@ -62,6 +62,18 @@ Meta documents payments in India through UPI and through gateways including Razo
 ## Where it comes in the order
 
 The engine and practice UPI are built with real estate, the first category that needs them. Orders move onto it in the D2C step. Real Razorpay waits for hosting, a vault, a security review and the owner's approval.
+
+## Built in step 1 (migration 078)
+
+- `crm_fake.dues` holds what is owed, and refunds as their own rows (`kind='refund'`, `of_due`). `payment_entries` cannot be updated; a mistake gets a second entry below zero. The state is always worked out in `due_row`, never stored.
+- `payment_references` has the bank reference in its key, so counting one payment twice is impossible, also for two people at once. Taking an entry back frees the reference.
+- `record_payment` answers PY001 (reference used) or PY002 (more than what is left, so the person must confirm extra money). `cancel_due` and `undo_payment` answer PY003 while money or a refund depends on it.
+- `ask_payment` gives the same request while the amount left and the UPI ID stay the same. `send_due` sends the QR picture and text through the ordinary file path, so consent, STOP, window, limits and one attempt stay in one place.
+- The UPI ID must end in `@practice`, checked by the database. Lifting that needs a new migration and the owner's yes.
+- `shared/qr.ts` draws the QR code and picture without any package. Decoded with Apple's Vision for every size it can make.
+- Owners and managers record money. An agent needs `memberships.may_collect`, given with `set_right`.
+- Not built: automatic reminders, a customer's screenshot kept in the app (staff mark "Customer says paid"), receipts, orders on the same tables, and a notice to other managers when the UPI ID changes (it is in History).
+- `upi://` links are not tappable in WhatsApp, so the message has the QR and no link. A pay page on our own domain is needed before going live.
 
 ## Cost and approval required
 

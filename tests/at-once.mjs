@@ -367,6 +367,19 @@ if(process.env.AT_ONCE_CONTAINER)test('a backup taken while everybody works can 
  assert.deepEqual((await early.query("select oid::regclass::text v from pg_class where relkind='r' and relnamespace::regnamespace::text in ('public','crm_fake') and not relrowsecurity")).rows,[])
 })
 
+test('one bank reference and one last payment count once, also when recorded together',async t=>{
+ const db=await fresh(t),buyers=[],dues=[];const {version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'payments',shown:true}])])
+ for(let n=0;n<6;n++){buyers.push(await lead(db,'Payer '+n,'+9198339000'+(10+n),agent));dues.push(randomUUID());await db.call(owner,'add_dues($1,$2,null,$3)',[w,buyers[n],JSON.stringify([{id:dues[n],title:'Booking',amount:100000,due_on:'2027-01-05'}])])}
+ const pay=(due,ref,amount=100000)=>db.call(owner,"record_payment($1,$2,$3,$4,'upi',$5,'2026-01-05',false)",[w,randomUUID(),due,amount,ref]),paid=due=>db.one('select coalesce(sum(amount),0)::int v from crm_fake.payment_entries where due_id=$1',[due])
+ for(let round=0;round<5;round++){const same=await together(6,n=>pay(dues[n],'SAME'+round,1000));assert.equal(wins(same),1,JSON.stringify(same));assert.deepEqual([...new Set(same.map(x=>x.code).filter(Boolean))],['PY001'],JSON.stringify(same))}
+ // Six people record the rest of one due: one of them is right, the others would be extra money.
+ const left=100000-await paid(dues[0]),last=await together(6,n=>pay(dues[0],'LAST'+n,left));assert.equal(wins(last),1,JSON.stringify(last));assert.deepEqual([...new Set(last.map(x=>x.code).filter(Boolean))],['PY002'],JSON.stringify(last));assert.equal(await paid(dues[0]),100000)
+ // Promising a refund while the entry it depends on is taken back: never a refund of money that is not there.
+ for(let round=0;round<5;round++){
+  const due=randomUUID(),entry=randomUUID();await db.call(owner,'add_dues($1,$2,null,$3)',[w,buyers[1],JSON.stringify([{id:due,title:'Part '+round,amount:5000,due_on:'2027-01-05'}])]);await db.call(owner,"record_payment($1,$2,$3,5000,'cash',null,'2026-01-05',false)",[w,entry,due])
+  const both=await together(2,n=>n?db.call(owner,'undo_payment($1,$2)',[w,entry]):db.call(owner,"add_refund($1,$2,$3,5000,'2027-02-01')",[w,randomUUID(),due]));assert.equal(wins(both),1,JSON.stringify(both));assert.deepEqual(both.map(x=>x.code).filter(x=>x&&!['PY002','PY003'].includes(x)),[],JSON.stringify(both))
+ }
+})
 test('concurrent visits for different leads reserve one host only once',async t=>{
  const db=await fresh(t)
  const {version}=await db.call(owner,'workspace_setup($1)',[w])

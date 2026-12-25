@@ -61,7 +61,7 @@ test('only the owner changes sections, on the latest version, and a wrong layout
   await assert.rejects(save(w,wrong),bad,JSON.stringify(wrong))
  await assert.rejects(save(w,[{key:'ads',shown:true,name:'x'.repeat(31)}]),{code:'23514'});assert.deepEqual(await look(w),first)
  await save(w,[{key:'orders',shown:true},{key:'products',shown:true}]);await assert.rejects(save(w,[{key:'ads',shown:false}],owner,first.version),stale)
- const next=await look(w,agent);assert.deepEqual(next.sections.map(s=>s.key).filter(k=>k!=='properties').slice(0,3),['visits','orders','products']);assert.equal(next.version,first.version+1)
+ const next=await look(w,agent);assert.deepEqual(next.sections.map(s=>s.key).filter(k=>k!=='properties').slice(0,4),['visits','orders','payments','products']);assert.equal(next.version,first.version+1)
  assert.equal((await db.query("select from public.access_history where tenant_id=$1 and event='sections changed'",[w])).rows.length,1)
  await call(owner,'remove_agent($1,$2,false)',[w,ids[agent]]);await assert.rejects(look(w,agent),denied)
  }finally{await db.close()}

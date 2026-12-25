@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Real estate has Payments, in practice mode: split a price into stages, ask by UPI with a QR code in the chat, record what arrived, and see what is overdue.
+- One bank reference can never be counted twice. A wrong entry is taken back and stays in the history. Refunds have an amount and a promised date.
+- Owners choose which agents may record payments.
 - In a lead’s Deals card, track a flat from enquiry through visit and negotiation. Confirm the buyer before booking or withdrawing. Starting an enquiry leaves the flat available.
 - Teams can book visits from leads and chats, send practice details, move or cancel visits and record outcomes. Owners and managers set visiting hours.
 - Owners can practise giving and removing access and replaying one sample order or ad lead.

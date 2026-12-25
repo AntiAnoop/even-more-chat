@@ -12,7 +12,7 @@ const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1)
 const roles=['agent','manager','analyst'] as const
 export const staff=z.array(z.object({member_id:z.uuid(),address:z.string(),member_role:z.enum(roles),team_name:z.string().nullable()}))
 export type Member=z.infer<typeof staff>[number]
-const rights=z.record(z.string(),z.object({see_all:z.boolean(),export:z.boolean(),campaigns:z.boolean()}))
+const rights=z.record(z.string(),z.object({see_all:z.boolean(),export:z.boolean(),campaigns:z.boolean(),payments:z.boolean().default(false)}))
 type Rights=z.infer<typeof rights>[string]
 type Props=Session & {denied:()=>void}
 export default function Team({client,workspace,denied,invites}:Props & {invites:React.ReactNode}){
@@ -42,6 +42,7 @@ function Editor({person,may,send,busy}:{person:Member,may?:Rights,send:(fn:strin
  {may&&!confirm&&<View style={{gap:8,paddingTop:12,borderTopWidth:1,borderColor:color.line}}><Body strong>What this person may do</Body>
  <Switch label="See every lead" help={person.member_role==='analyst'?'Can read all leads in the workspace, not only their team’s.':'Can open all leads and chats in the workspace, and reply to them.'} on={may.see_all} disabled={busy} set={allowed=>right('see_all',allowed)}/>
  {person.member_role!=='analyst'&&<Switch label="Export leads" help="Can save the leads they see as a file." on={may.export} disabled={busy} set={allowed=>right('export',allowed)}/>}
+ {person.member_role==='agent'&&<Switch label="Record payments" help="Can mark money as received after checking the bank." on={may.payments} disabled={busy} set={allowed=>right('payments',allowed)}/>}
  {person.member_role==='manager'&&<Switch label="Campaigns and automations" help="Turning this off also stops what they have running." on={may.campaigns} disabled={busy} set={allowed=>right('campaigns',allowed)}/>}
  <Muted>Each switch works at once. A new role puts them back to normal.</Muted></View>}</View>}</>
 }

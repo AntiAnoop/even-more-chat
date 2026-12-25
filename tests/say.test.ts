@@ -9,6 +9,7 @@ import {shop} from '../shared/hindi-shop.ts'
 import {assistant} from '../shared/hindi-assistant.ts'
 import {sections} from '../shared/hindi-sections.ts'
 import {properties} from '../shared/hindi-properties.ts'
+import {payments} from '../shared/hindi-payments.ts'
 import {visits} from '../shared/hindi-visits.ts'
 import {visitLead} from '../shared/hindi-visit-lead.ts'
 import {visitAuto} from '../shared/hindi-visit-auto.ts'
@@ -52,8 +53,8 @@ test('every translation keeps its numbers, and none is a stage name',()=>{
  for(const [from,to] of Object.entries(hindi))for(const mark of ['#','*'])assert.equal(to.split(mark).length,from.split(mark).length,from)
  for(const stage of Object.values(presets).flat().map(s=>s[0]))assert.ok(!Object.hasOwn(hindi,stage)||['Won','Lost'].includes(stage),stage)
  // The lists are merged into one, so a phrase in two of them would hide one.
- const daily=readFileSync('shared/hindi.ts','utf8').replace(/\.\.\.(settings|ads|shop|assistant|sections|properties|visits|visitLead|visitAuto),/g,'').replace(/^import .*\n/gm,'').replace('export const hindi:Record<string,string>=','(')+')',own=eval(daily.slice(daily.indexOf('({'))) as object
- const lists=[own,settings,ads,shop,assistant,sections,properties,visits,visitLead,visitAuto].flatMap(l=>Object.keys(l));assert.deepEqual(lists.filter((k,i)=>lists.indexOf(k)!==i),[],'twice')
+ const daily=readFileSync('shared/hindi.ts','utf8').replace(/\.\.\.(settings|ads|shop|assistant|sections|properties|visits|payments|visitLead|visitAuto),/g,'').replace(/^import .*\n/gm,'').replace('export const hindi:Record<string,string>=','(')+')',own=eval(daily.slice(daily.indexOf('({'))) as object
+ const lists=[own,settings,ads,shop,assistant,sections,properties,visits,payments,visitLead,visitAuto].flatMap(l=>Object.keys(l));assert.deepEqual(lists.filter((k,i)=>lists.indexOf(k)!==i),[],'twice')
  // A translation nobody uses is usually one whose English text changed.
  const code=readdirSync('shared').filter(f=>/\.tsx?$/.test(f)&&!f.startsWith('hindi')).map(f=>readFileSync('shared/'+f,'utf8')).concat(readFileSync('mobile/Inside.tsx','utf8')).join('\n').replace(/\\'/g,"'").replace(/&apos;/g,"'")
  // The database writes history in small letters, and a lead's activity and reasons in whole sentences: 'Deal added: ', 'Template not sent: ' and a reason.
