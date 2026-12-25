@@ -140,4 +140,6 @@ C1 visit-to-booking report · PR 83, migration 081, `shared/VisitReport.tsx`. Ea
 
 C2 own sections · PR 84, migration 082. Definitions and values are JSON checked by the database on every save. Erasing a lead deletes its entries, joining moves them, the export names them.
 
-C2 own-section automations · Migration 083, trigger `own` in `shared/automation.ts`. An event is kept per step; the sender checks again that the entry is still on it.
+C2 own-section automations · PR 85, migration 083, trigger `own` in `shared/automation.ts`. An event is kept per step; the sender checks again that the entry is still on it.
+
+C3 courses · Migration 084, `shared/Courses.tsx`, `shared/SendCourse.tsx`. Courses and batches reuse the catalogue table of properties. A sent course leaves out batches that closed.

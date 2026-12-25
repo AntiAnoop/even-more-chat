@@ -58,3 +58,5 @@ Migration 079 and 080 · Reminders and offers send only through the existing tem
 Migration 082 · Own sections: only the owner defines them, analysts have no access, a private section is refused to agents on the server and leaves nothing in the lead's history. No formulas and no code from users.
 
 Migration 083 · An entry of a private section only starts automations written by an owner or manager. Messages use the existing template path, so consent, STOP and limits apply.
+
+Migration 084 · Only owners and managers change courses; analysts and other workspaces are refused. A course is sent through the ordinary reply path.
