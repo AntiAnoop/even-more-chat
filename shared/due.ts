@@ -18,6 +18,8 @@ export const methods:[string,string][]=[['upi','UPI'],['bank','Bank transfer'],[
 // The text inside the QR code, as the UPI linking rules write it.
 // A long name is cut: a Hindi letter takes nine signs here, and the QR code has room for 287.
 const brief=(name:string)=>{let out='';for(const c of name){if(encodeURIComponent(out+c).length>130)break;out+=c}return encodeURIComponent(out.trim())}
+// What an automation can start from: id, words, and the key for Hindi.
+export const paymentEvents:[string,string,string][]=[['soon','3 days before','Soon payment event'],['today','On the due date','Today payment event'],['overdue','The day after','Overdue payment event'],['received','Money recorded','Received payment event'],['refunded','Refund sent','Refund sent']]
 export const upiLink=(a:Pick<Ask,'vpa'|'payee'|'amount'|'code'>)=>`upi://pay?pa=${a.vpa}&pn=${brief(a.payee)}&am=${(a.amount/100).toFixed(2)}&cu=INR&tn=${a.code}`
 // A plan by share of the price. The last row takes what rounding leaves over, so the rows always add up.
 export const stages:[string,number][]=[['Booking amount',10],['Agreement',10],['Foundation done',20],['Structure done',30],['Finishing done',20],['Possession',10]]

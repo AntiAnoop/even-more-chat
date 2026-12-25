@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude (taken over from Codex at the owner's request, 25 December 2026) | C1 practice payments on `feature/c1-dues` | Deals, Lead, new payment files, chat menu, Hindi and booking tests | 078 to 080 | `lead_file`, `section_list`, `section_use` |
+| Claude | C1 payment reminders on `feature/c1-reminders`, then offers and brochure files | Automations, StepForm, automation.ts, marketing.ts, Sections, packs, visit-auto Hindi, dues tests | 079, 080 | 079: `change_due`, `cancel_due`, `claim_payment`, `record_payment`, `undo_payment`, `valid_graph`, `next_event`, `order_part`, `require_order_start`, `valid_template_step`, `template_refusal`, `queue_template`, `end_event_runs`, `section_use` |
 
 ## Work that can proceed without accounts
 

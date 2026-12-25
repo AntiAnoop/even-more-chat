@@ -116,4 +116,4 @@ PR 79 is merged. Claude continues C1. Keep real payments, Meta connections, publ
 
 ### Claude
 
-Practice payments on `feature/c1-dues` (migration 078), taken over from Codex on 25 December 2026. Codex's site visits (PR 77), D3 (PR 78) and flat bookings (PR 79) were reviewed and retested: all passed. Next in C1: payment reminders (079), offers, brochure files, visit-to-booking report. Codex is free to take D4 or D5.
+Practice payments are in develop (PR 80, migration 078). Payment reminders are built on `feature/c1-reminders` (migration 079): 3 days before, on the date, the day after, and a thank-you. Payment tests, the reminder screen, types and the web build passed on the Mac; the full unit run passed just before the last word change. Not run yet: all browser tests again and GitHub's checks, including the new race test in `tests/at-once.mjs`. No pull request is open, to save minutes. Next in C1: offers, brochure files, visit-to-booking report. Codex is free to take D4 or D5.

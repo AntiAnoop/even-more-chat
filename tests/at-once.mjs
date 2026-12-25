@@ -380,6 +380,16 @@ test('one bank reference and one last payment count once, also when recorded tog
   const both=await together(2,n=>n?db.call(owner,'undo_payment($1,$2)',[w,entry]):db.call(owner,"add_refund($1,$2,$3,5000,'2027-02-01')",[w,randomUUID(),due]));assert.equal(wins(both),1,JSON.stringify(both));assert.deepEqual(both.map(x=>x.code).filter(x=>x&&!['PY002','PY003'].includes(x)),[],JSON.stringify(both))
  }
 })
+test('reminders start once, and never lock up with somebody who records the money',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'payments',shown:true}])]);await db.call(owner,"save_pay_setup($1,null,'Green Park','park@practice',true)",[w])
+ const id=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,'Pay',JSON.stringify({trigger:{type:'payment'},steps:[{id:'k',type:'task',title:'Call about the payment',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])
+ const day=await db.one('select (crm_fake.today($1)+20)::text v',[w]),morning=await db.one("select (($1::date-3)+time '11:00') at time zone time_zone v from public.tenants where id=$2",[day,w]),dues=[]
+ for(let n=0;n<24;n++){const who=await lead(db,'Due '+n,'+9198449000'+(10+n),agent);dues.push(randomUUID());await db.call(owner,'add_dues($1,$2,null,$3)',[w,who,JSON.stringify([{id:dues[n],title:'Booking',amount:100000,due_on:day}])])}
+ const all=await together(36,n=>n%3===0?db.one('select crm_fake.payment_reminders($1) v',[morning]):n%3===1?db.call(owner,"record_payment($1,$2,$3,100000,'cash',null,'2026-01-05',false)",[w,randomUUID(),dues[(n-1)/3]]):db.one('select crm_fake.next_event() v'))
+ assert.deepEqual(all.filter(x=>x.code),[]);for(let i=0;i<3;i++)await db.one('select crm_fake.payment_reminders($1) v',[morning])
+ // The first twelve were paid: at most one reminder each. The others get exactly one.
+ for(const [n,due] of dues.entries()){const soon=await db.one("select count(*)::int v from crm_fake.payment_events where due_id=$1 and kind='soon'",[due]);assert.ok(n<12?soon<=1:soon===1,n+': '+soon)}
+})
 test('concurrent visits for different leads reserve one host only once',async t=>{
  const db=await fresh(t)
  const {version}=await db.call(owner,'workspace_setup($1)',[w])

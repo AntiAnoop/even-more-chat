@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {applicants,demoDatabase,people} from '../server/demo.ts'
+import {runAutomations} from '../server/automation.ts'
+import {addDays,dayIn} from '../shared/visit.ts'
 
 const {owner,manager,agent,analyst}=people,stranger=applicants.sunrise
 const denied={code:'42501'},stale={code:'P0001'},bad={code:'22023'},money={code:'PY003'},over={code:'PY002'},used={code:'PY001'}
@@ -37,7 +39,7 @@ test('a due is asked for, claimed, part paid, paid, taken back and refunded',asy
 type D=Awaited<ReturnType<typeof setup>>
 type Sums={open:number,overdue:number,received:number,refunds:number,claimed:number}
 type Listed={dues:{id:string,lead_id:string,kind:string,state:string,amount:number,paid:number,claimed:boolean}[],sums:Sums}
-const far='2099-01-05',tables=['payment_accounts','dues','payment_entries','payment_references','payment_requests']
+const far='2099-01-05',tables=['payment_accounts','dues','payment_entries','payment_references','payment_requests','payment_events']
 const using=async(work:(d:D)=>Promise<void>)=>{const d=await setup();try{await work(d)}finally{await d.db.close()}}
 // Everything the payments tables hold, to show that a refusal changed nothing.
 const held=async(d:D)=>{const all:Record<string,string>={};for(const t of tables)all[t]=(await d.db.query<{v:string}>(`select coalesce(string_agg(x::text,'|' order by x::text),'') v from crm_fake.${t} x`)).rows[0].v;return all}
@@ -209,4 +211,49 @@ test('payments follow the buyer through merge, export, erasure and final deletio
  const next=await another(d,'Next');await call(owner,'add_dues($1,$2,null,$3)',[w,next,JSON.stringify([{id:due,title:'x',amount:5000,due_on:far}])]);await pay(owner,due,5000,'REF1');await refund(d,owner,back,due,1000)
  await call(owner,"close_workspace($1,'Demo Academy')",[w]);await refused(d,'recording after closing',()=>pay(owner,back,100,'REF2'),{code:'55000'})
  await db.query("update public.tenants set closed_at=now()-interval '31 days' where id=$1",[w]);assert.equal((await db.query<{id:string}>('select crm_fake.delete_closed() id')).rows[0].id,w);for(const t of tables)assert.equal((await db.query('select from crm_fake.'+t)).rows.length,0,t)
+}))
+
+// Reminders. The clock is given, so the hour these run at does not matter. Hours are Indian time.
+const day=(n:number)=>addDays(dayIn('Asia/Kolkata'),n),at=(n:number,hour=11)=>`${day(n)}T${String(hour).padStart(2,'0')}:00:00+05:30`
+async function reminding(){
+ const d=await setup(),{db,call,w,lead}=d,part=(p:string)=>({from:'order',part:p}),t=randomUUID()
+ await db.query("update public.leads set phone='+919811112223' where id=$1",[lead]);await call(owner,"record_consent($1,$2,$3,true,'Practice form')",[w,lead,randomUUID()])
+ await call(owner,"save_template($1,$2,null,'pay_note','en','utility',$3,$4)",[w,t,'{{amount}} for {{payment}}, {{date}}, to {{upi}}, left {{left}}.',JSON.stringify({amount:'one',payment:'Booking',date:'5 January',upi:'me',left:'one'})]);await call(owner,'submit_template($1,$2,0)',[w,t]);await db.query('select crm_fake.review_templates()')
+ const step={id:'t',type:'template',template:t,mapping:{amount:part('amount'),payment:part('payment'),date:part('date'),upi:part('upi'),left:part('left')}}
+ const flow=async(status?:string,type='payment')=>{const id=randomUUID();await call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,'Pay '+(status??'any'),JSON.stringify({trigger:{type,status},steps:[step]})]);await call(owner,'publish_workflow($1,$2,0)',[w,id])}
+ const remind=async(moment:string)=>(await db.query<{n:number}>('select crm_fake.payment_reminders($1::timestamptz) n',[moment])).rows[0].n
+ const sent=async()=>(await db.query<{body:string,state:string}>('select body,state from crm_fake.outbound_intents where run_id is not null order by created_at,id')).rows
+ const kinds=async(due:string)=>(await db.query<{kind:string}>('select kind from crm_fake.payment_events where due_id=$1 ',[due])).rows.map(r=>r.kind).sort()
+ return {...d,flow,remind,sent,kinds}
+}
+const reminded=async(work:(d:Awaited<ReturnType<typeof reminding>>)=>Promise<unknown>)=>{const d=await reminding();try{await work(d)}finally{await d.db.close()}}
+test('a payment is reminded before, on and after its date, once each and only in the daytime',()=>reminded(async({add,remind,kinds,call,w,row,pay})=>{
+ const a=randomUUID(),near=randomUUID(),late=randomUUID(),paid=randomUUID();await add(owner,a,5000000,day(10));await add(owner,near,5000000,day(2));await add(owner,late,5000000,day(-2));await add(owner,paid,5000000,day(10));await pay(owner,paid,5000000,'FULL1')
+ assert.equal(await remind(at(2)),1);assert.deepEqual(await kinds(near),['today']);assert.equal(await remind(at(3)),1);for(const hour of [3,8,20,23])assert.equal(await remind(at(7,hour)),0,String(hour))
+ assert.equal(await remind(at(7,9)),1);assert.equal(await remind(at(8)),0);assert.equal(await remind(at(10,19)),1);assert.equal(await remind(at(10,19)),0);assert.equal(await remind(at(11)),1);assert.equal(await remind(at(12)),0)
+ assert.deepEqual(await kinds(a),['overdue','soon','today']);assert.deepEqual(await kinds(late),[]);assert.deepEqual(await kinds(paid),['received'])
+ // A new date starts again. A hidden section or payments turned off stay silent.
+ await call(owner,'change_due($1,$2,$3,$4,5000000,$5)',[w,a,(await row(a)).version,'Booking amount',day(40)]);const setupVersion=(await call<{version:number}>(owner,'pay_setup($1)',[w])).version
+ await call(owner,"save_pay_setup($1,$2,'Green Park Homes','greenpark@practice',false)",[w,setupVersion]);assert.equal(await remind(at(38)),0)
+ await call(owner,"save_pay_setup($1,$2,'Green Park Homes','greenpark@practice',true)",[w,setupVersion+1]);assert.equal(await remind(at(38)),1)
+}))
+test('a payment written down two days ahead is reminded on its day but not before',()=>reminded(async({add,remind,kinds})=>{
+ const near=randomUUID();await add(owner,near,5000000,day(2));assert.equal(await remind(at(0)),0);assert.equal(await remind(at(1)),0);assert.equal(await remind(at(2)),1);assert.deepEqual(await kinds(near),['today'])
+}))
+test('the reminder names what is left, and recording the money cancels one that waits',()=>reminded(async({db,add,remind,flow,sent,pay})=>{
+ await flow('soon');const a=randomUUID();await add(owner,a,5000000,day(10));await pay(owner,a,2000000,'PART1');await remind(at(7));await runAutomations(db)
+ const [first]=await sent();assert.equal(first.state,'queued');assert.match(first.body,/^₹30,000 for Booking amount, \d+ \w+ \d{4}, to greenpark@practice, left ₹30,000\.$/)
+ await pay(owner,a,3000000,'PART2');assert.deepEqual((await sent()).map(m=>m.state),['cancelled'])
+}))
+for(const [name,stop] of [['paid',(d:Awaited<ReturnType<typeof reminding>>,a:string)=>d.pay(owner,a,5000000,'ALL1')],['cancelled',(d,a)=>d.call(owner,'cancel_due($1,$2,0)',[d.w,a])],['moved',(d,a)=>d.call(owner,"change_due($1,$2,0,'Booking amount',5000000,$3)",[d.w,a,day(30)])],
+ ['claimed',async(d,a)=>{await d.call(owner,'ask_payment($1,$2)',[d.w,a]);await d.call(owner,'claim_payment($1,$2,true)',[d.w,a])}]] as [string,(d:Awaited<ReturnType<typeof reminding>>,a:string)=>Promise<unknown>][])
+ test('nothing leaves when the payment is '+name+' before the automation runs',()=>reminded(async d=>{const a=randomUUID();await d.flow('soon');await d.add(owner,a,5000000,day(10));assert.equal(await d.remind(at(7)),1);await stop(d,a);await runAutomations(d.db);assert.deepEqual(await d.sent(),[]);if(name==='claimed'){assert.equal(await d.remind(at(10)),0);await d.call(owner,'claim_payment($1,$2,false)',[d.w,a]);assert.equal(await d.remind(at(10)),1)}}))
+test('money recorded sends a thank-you with that amount, and a wrong entry stops it',()=>reminded(async({db,add,flow,sent,pay,call,w,remind})=>{
+ await flow('received');const a=randomUUID(),wrong=randomUUID();await add(owner,a,5000000,day(10));await pay(owner,a,2000000,'GOOD1');await pay(owner,a,1000000,'WRONG1',{entry:wrong});await call(owner,'undo_payment($1,$2)',[w,wrong]);await runAutomations(db)
+ const all=await sent();assert.equal(all.length,1);assert.match(all[0].body,/^₹20,000 for Booking amount, 5 January 2026, .*left ₹30,000\.$/)
+ // A thank-you is still true when a later payment comes. Reminders do not start a "received" automation.
+ await pay(owner,a,1000000,'GOOD2');assert.equal((await sent())[0].state,'queued');await remind(at(7));await runAutomations(db);assert.equal((await sent()).length,2)
+}))
+test('payment words are refused in other automations, and unknown moments too',()=>reminded(async({flow})=>{
+ await assert.rejects(flow('someday'),bad);await assert.rejects(flow('booked','visit'),bad);await assert.rejects(flow(undefined,'created'),bad);await flow()
 }))
