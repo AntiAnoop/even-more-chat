@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Reports show how many people booked a flat after their site visit, by project, team member and source. Marking a visit done moves that person's enquiry to visited.
 - Offers: festival and launch offers with a first and last day. The team sends them in a chat only while they run.
 - Payment messages: a reminder 3 days before, on the due date and the day after, and a thank-you when money is recorded. A reminder that waits is cancelled when the payment is recorded, changed, cancelled, or the customer says it is paid.
 - Real estate has Payments, in practice mode: split a price into stages, ask by UPI with a QR code in the chat, record what arrived, and see what is overdue.

@@ -116,4 +116,4 @@ PR 79 is merged. Claude continues C1. Keep real payments, Meta connections, publ
 
 ### Claude
 
-Payments (PR 80) and payment reminders (PR 81) are in develop. Offers are on `feature/c1-offers` (migration 080): a page for owners and managers, sending in a chat only between the first and last day, stop and use again. Brochure and price list links are already sent from a project (074); uploaded brochure files are not built. Next in C1: visit-to-booking report (link the booking step to the calendar first, K-051). Codex is free to take D4 or D5.
+Payments, reminders and offers are in develop (PR 80 to 82). The visit-to-booking report is on `feature/c1-visit-report` (migration 081). With it the planned parts of C1 are built. Left out on purpose: uploaded brochure files (links work), offers in campaigns do not check their last date, a customer's payment screenshot is not stored. Next: C2, a section a company builds itself. Codex is free to take D4 or D5.

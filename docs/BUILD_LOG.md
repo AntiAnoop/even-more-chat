@@ -134,4 +134,6 @@ C1 payments · Migration 078, `shared/due.ts`, `shared/DueLine.tsx`, `shared/Lea
 
 C1 payment reminders · PR 81, migration 079. Events `soon`, `today`, `overdue`, `received`, `refunded` start automations; recording money cancels a waiting reminder.
 
-C1 offers · Migration 080, `shared/offer.ts`, `shared/Offers.tsx`, `shared/SendOffer.tsx`. The database checks the dates again when an offer is sent.
+C1 offers · PR 82, migration 080, `shared/offer.ts`, `shared/Offers.tsx`, `shared/SendOffer.tsx`. The database checks the dates again when an offer is sent.
+
+C1 visit-to-booking report · Migration 081, `shared/VisitReport.tsx`. Each person counts once; a booking counts only after the visit, in the same project, while it stands.
