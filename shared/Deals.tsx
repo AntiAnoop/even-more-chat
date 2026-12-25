@@ -8,23 +8,52 @@ import {amountOf,goodDate,rupees} from './deal'
 import {fill,when} from './say'
 import {Body,Card,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 import {useUnsaved} from './leave'
+import {UnitFinder,placeOf} from './Units'
+import {useLayout} from './layout'
 import {Told} from './Shell'
 
-const deals=z.array(z.object({id:z.uuid(),title:z.string(),amount:z.number().nullable(),state:z.enum(['open','won','lost']),expected:z.string().nullable(),version:z.number()}))
+const deals=z.array(z.object({id:z.uuid(),title:z.string(),amount:z.number().nullable(),state:z.enum(['open','won','lost']),expected:z.string().nullable(),version:z.number(),kind:z.enum(['deal','booking']).default('deal'),step:z.enum(['enquiry','visited','negotiating','booked','withdrawn']).nullish(),unit:z.uuid().nullish(),unit_version:z.number().nullish()}))
 type Deal=z.infer<typeof deals>[number]
 const day=(d:string)=>when(d+'T00:00:00',{day:'numeric',month:'short',year:'numeric'})
 const tones={open:'warn',won:'good',lost:'bad'} as const,words={open:'Open',won:'Won',lost:'Lost'}
-export default function Deals({client,workspace,lead,writer,denied,changed}:Pick<Session,'client'|'workspace'> & {lead:string,writer:boolean,denied:()=>void,changed:()=>void}){
+export default function Deals({buyer,client,workspace,lead,writer,denied,changed}:Pick<Session,'client'|'workspace'> & {buyer:string,lead:string,writer:boolean,denied:()=>void,changed:()=>void}){
+ const {on}=useLayout()
+ const [finding,find]=useState(false),[confirm,ask]=useState<{id:string,step:'booked'|'withdrawn'}|null>(null)
+ const requests=useRef(new Map<string,string>())
  const list=useLoad(async()=>deals.parse((await client.rpc('lead_deals',{workspace,lead}).throwOnError()).data),workspace+lead)
  const {busy,problem,act}=useAction(denied),[editing,edit]=useState('')
- const run=async(fn:string,args:Record<string,unknown>)=>{const done=await act(async()=>{await client.rpc(fn,{workspace,lead,...args}).throwOnError()});list.reload();if(done)changed();return done}
+ const run=async(fn:string,args:Record<string,unknown>)=>{const done=await act(async()=>{await client.rpc(fn,{workspace,lead,...args}).throwOnError()},fn==='advance_booking'?{same:'There is already an open enquiry for this property.'}:{});list.reload();if(done)changed();return done}
  const close=(d:Deal,result:Deal['state'])=>void run('close_deal',{deal:d.id,expected:d.version,result})
+ const enquire=async(unit:string,unit_version:number)=>{
+   const deal=requests.current.get(unit)??requestId()
+   requests.current.set(unit,deal)
+   if(await run('advance_booking',{deal,unit,unit_version,expected:null,next_step:'enquiry'})){
+     requests.current.delete(unit);find(false)
+   }
+ }
+ const advance=async(d:Deal,next_step:string)=>{
+   ask(null)
+   await run('advance_booking',{deal:d.id,unit:d.unit,unit_version:d.unit_version,expected:d.version,next_step})
+ }
+ const steps={enquiry:'Booking enquiry',visited:'Visit recorded',negotiating:'In negotiation',booked:'Booking confirmed',withdrawn:'Booking withdrawn'}
  const open=(list.data??[]).filter(d=>d.state==='open'),sum=open.reduce((n,d)=>n+(d.amount??0),0)
  return <Card><Row between><Heading>Deals</Heading>{sum>0&&<Muted>{rupees(sum)+' open'}</Muted>}</Row>
  {!!problem&&<Told>{problem}</Told>}
  {list.failed?<><Notice>Could not load deals.</Notice><Row><Tap label="Try again" hint="Load deals again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length&&<Muted>No deals yet. Add one for each thing this person may buy.</Muted>}
- {list.data.map(d=>editing===d.id?<Form key={d.id+d.version} deal={d} busy={busy} close={()=>edit('')} save={async v=>{if(await run('save_deal',{deal:d.id,expected:d.version,...v}))edit('')}}/>:<View key={d.id} style={{gap:6}}>
+ {writer&&on('properties')&&list.data.length<50&&(finding?<><Muted>An enquiry does not put the property on hold.</Muted>
+ <UnitFinder client={client} workspace={workspace}>{u=><Tap label="Start enquiry" hint={fill('Start enquiry for *',placeOf(u))} disabled={busy} press={()=>void enquire(u.id,u.version)}/>}</UnitFinder>
+ <Tap label="Close property search" disabled={busy} press={()=>find(false)}/></>:<Row><Tap label="Track a flat booking" disabled={busy} press={()=>find(true)}/></Row>)}
+ {list.data.map(d=>d.kind==='booking'&&d.step?<View key={d.id} style={{gap:8}}>
+ <Body strong raw>{d.title}</Body><Pill tone={tones[d.state]} label={steps[d.step]}/>
+ {writer&&d.state==='open'&&(confirm?.id===d.id?<><Body strong raw>{fill(confirm.step==='booked'?'Book this flat for *?':'Withdraw the enquiry for *?',buyer)}</Body><Row>
+ <Tap label={confirm.step==='booked'?'Confirm flat booking':'Confirm withdrawal'} tone={confirm.step==='booked'?'primary':'danger'} disabled={busy} press={()=>void advance(d,confirm.step)}/>
+ <Tap label="Cancel" disabled={busy} press={()=>ask(null)}/></Row></>:<Row>
+ {d.step==='enquiry'&&<Tap label="Record visit" disabled={busy} press={()=>void advance(d,'visited')}/>}
+ {d.step==='visited'&&<Tap label="Start negotiation" disabled={busy} press={()=>void advance(d,'negotiating')}/>}
+ {d.step==='negotiating'&&<Tap label="Book this flat" disabled={busy} press={()=>ask({id:d.id,step:'booked'})}/>}
+ <Tap label="Withdraw enquiry" disabled={busy} press={()=>ask({id:d.id,step:'withdrawn'})}/></Row>)}
+ </View>:editing===d.id?<Form key={d.id+d.version} deal={d} busy={busy} close={()=>edit('')} save={async v=>{if(await run('save_deal',{deal:d.id,expected:d.version,...v}))edit('')}}/>:<View key={d.id} style={{gap:6}}>
  <Row between><View style={{flex:1,minWidth:140}}><Body strong raw>{d.title}</Body><Muted>{[d.amount===null?'No amount':rupees(d.amount),d.expected&&fill('Expected *',day(d.expected))].filter(Boolean).join(' · ')}</Muted></View><Pill tone={tones[d.state]} label={words[d.state]}/></Row>
  {writer&&<Row>{d.state==='open'?<><Tap label="Won" hint={'Mark won '+d.title} disabled={busy} press={()=>close(d,'won')}/><Tap label="Lost" hint={'Mark lost '+d.title} disabled={busy} press={()=>close(d,'lost')}/></>:<Tap label="Reopen" hint={'Reopen deal '+d.title} disabled={busy} press={()=>close(d,'open')}/>}<Tap label="Edit" hint={'Edit deal '+d.title} tone="quiet" disabled={busy} press={()=>edit(d.id)}/></Row>}</View>)}
  {writer&&(editing==='new'?<Form busy={busy} close={()=>edit('')} save={async (v,id)=>{if(await run('save_deal',{deal:id,expected:null,...v}))edit('')}}/>:list.data.length<50&&<Row><Tap label="Add deal" disabled={busy} press={()=>edit('new')}/></Row>)}</>}</Card>

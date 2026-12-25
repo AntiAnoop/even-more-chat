@@ -30,6 +30,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
    item.reload()
    return done
  }
+ const [properties,refreshProperties]=useState(0)
  const lead=item.data,writer=role!=='analyst'
  return <Screen title="Lead info" back={back} backLabel="Back to Leads" actions={<IconTap icon="refresh" label="Refresh lead" press={item.reload}/>}>
  {!!(problem||item.old)&&<Told>{problem||'No connection. This may not be the latest version.'}</Told>}
@@ -38,9 +39,9 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  {message&&<Tap tone="primary" label="Message" press={()=>message(id)}/>}</Card>
  <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap raw key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||item.loading||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
  <CameFrom client={client} workspace={workspace} lead={id}/>
- <Deals client={client} workspace={workspace} lead={id} writer={writer} denied={denied} changed={item.reload}/>
+ <Deals key={workspace+id} buyer={lead.name} client={client} workspace={workspace} lead={id} writer={writer} denied={denied} changed={()=>{item.reload();refreshProperties(n=>n+1)}}/>
  <LeadVisits client={client} workspace={workspace} lead={id} name={lead.name} writer={writer} denied={denied} changed={item.reload}/>
- <LeadUnits client={client} workspace={workspace} lead={id} name={lead.name} details={lead.details} fields={config.fields} writer={writer} denied={denied} changed={item.reload}/>
+ <LeadUnits key={id+properties} client={client} workspace={workspace} lead={id} name={lead.name} details={lead.details} fields={config.fields} writer={writer} denied={denied} changed={item.reload}/>
  <LeadOrders client={client} workspace={workspace} lead={id} writer={writer} denied={denied}/>
  <Tasks lead={lead} writer={writer} busy={busy} send={send}/>
  {editing?<Edit lead={lead} fields={config.fields} busy={busy} close={()=>edit(false)} save={async args=>{if(await send('update_lead',{lead:id,expected:lead.version,...args},'Someone else changed this lead. What you typed is still here. Check it and save again.'))edit(false)}}/>:

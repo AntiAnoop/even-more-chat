@@ -26,7 +26,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 | 6 | D4 · Improve practice assistant (K-042 to K-044) | Ready | Compare against recorded question sets, test urgent handoff, bound PDF processing and check no unsafe auto-replies |
 | 7 | D5 · Finish practice UX (K-018, K-023, K-030, K-031) | Ready | Exercise interrupted edits, version compatibility and scheduling limits. Document Hindi review needs and remaining device checks |
 | Now | C0 · Categories and sections | Passed PR 74. See [CATEGORIES](docs/CATEGORIES.md) and [ADR 014](docs/adr/014-categories.md) | Category saved, menu follows it, + page, existing workspaces keep everything, hidden sections refuse new records on the server |
-| Now | C1 · Real estate | Properties passed PR 75. Site visits passed PR 77 including the PostgreSQL booking race. Next: bookings, payments in practice, offers, brochure files and the visit-to-booking report | Works end to end with made-up data on phone and computer, in both languages, and is shown to the owner piece by piece |
+| Now | C1 · Real estate | Properties passed PR 75. Site visits passed PR 77 including the PostgreSQL booking race. PR 79 covers booking stages. Next: payments in practice, offers, brochure files and the visit-to-booking report | Works end to end with made-up data on phone and computer, in both languages, and is shown to the owner piece by piece |
 | After C1 | C2 to C6 · Own sections, education, D2C, clinics and salon, the rest | Not started. One at a time, in this order | Each category works end to end with made-up data and is shown to the owner |
 
 ## External gates

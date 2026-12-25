@@ -46,3 +46,5 @@ D3 rehearsal controls are page-local and grant no privileges. Each call still re
 C1 · Visiting hours require a verified owner or manager. The test harness supplies valid integer arrays to authorization tests. Invalid arrays are rejected before expansion and the schedule constraint uses widened arithmetic to avoid integer overflow.
 
 C1 uses the existing lead scope and chat sender checks. Local tests cover cross-workspace denial, removal, analyst restrictions, merge, export, erasure, closure and cancellation of an obsolete queued template. No external messages or provider changes.
+
+Migration 077 · lead_deals checks visible_lead for the workspace before returning unit versions. advance_booking requires lead editing access. Ordinary deal changes cannot bypass property confirmation. Existing mark_unit enforces the claim. Exports include steps and erasure removes the enquiry. No payment is taken.

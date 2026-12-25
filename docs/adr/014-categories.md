@@ -120,3 +120,7 @@ No new service or spending. Owner approval is needed for this plan, which covers
 ## Rollback
 
 Sections can all be shown again, which gives today's menu. New tables are additive and can stay unused.
+
+### Flat bookings (077)
+
+A booking is a deal linked to a unit. A partial unique index allows one open enquiry per unit. Enquiries and manually recorded visits leave availability unchanged. Confirmation uses mark_unit. The shared claim trigger closes the enquiry when the grid books or sells the flat, marking it withdrawn if a different buyer obtained it. Removing a unit with an open enquiry is blocked. Closed records retain the display name if a unit is later removed. No payment or automatic visit attribution is implied.
