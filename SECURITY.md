@@ -60,3 +60,5 @@ Migration 082 · Own sections: only the owner defines them, analysts have no acc
 Migration 083 · An entry of a private section only starts automations written by an owner or manager. Messages use the existing template path, so consent, STOP and limits apply.
 
 Migration 084 · Only owners and managers change courses; analysts and other workspaces are refused. A course is sent through the ordinary reply path.
+
+Migration 085 · An application holds a student's and a parent's name and a parent's phone number. It follows who may see its lead, is erased with it, and is in the lead's download. Nothing is sent to the parent's number.

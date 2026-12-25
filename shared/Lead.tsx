@@ -11,6 +11,7 @@ import LeadOrders from './LeadOrders'
 import LeadUnits from './LeadUnits'
 import LeadVisits from './LeadVisits'
 import LeadRecords from './LeadRecords'
+import {LeadApplications} from './Applications'
 import FieldInputs,{cleanValues,startOf,wrongField} from './FieldInputs'
 import LeadDues from './LeadDues'
 import {saveFile} from './files'
@@ -43,6 +44,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap raw key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||item.loading||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
  <CameFrom client={client} workspace={workspace} lead={id}/>
  <Deals key={workspace+id} buyer={lead.name} client={client} workspace={workspace} lead={id} writer={writer} denied={denied} changed={()=>{item.reload();refreshProperties(n=>n+1)}}/>
+ <LeadApplications {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={item.reload}/>
  <LeadDues key={'dues'+id+properties} client={client} workspace={workspace} lead={id} role={role} denied={denied} changed={item.reload}/>
  <LeadVisits client={client} workspace={workspace} lead={id} name={lead.name} writer={writer} denied={denied} changed={item.reload}/>
  <LeadUnits key={id+properties} client={client} workspace={workspace} lead={id} name={lead.name} details={lead.details} fields={config.fields} writer={writer} denied={denied} changed={item.reload}/>

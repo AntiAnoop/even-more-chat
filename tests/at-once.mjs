@@ -401,6 +401,15 @@ test('entries move on while automations start and customers are exchanged, and n
  // Whatever waited for the first step has been stopped.
  assert.equal(await db.one("select count(*)::int v from crm_fake.runs x join crm_fake.record_events e on e.tenant_id=x.tenant_id and e.id=x.event_id where e.step=$1 and x.state in ('ready','waiting','asking')",[steps[0].id]),0)
 })
+test('the last seats of a batch are given once, also while students change batch',async t=>{
+ const db=await fresh(t),course=randomUUID(),small=randomUUID(),other=randomUUID(),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true}])])
+ await db.call(owner,"save_course($1,$2,null,'BBA',null,'{}')",[w,course]);await db.call(owner,"save_batch($1,$2,$3,null,'Small','{\"seats\":2}')",[w,course,small]);await db.call(owner,"save_batch($1,$2,$3,null,'Other','{\"seats\":9}')",[w,course,other])
+ const who=[],apps=Array.from({length:12},()=>randomUUID());for(let n=0;n<12;n++){who.push(await lead(db,'Student '+n,'+9198446000'+(10+n),agent));await db.call(owner,'save_application($1,$2,null,$3,$4,$5,$6,null,null)',[w,apps[n],who[n],course,n<8?small:other,'Student '+n])}
+ for(let n=8;n<12;n++)await db.call(owner,"move_application($1,$2,0,'offered')",[w,apps[n]])
+ const all=await together(16,n=>n<12?n<8?db.call(owner,"move_application($1,$2,0,'offered')",[w,apps[n]]):db.call(owner,'save_application($1,$2,1,$3,$4,$5,$6,null,null)',[w,apps[n],who[n],course,small,'Student '+n]):db.call(owner,"save_batch($1,$2,$3,0,'Small','{\"seats\":2}')",[w,course,small]))
+ assert.equal(all.slice(0,12).filter(x=>!x.code).length,2,JSON.stringify(all));assert.deepEqual(all.filter(x=>x.code&&!['AP001','P0001'].includes(x.code)),[])
+ assert.equal(await db.one("select count(*)::int v from crm_fake.applications where batch_id=$1 and state in ('offered','enrolled')",[small]),2)
+})
 test('concurrent visits for different leads reserve one host only once',async t=>{
  const db=await fresh(t)
  const {version}=await db.call(owner,'workspace_setup($1)',[w])

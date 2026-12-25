@@ -1,0 +1,14 @@
+import {z} from 'zod'
+// Applications (085_applications.sql). Error codes besides the usual ones: AP001 the batch is full, AP002 a course still has applications, AP003 this student already applied.
+export const application=z.object({id:z.uuid(),version:z.number(),lead:z.uuid(),lead_name:z.string(),course:z.uuid(),course_name:z.string(),batch:z.uuid().nullable(),batch_name:z.string().nullable(),student:z.string(),parent:z.string().nullable(),parent_phone:z.string().nullable(),state:z.enum(['applied','documents','offered','enrolled','refused','withdrawn']),changed_at:z.string()})
+export type Application=z.infer<typeof application>
+export type State=Application['state']
+export const applicationList=z.object({states:z.record(z.string(),z.number()),applications:z.array(application)})
+// The last word is a key of its own, because some of these words are also example stage names.
+export const states:[State,string,string,'good'|'warn'|'bad'][]=[['applied','Applied','Applied application state','warn'],['documents','Documents','Documents application state','warn'],['offered','Seat given','Seat given application state','good'],['enrolled','Enrolled','Enrolled application state','good'],['refused','Not accepted','Not accepted application state','bad'],['withdrawn','Withdrawn','Withdrawn application state','bad']]
+// 98765 43210 is an Indian number; anything else needs its country code. Null is empty, undefined is not a number.
+export function phoneFrom(text:string){
+ const t=text.replace(/[\s()-]/g,'');if(!t)return null
+ const full=/^[6-9]\d{9}$/.test(t)?'+91'+t:t
+ return /^\+[1-9]\d{7,14}$/.test(full)?full:undefined
+}

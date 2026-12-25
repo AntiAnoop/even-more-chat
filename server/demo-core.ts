@@ -181,14 +181,18 @@ export async function showcase(demo:Awaited<ReturnType<typeof buildDemo>>){
 export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
  const {call,workspace,db,ids}=demo,{owner}=people
  await call(owner,"save_business($1,0,'education','College')",[workspace])
- await call(owner,'save_sections($1,$2,$3)',[workspace,(await call<{version:number}>(owner,'workspace_setup($1)',[workspace])).version,JSON.stringify([{key:'courses',shown:true},{key:'payments',shown:true}])])
+ await call(owner,'save_sections($1,$2,$3)',[workspace,(await call<{version:number}>(owner,'workspace_setup($1)',[workspace])).version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true},{key:'payments',shown:true}])])
  await call(owner,"save_pay_setup($1,null,'Demo Academy','demoacademy@practice',true)",[workspace])
  const from=(n:number)=>addDays(dayIn('Asia/Kolkata'),n)
  for(const [title,fee,facts,batches] of [
   ['BBA',18000000,{mode:'class',length:'3 years',who:'12th pass with 50%',about:'Business, accounts and an internship in the last year.',application_fee:50000},[['Main intake',{starts_on:from(45),timing:'Mon to Fri, 9 am to 2 pm',seats:60,last_on:from(20)}],['Early intake',{starts_on:from(-10),seats:40,last_on:from(-25)}]]],
   ['Spoken English',650000,{mode:'both',length:'3 months',who:'Anyone above 15'},[['Morning',{starts_on:from(7),timing:'Mon, Wed, Fri, 7 to 8 am',seats:25}]]]] as const){
    const course=randomUUID();await call(owner,'save_course($1,$2,null,$3,$4,$5)',[workspace,course,title,fee,JSON.stringify(facts)])
-   for(const [name,b] of batches)await call(owner,'save_batch($1,$2,$3,null,$4,$5)',[workspace,course,randomUUID(),name,JSON.stringify(b)])
+   const ids=batches.map(()=>randomUUID());for(const [i,[name,b]] of batches.entries())await call(owner,'save_batch($1,$2,$3,null,$4,$5)',[workspace,course,ids[i],name,JSON.stringify(b)])
+   if(title==='BBA')for(const [who,student,parent,phone,states] of [['Mira Example','Mira Example','Meera Example','+919811100001',['documents']],['Arjun Example','Kabir Example','Arjun Example',null,['documents','offered']]] as const){
+     const id=randomUUID(),lead=await call(owner,'(select id from leads where tenant_id=$1 and name=$2)',[workspace,who]);await call(owner,'save_application($1,$2,null,$3,$4,$5,$6,$7,$8)',[workspace,id,lead,course,ids[0],student,parent,phone])
+     for(const [n,state] of states.entries())await call(owner,'move_application($1,$2,$3,$4)',[workspace,id,n,state])
+   }
  }
  for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]]] as const){
    const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
