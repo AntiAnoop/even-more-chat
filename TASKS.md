@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C3 education on `feature/c3-counselling` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 088 to 091 | 088: `visit_rules`, `visit_row`, `visits_of`, `visit_part`, `visit_setup`, `book_visit`, `move_visit`, `end_visit`, `send_visit`, `visit_report`, `valid_graph`, `next_event` |
+| Claude | C3 education on `feature/c3-lead-giving` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 089 to 092 | 089: none replaced |
 
 ## Work that can proceed without accounts
 

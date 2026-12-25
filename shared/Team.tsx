@@ -6,6 +6,7 @@ import Icon from './Icon'
 import {Body,Card,Empty,Field,Item,Muted,Notice,Row,Switch,Tap,color,when} from './ui'
 import {Told} from './Shell'
 import {say} from './say'
+import GiveLeads from './GiveLeads'
 
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1)
 
@@ -15,7 +16,7 @@ export type Member=z.infer<typeof staff>[number]
 const rights=z.record(z.string(),z.object({see_all:z.boolean(),export:z.boolean(),campaigns:z.boolean(),payments:z.boolean().default(false)}))
 type Rights=z.infer<typeof rights>[string]
 type Props=Session & {denied:()=>void}
-export default function Team({client,workspace,denied,invites}:Props & {invites:React.ReactNode}){
+export default function Team({client,workspace,role,denied,invites}:Props & {invites:React.ReactNode}){
  const {busy,problem,act}=useAction(denied)
  const list=useLoad(async()=>{
    const [team,may]=await Promise.all([client.rpc('member_scopes',{workspace}).throwOnError(),client.rpc('member_rights',{workspace}).throwOnError()])
@@ -27,6 +28,7 @@ export default function Team({client,workspace,denied,invites}:Props & {invites:
  {!!problem&&<Told>{problem}</Told>}
  {list.failed?<Notice>Could not load members. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.people.length?<Empty title="No members yet" help="Invite an agent below."/>:
  <Card style={{padding:0,paddingVertical:8,gap:0,overflow:'hidden'}}>{list.data.people.map(m=><Editor may={list.data?.may[m.member_id]} key={m.member_id+m.member_role+m.team_name} person={m} send={send} busy={busy}/>)}</Card>}
+ {list.data&&<GiveLeads client={client} workspace={workspace} role={role} denied={denied} agents={list.data.people.filter(m=>m.member_role==='agent').map(m=>({id:m.member_id,name:m.address}))}/>}
  {invites}</>
 }
 function Editor({person,may,send,busy}:{person:Member,may?:Rights,send:(fn:string,args:Record<string,unknown>)=>void,busy:boolean}){
