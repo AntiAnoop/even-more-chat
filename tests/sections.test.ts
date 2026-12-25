@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {readdirSync,readFileSync} from 'node:fs'
 import {PGlite} from '@electric-sql/pglite'
 import {buildDemo} from '../server/demo-core.ts'
-import {demoDatabase,people,samples,showcase} from '../server/demo.ts'
+import {applicants,demoDatabase,people,samples,showcase} from '../server/demo.ts'
 import {recipes,shopRecipes} from '../shared/automation.ts'
 import {starter} from '../shared/crm.ts'
 import {starters} from '../shared/marketing.ts'
@@ -115,5 +115,15 @@ test('the demo has one workspace for each finished kind of business',async()=>{
  const list=(await db.query<{id:string,category:string}>('select id,category from public.tenants order by name')).rows,shops:string[]=[]
  for(const t of list)if((await on(t.id)).includes('products'))shops.push(t.category)
  assert.deepEqual(list.map(t=>t.category).sort(),['d2c','education','general','realestate']);assert.deepEqual(shops.sort(),['d2c','education'])
+ }finally{await db.close()}
+})
+test('somebody who has not set up two-step sign-in yet can make a first workspace, and nothing more',async()=>{
+ const {db,ids,as}=await setup(),who=ids[applicants.sunrise]
+ try{
+ // The demo always counts as two-step. A real new account does not.
+ await db.exec(`create or replace function public.session_level() returns text language sql stable security definer set search_path='' as $$select 'aal1'::text$$`)
+ const p=packs[0],w=(await as(who,tx=>tx.query<{v:string}>('select public.start_business($1,$2,$3,$4,$5,$6,$7) v',['First',p.id,null,JSON.stringify(starter(p.name)),JSON.stringify(p.fields),p.starts,'Asia/Kolkata']))).rows[0].v
+ assert.deepEqual((await db.query<{label:string}>('select label from public.lead_fields where tenant_id=$1 order by position',[w])).rows.map(f=>f.label),p.fields.map(f=>f.label))
+ await assert.rejects(as(who,tx=>tx.query('select public.workspace_setup($1)',[w])),denied)
  }finally{await db.close()}
 })

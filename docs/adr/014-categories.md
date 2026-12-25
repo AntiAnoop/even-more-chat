@@ -83,6 +83,7 @@ Done when a new real-estate workspace shows no Products or Orders on web and And
 - `category null` means a workspace made by an older app (`create_workspace` or `start_workspace`). It keeps every section.
 - A new section needs a line in `crm_fake.section_list()` and the table's key check (new migration), in `shared/packs.ts` (`sections`), in `shared/pages.ts` and in `extras` in `shared/Access.tsx`, and a `section_open` trigger on each table that new records go into.
 - Packs are in one file, `shared/packs.ts`. All 12 kinds of business and Start blank have stages, lead details and examples. Sections not built yet are in `coming` and are shown as still being built, never as buttons.
+- `start_business` runs before a new owner has two-step sign-in, so it must not call anything that asks for it, such as `save_fields`. The demo always counts as two-step and hides this. `tests/sections.test.ts` checks it.
 - Orders need Products. Meta ads and AI assistant can leave the menu, but their settings and incoming leads are not touched.
 
 ## Alternatives and tradeoffs

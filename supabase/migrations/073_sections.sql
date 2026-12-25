@@ -96,11 +96,16 @@ create function public.start_business(workspace_name text,business text,variant 
 declare w uuid;
 begin
  if business is null or chosen is null or cardinality(chosen)>50 or exists(select from unnest(chosen) c where c is null or not exists(select from crm_fake.section_list() l where l.key=c))
-   or 'orders'=any(chosen) and not 'products'=any(chosen) or fields is null or jsonb_typeof(fields)<>'array' or jsonb_array_length(fields)>10 then raise invalid_parameter_value; end if;
+   or 'orders'=any(chosen) and not 'products'=any(chosen) or fields is null or jsonb_typeof(fields)<>'array' or jsonb_array_length(fields)>10
+   or exists(select from jsonb_array_elements(fields) f where jsonb_typeof(f)<>'object' or jsonb_typeof(f->'label') is distinct from 'string' or jsonb_typeof(f->'kind') is distinct from 'string'
+     or coalesce(jsonb_typeof(f->'options'),'array')<>'array')
+   or (select count(distinct btrim(f->>'label'))<>count(*) from jsonb_array_elements(fields) f) then raise invalid_parameter_value; end if;
  w:=public.start_workspace(workspace_name,stages,zone);
  update public.tenants t set category=business,subtype=nullif(btrim(variant),'') where t.id=w;
  insert into crm_fake.workspace_sections(tenant_id,key,shown,position) select w,l.key,not l.extra or l.key=any(chosen),l.place from crm_fake.section_list() l;
- if jsonb_array_length(fields)>0 then perform public.save_fields(w,(select t.crm_version from public.tenants t where t.id=w),fields); end if;
+ -- Not through save_fields: it needs two-step sign-in, which a new owner sets up only after this.
+ insert into public.lead_fields(tenant_id,label,kind,options,position)
+ select w,btrim(f.value->>'label'),f.value->>'kind',array(select btrim(o.value) from jsonb_array_elements_text(coalesce(f.value->'options','[]')) with ordinality o where btrim(o.value)<>'' order by o.ordinality limit 30),f.ordinality-1 from jsonb_array_elements(fields) with ordinality f;
  return w;
 end $$;
 revoke all on function public.bump_sections(uuid,integer) from public,anon,authenticated;
