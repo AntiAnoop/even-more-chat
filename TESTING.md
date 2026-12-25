@@ -46,3 +46,9 @@ The embedded database handles one request at a time. Anything about two people o
 | MOB-01..04 | Android and iOS real devices, secure auth/revoke, offline retry, app foreground, push/deep links, accessibility, external billing link policy/deletion |
 | OPS-01..03 | DB/VPS failure and queue alert, isolated encrypted restore, deletion tombstone/media/credential recovery, reconcile external side effects |
 | AI-01+ (later) | injection, tenant isolation, grounded FAQ, human handoff, cost/limit/failure, no platform paid fallback |
+
+## D2 practice volume
+
+Open More > Usage. Select 1,000,000 and Provider outage. Expect 900,000 queued, 50,000 blocked and 50,000 unconfirmed. Slow delivery shows 500,000 sent only. The model scales fixed counts per hundred, consumes no quota and generates no traffic. Run node --test tests/volume.test.ts for all 15 combinations.
+
+Run node tests/queue-load.mjs 10000 from the repository root (also accepts 100 and 1000). It installs the full demo schema in memory, adds five synthetic workspaces, queues inbound events and drains batches of 100 with one worker. Assertions cover first-batch fairness, outstanding counts, processing errors and final distribution. Times include local checks and exclude database setup, networks, concurrent workers and UI rendering.

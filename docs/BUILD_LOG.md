@@ -103,3 +103,7 @@ Every pull request had to pass all GitHub checks before merging: types, database
 ### D1 · Unlinked chats
 
 Migration 072 checks owner access on each page of 20 threads and records export activity. Existing lead JSON stays compatible. TypeScript, workspace and unlinked database tests, English and Hindi browser suites passed locally. Browser coverage checks the two downloads against the same fixture.
+
+### D2 practice volume and queue measurements
+
+The Usage simulator scales a fixed example. Separately, one local PGlite run per size on Windows measured enqueue and drain times in milliseconds. 100 jobs took 18 and 135, 1,000 took 156 and 1,503, and 10,000 took 1,360 and 41,414. All five workspaces received equal turns in the first batch and equal totals. Processing time per job rose with backlog. Investigate before estimating capacity. K-032 remains open for chat list performance.

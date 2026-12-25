@@ -2,10 +2,10 @@
 
 ## Start here
 
-- Codex · feature/d1-unlinked from develop after PR 71. [TASKS](TASKS.md) tracks shared work.
+- Codex · feature/d2-volume from develop after PR 72. [TASKS](TASKS.md) tracks shared work.
 - R1 passed all GitHub checks. R2 inventory passed PR 68. Delivery review passed PR 70. Synthetic replay passed PR 71. Keep PR 69 separate and in draft pending the owner decision about unrelated delayed leads. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
 - infra/restore-review.sql reports aggregate counts under the restore marker owner. See docs/LAUNCH.md. Scripted imports recreate both markers in sequence. An empty inventory is insufficient to release a hold.
-- Older local prototype files are outside this branch. D2 must be reproducible from GitHub alone.
+- Older local prototype files are outside this branch. D1 passed PR 72. D2 is under More > Usage. See TESTING.md for separate five-workspace queue measurements.
 
 ## What works now
 - Local Supabase accounts with confirmed email, owner two-step login, workspaces, roles (owner, manager, agent, analyst), invitations, revocation and lead assignment.
@@ -102,4 +102,4 @@ The embedded R2 test covers two tenants, queued replies and pending campaigns, r
 
 ## Next task
 
-Next D2. Add a signed-in synthetic volume simulator and measure the five-workspace queue separately. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
+Next D3. Rehearse fake onboarding, permission denial, revocation, reconnection and duplicate ad and shop events. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
