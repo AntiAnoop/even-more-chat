@@ -116,3 +116,5 @@ Migration 072 checks owner access on each page of 20 threads and records export 
 ### D2 practice volume and queue measurements
 
 The Usage simulator scales a fixed example. Separately, one local PGlite run per size on Windows measured enqueue and drain times in milliseconds. 100 jobs took 18 and 135, 1,000 took 156 and 1,503, and 10,000 took 1,360 and 41,414. All five workspaces received equal turns in the first batch and equal totals. Processing time per job rose with backlog. Investigate before estimating capacity. K-032 remains open for chat list performance.
+
+D3 · PR 78 · Shared local connection exercise in Ads and Orders. Stable request IDs across reconnection. TypeScript and all 7 focused tests passed locally including owner-only RPC checks and duplicate counts. Live permissions remain unverified.

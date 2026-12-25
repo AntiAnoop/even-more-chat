@@ -1,3 +1,4 @@
+import PracticeLink from './PracticeLink'
 import React,{useRef,useState} from 'react'
 import {Text,View} from 'react-native'
 import {z} from 'zod'
@@ -25,10 +26,11 @@ export default function Orders({client,workspace,role,denied}:Session & {denied:
  const reload=()=>{list.reload();sums.reload();now.reload()}
  // Kept when no answer comes, so pressing again cannot bring a second one.
  const tries=useRef<Record<string,string>>({})
- const practice=async(fn:string)=>{
-   let result='';tell('');tries.current[fn]??=requestId()
-   if(await act(async()=>{result=z.string().parse((await client.rpc(fn,{workspace,request:tries.current[fn]}).throwOnError()).data)})){delete tries.current[fn];tell(arrived[result]??'It arrived.')}
-   reload()
+ const practice=async(fn:string,replay?:string)=>{
+   let result='';tell('');const request=replay??(tries.current[fn]??=requestId())
+   const ok=await act(async()=>{result=z.string().parse((await client.rpc(fn,{workspace,request}).throwOnError()).data)})
+   if(ok){if(!replay)delete tries.current[fn];tell(arrived[result]??'It arrived.')}
+   reload();return ok?result:''
  }
  const save=()=>void act(async()=>{
    tell('');const rows:z.infer<typeof row>[]=[]
@@ -57,7 +59,8 @@ export default function Orders({client,workspace,role,denied}:Session & {denied:
  {(offset>0||rows.length>20)&&<Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-20)}/>:<View/>}{rows.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row>}</>}
  {editor&&now.data&&<Card><Heading>Left carts</Heading><Choice label="A cart counts as left after" value={String(now.data.minutes)} options={waits.map(([n,label])=>[String(n),say(label)] as [string,string])} disabled={busy} pick={m=>void act(async()=>{await client.rpc('save_shop_settings',{workspace,minutes:Number(m)}).throwOnError()}).then(()=>now.reload())}/>
  <Muted>Then an automation that starts with a left cart can remind the customer, once. Buying stops the reminder.</Muted></Card>}
- {role==='owner'&&<Card><Heading>Try it</Heading><Muted>No outside shop is connected. These buttons bring a made-up cart or order, as a real shop would.</Muted><Row><Tap label="Try a left cart" disabled={busy} press={()=>void practice('practice_cart')}/><Tap label="Try an order from your shop" disabled={busy} press={()=>void practice('practice_order')}/></Row></Card>}</>
+ {role==='owner'&&<Card><Heading>Try it</Heading><Muted>No outside shop is connected. These buttons bring a made-up cart or order, as a real shop would.</Muted><Row><Tap label="Try a left cart" disabled={busy} press={()=>void practice('practice_cart')}/><Tap label="Try an order from your shop" disabled={busy} press={()=>void practice('practice_order')}/></Row></Card>}
+ {role==='owner'&&<PracticeLink key={workspace} busy={busy} label="Simulate a shop order" run={id=>practice('practice_order',id)}/>}</>
 }
 // First the person, then the order: an order always belongs to a lead.
 function ForWhom({client,workspace,denied,close,saved}:Shop & {denied:()=>void,close:()=>void,saved:(id:string,told?:string)=>void}){

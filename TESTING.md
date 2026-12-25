@@ -52,3 +52,5 @@ The embedded database handles one request at a time. Anything about two people o
 Open More > Usage. Select 1,000,000 and Provider outage. Expect 900,000 queued, 50,000 blocked and 50,000 unconfirmed. Slow delivery shows 500,000 sent only. The model scales fixed counts per hundred, consumes no quota and generates no traffic. Run node --test tests/volume.test.ts for all 15 combinations.
 
 Run node tests/queue-load.mjs 10000 from the repository root (also accepts 100 and 1000). It installs the full demo schema in memory, adds five synthetic workspaces, queues inbound events and drains batches of 100 with one worker. Assertions cover first-batch fairness, outstanding counts, processing errors and final distribution. Times include local checks and exclude database setup, networks, concurrent workers and UI rendering.
+
+D3 · Run node --test --test-concurrency=2 tests/practice-link.test.ts tests/say.test.ts tests/demo-shop.mjs tests/demo-ad-welcome.mjs. In Orders or an enabled Meta ad form, deny, allow, simulate, revoke, allow and replay without leaving the screen. Expect one added item. Existing quick samples remain separate.

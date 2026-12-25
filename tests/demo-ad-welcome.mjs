@@ -41,6 +41,13 @@ await withDemo(async({demo,people,enter,until,shot})=>{
  await owner.click('Refresh Meta ads');await see('You changed it in Automations. Edit it there, or choose a new one here.')
  // A manager writes automations too and sees the names of forms, but not the ads page.
  const manager=await enter(people.manager,360);await manager.click('More');assert.equal(await manager.page.getByText('Meta ads').count(),0);await manager.click('Automations');await manager.click('New automation');await manager.click('An ad form is filled in');await manager.click('Start with form: '+form);await manager.fits()
+ const total=async()=>(await db.query('select count(*)::int n from crm_fake.ad_leads where tenant_id=$1',[w])).rows[0].n
+ const before=await total()
+ await owner.click('Deny practice access');await see('Practice permission denied')
+ await owner.click('Allow practice access');await owner.click('Simulate an ad lead');await see('Sample received.')
+ await owner.click('Revoke practice access');await see('Practice access revoked')
+ await owner.click('Allow practice access');await owner.click('Replay the same event');await see('Duplicate ignored.')
+ assert.equal(await total(),before+1);await owner.fits()
  // Hindi, on a wide screen too.
  await wide.click('More');await wide.click('Meta ads');const p=wide.page;if(process.env.SHOTS){await p.waitForTimeout(400);await p.screenshot({path:process.env.SHOTS+'/wide.png'})}
  await wide.click('More').catch(()=>{});await wide.click('Language: English');await wide.click('Language हिन्दी');await p.getByRole('button',{name:'Meta विज्ञापन',exact:true}).last().click()
