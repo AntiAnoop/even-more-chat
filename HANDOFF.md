@@ -112,8 +112,8 @@ C1 site visits merged in PR 77 at ec58c06. Flat bookings in PR 79 on feature/c1-
 
 D3 merged as PR 78 after all four checks. Practice access is local to the open screen. Live permissions remain unverified. D4 and D5 remain in TASKS.
 
-Next after reviewing PR 79: practice payments (ADR 015), offers, brochures and visit conversion. Keep real payments, Meta connections, publishing and deployment off. The old feature/pakkachat-brand branch has obsolete branding. Use ADR 016.
+PR 79 is merged. Claude continues C1. Keep real payments, Meta connections, publishing and deployment off. The old feature/pakkachat-brand branch has obsolete branding. Use ADR 016.
 
 ### Claude
 
-Stopped at the owner's request. C0 (PR 74), Properties (PR 75) and the name, logo and notes (PR 76) are in develop.
+Practice payments on `feature/c1-dues` (migration 078), taken over from Codex on 25 December 2026. Codex's site visits (PR 77), D3 (PR 78) and flat bookings (PR 79) were reviewed and retested: all passed. Next in C1: payment reminders (079), offers, brochure files, visit-to-booking report. Codex is free to take D4 or D5.

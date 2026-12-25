@@ -7,6 +7,14 @@ alter table crm_fake.workspace_sections drop constraint workspace_sections_key_c
 insert into crm_fake.workspace_sections(tenant_id,key,shown,position) select t.id,'payments',true,2 from public.tenants t where t.closed_at is null and t.category='realestate' on conflict do nothing;
 -- Owners and managers always may. An agent only when the owner says so.
 alter table public.memberships add column may_collect boolean not null default false;
+drop trigger membership_signal on public.memberships;
+create trigger membership_signal after insert or update of active,role,team,sees_all,may_export,may_campaign,may_collect on public.memberships for each row execute function public.signal_access_change();
+-- A new role, or leaving, takes the right away again. As 059, with the new right.
+create or replace function public.reset_rights() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if new.role=old.role and exists(select from public.tenants t where t.id=new.tenant_id and t.closed_at is not null) then return new; end if;
+ new.sees_all:=false; new.may_export:=true; new.may_campaign:=true; new.may_collect:=false; return new;
+end $$;
 
 -- Practice only: an ID that ends in @practice cannot be paid by any UPI app. A real ID needs a new migration and the owner's yes.
 create table crm_fake.payment_accounts(
@@ -141,7 +149,7 @@ begin
  if expected is null or d.version<>expected or d.cancelled_at is not null then raise exception 'refresh_required'; end if;
  if d.kind='refund' then raise invalid_parameter_value; end if;
  if clean is null or clean='' or not crm_fake.plain(clean,80) or amount is null or amount not between 100 and 1000000000000 or due_on is null or due_on not between date '2020-01-01' and date '2100-01-01' then raise invalid_parameter_value; end if;
- if amount<crm_fake.due_paid(workspace,due) then raise exception 'has_money' using errcode='PY003'; end if;
+ if amount<d.amount and amount<crm_fake.due_paid(workspace,due) then raise exception 'has_money' using errcode='PY003'; end if;
  update crm_fake.dues x set title=clean,amount=change_due.amount,due_on=change_due.due_on,version=x.version+1 where x.tenant_id=workspace and x.id=due returning * into d;
  perform crm_fake.due_note(d,'Payment changed');
 end $$;
@@ -161,6 +169,8 @@ declare d crm_fake.dues; e crm_fake.payment_entries; paid bigint; ref text:=null
 begin
  if not crm_fake.may_record(workspace) then raise insufficient_privilege; end if;
  d:=crm_fake.own_due(workspace,due);
+ -- Once more, now that the membership is locked: the right may just have been taken away.
+ if not crm_fake.may_record(workspace) then raise insufficient_privilege; end if;
  if d.kind='refund' then perform public.require_lead_manager(workspace); end if;
  if entry is null or extra is null or amount is null or amount not between 100 and 1000000000000 or method is null or method not in ('upi','cash','bank','cheque','card') or received_on is null or received_on not between date '2020-01-01' and crm_fake.today(workspace)
   or ref !~ '^[A-Z0-9/-]{4,40}$' or ref is null and method<>'cash' then raise invalid_parameter_value; end if;
@@ -186,6 +196,7 @@ begin
  if not crm_fake.may_record(workspace) then raise insufficient_privilege; end if;
  select * into e from crm_fake.payment_entries x where x.tenant_id=workspace and x.id=entry;
  d:=crm_fake.own_due(workspace,e.due_id);
+ if not crm_fake.may_record(workspace) then raise insufficient_privilege; end if;
  if d.kind='refund' then perform public.require_lead_manager(workspace); end if;
  if e.undoes is not null then raise invalid_parameter_value; end if;
  if exists(select from crm_fake.payment_entries x where x.tenant_id=workspace and x.undoes=entry) then return; end if;
@@ -213,15 +224,16 @@ begin
 end $$;
 -- What to put in the QR code: the same request as long as the amount left and the company's ID stay the same.
 create function public.ask_payment(workspace uuid,due uuid) returns jsonb language plpgsql security definer set search_path='' as $$
-declare d crm_fake.dues:=crm_fake.own_due(workspace,due); a crm_fake.payment_accounts; q crm_fake.payment_requests; remaining bigint;
+declare d crm_fake.dues:=crm_fake.own_due(workspace,due); a crm_fake.payment_accounts; q crm_fake.payment_requests; remaining bigint; claim timestamptz;
 begin
  select * into a from crm_fake.payment_accounts x where x.tenant_id=workspace and x.enabled;
  remaining:=d.amount-crm_fake.due_paid(workspace,due);
  if a.tenant_id is null or d.cancelled_at is not null or d.kind<>'collect' or remaining<=0 or not crm_fake.section_on(workspace,'payments') then raise exception 'refresh_required'; end if;
  select * into q from crm_fake.payment_requests x where x.tenant_id=workspace and x.due_id=due order by x.created_at desc,x.id limit 1;
+ claim:=q.claimed_at;
  if q.id is null or q.amount<>remaining or q.vpa<>a.vpa or q.payee<>a.payee then
    for i in 1..5 loop
-     insert into crm_fake.payment_requests(tenant_id,due_id,code,amount,payee,vpa,created_by) values(workspace,due,'P'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8)),remaining,a.payee,a.vpa,auth.uid()) on conflict do nothing returning * into q;
+     insert into crm_fake.payment_requests(tenant_id,due_id,code,amount,payee,vpa,claimed_at,created_by) values(workspace,due,'P'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8)),remaining,a.payee,a.vpa,claim,auth.uid()) on conflict do nothing returning * into q;
      exit when found;
    end loop;
  end if;
@@ -239,7 +251,7 @@ begin
  if not exists(select from crm_fake.threads h where h.tenant_id=workspace and h.id=thread and h.lead_id=d.lead_id) then raise exception 'refresh_required'; end if;
  select o.body into sent from crm_fake.outbound_intents o where o.tenant_id=workspace and o.id=request;
  if found then return case when strpos(sent,q.code)>0 then public.send_file(workspace,thread,request,picture,'payment.png',sent) else 'conflict' end; end if;
- if d.cancelled_at is not null or q.amount<>d.amount-crm_fake.due_paid(workspace,d.id) or not exists(select from crm_fake.payment_accounts a where a.tenant_id=workspace and a.enabled and a.vpa=q.vpa) then raise exception 'refresh_required'; end if;
+ if d.cancelled_at is not null or q.amount<>d.amount-crm_fake.due_paid(workspace,d.id) or not exists(select from crm_fake.payment_accounts a where a.tenant_id=workspace and a.enabled and a.vpa=q.vpa and a.payee=q.payee) or not crm_fake.section_on(workspace,'payments') then raise exception 'refresh_required'; end if;
  words:=concat_ws(E'\n','Payment request: '||d.title,'Amount: '||crm_fake.rupees(q.amount),'Due: '||extract(day from d.due_on)||' '||(array['January','February','March','April','May','June','July','August','September','October','November','December'])[extract(month from d.due_on)::integer]||' '||extract(year from d.due_on),
   'To: '||q.payee||' ('||q.vpa||')','Reference: '||q.code,'Practice only. This cannot be paid.');
  update crm_fake.payment_requests x set sent_at=clock_timestamp() where x.tenant_id=workspace and x.id=ask;
@@ -271,7 +283,7 @@ begin
  if which is null or which not in ('open','overdue','claimed','paid','refunds') or skip is null or skip not between 0 and 100000 or length(words)>80 then raise invalid_parameter_value; end if;
  with seen as materialized (
   select d as due,d.id,d.kind,d.title,d.amount,d.due_on,l.name,coalesce(p.paid,0) as paid,d.due_on<crm_fake.today(workspace) as late,
-   exists(select from crm_fake.payment_requests q where q.tenant_id=workspace and q.due_id=d.id and q.claimed_at is not null) as claimed
+   coalesce((select q.claimed_at is not null from crm_fake.payment_requests q where q.tenant_id=workspace and q.due_id=d.id order by q.created_at desc,q.id limit 1),false) as claimed
   from crm_fake.dues d join public.leads l on l.tenant_id=workspace and l.id=d.lead_id left join (select e.due_id,sum(e.amount) as paid from crm_fake.payment_entries e where e.tenant_id=workspace group by 1) p on p.due_id=d.id
   where d.tenant_id=workspace and d.cancelled_at is null and public.visible_lead(workspace,l.assigned)),
  picked as (select * from seen s where (words='' or strpos(lower(s.name||' '||s.title),words)>0) and case which when 'open' then s.kind='collect' and s.paid<s.amount when 'overdue' then s.kind='collect' and s.paid<s.amount and s.late

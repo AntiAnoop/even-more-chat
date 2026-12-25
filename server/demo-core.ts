@@ -196,6 +196,12 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      for(const [tower,last] of [['A',6],['B',4]] as const)await call(owner,'add_units($1,$2,$3,1,$4,$5,5000000)',[w,project,tower,last,JSON.stringify(plan)])
      const homes=(await call<{units:{id:string}[]}>(owner,'get_project($1,$2)',[w,project])).units,who=async(name:string)=>call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,name])
      for(const [n,state,name] of [[1,'hold','Arjun Example'],[5,'booked','Neha Example'],[0,'sold',null],[2,'sold',null],[7,'sold',null]] as const)await call(owner,'mark_unit($1,$2,0,$3,$4,$5)',[w,homes[n].id,state,name&&await who(name),state==='hold'?48:null])
+     // One plan in every state: paid, part paid and overdue, and still to come.
+     if(pack.starts.includes('payments')){
+       const lead=await who('Neha Example'),day=(n:number)=>addDays(dayIn('Asia/Kolkata'),n),plan=[['Booking amount',91000000,-30],['Agreement',91000000,-3],['Foundation done',182000000,60]].map(([title,amount,n])=>({id:randomUUID(),title,amount,due_on:day(n as number)}))
+       await call(owner,'save_pay_setup($1,null,$2,$3,true)',[w,name,'greenpark@practice']);await call(owner,'add_dues($1,$2,null,$3)',[w,lead,JSON.stringify(plan)])
+       for(const [n,amount,ref] of [[0,91000000,'512345678901'],[1,40000000,'512345678902']] as const)await call(owner,"record_payment($1,$2,$3,$4,'upi',$5,$6,false)",[w,randomUUID(),plan[n].id,amount,ref,day(-3)])
+     }
      // Tomorrow or later, at times that are free.
      if(pack.starts.includes('visits'))for(const [days,n,name,at,place,note] of [[1,2,'Arjun Example',project,null,'Wants to see a 2 BHK'],[2,6,'Neha Example',null,'Our office',''],[4,0,'Arjun Example',null,'Sample flat, Baner','']] as const){
        const lead=await who(name),host=(await call<{id:string}[]>(owner,'visit_hosts($1,$2)',[w,lead]))[0].id,times=await call<(string|Date)[]>(owner,'visit_slots($1,$2,$3,$4,null)',[w,lead,host,addDays(dayIn('Asia/Kolkata'),days)])

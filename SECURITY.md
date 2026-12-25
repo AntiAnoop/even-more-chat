@@ -50,3 +50,5 @@ C1 uses the existing lead scope and chat sender checks. Local tests cover cross-
 Migration 077 · lead_deals checks visible_lead for the workspace before returning unit versions. advance_booking requires lead editing access. Ordinary deal changes cannot bypass property confirmation. Existing mark_unit enforces the claim. Exports include steps and erasure removes the enquiry. No payment is taken.
 
 During final deletion only, release_claims and release_places let delete_closed remove dependent records in foreign-key order when the transaction marker matches the workspace. Ordinary project deletion still refuses planned visits. The 30-day window and reservation checks remain in force.
+
+Migration 078 · Practice payments. No money moves and no real UPI ID can be saved: the database accepts only `@practice`. Entries are append-only and a bank reference counts once. Recording needs owner, manager or an agent with the right; refunds need owner or manager; every read asks `visible_lead`. Erasing a person also erases their payments. Whether records must be kept longer needs legal advice before launch.
