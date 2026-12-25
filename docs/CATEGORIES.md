@@ -1,7 +1,7 @@
 # Categories: what each business gets
 
-Status: draft of 25 December 2026, waiting for the owner's approval. Do not build from it yet.
-Every possible feature is in [FEATURE_OPTIONS](FEATURE_OPTIONS.md); the owner is choosing from it. The technical side is in [ADR 014](adr/014-categories.md) and [ADR 015](adr/015-payments.md).
+Status: features chosen by the owner on 25 December 2026. Building waits for the owner's yes to step 0.
+Every chosen feature is in [FEATURE_OPTIONS](FEATURE_OPTIONS.md). Where a list below differs, that file wins. The technical side is in [ADR 014](adr/014-categories.md) and [ADR 015](adr/015-payments.md).
 
 ## What the owner decided
 
@@ -37,8 +37,8 @@ Chats, leads, tasks, notes, tags, saved replies, templates, campaigns, automatio
 ### 1. Real estate
 Types: builder, broker or agency, rentals and PG, plots, commercial, interior and construction.
 
-- **First:** Properties, Site visits, Bookings, Payments due
-- **+:** Brokers and commission, Documents, Offers, Brochures and price lists, Home loan help, Construction updates, Possession and handover, Complaints after handover, Resale and rental listings, Owners and landlords, Rent due
+- **First:** Properties, Site visits, Bookings, Payments, Offers
+- **+:** Brokers and commission, Documents, Brochures and price lists, Home loan help, Construction updates, Possession and handover, Complaints after handover, Resale and rental listings, Owners and landlords, Rent due
 - **Journey:** New → Contacted → Qualified → Visit planned → Visited → Negotiation → Booked → Lost
 - **Deep parts:** project → tower → floor → flat. Colour grid of available, on hold, booked, sold. A hold ends by itself. Price sheet with floor rise, parking and other charges. Match buyers to flats by budget, size and area. Payment plan by date or construction stage. The same buyer brought by two brokers is flagged.
 - **Messages:** brochure, visit confirmed, visit reminder with map, thanks after visit, price quote, hold ending, booking confirmed, payment due, construction update
@@ -205,19 +205,48 @@ Nine shared parts do most of the work.
 
 ## Build order
 
-Each step is finished, tested and shown to the owner before the next.
+Each step is finished, tested and shown to the owner before the next. A step has its **Must** features first, then its **+** features.
 
-| Step | What | Shared parts made |
-|---|---|---|
-| 0 | Category saved, sections on and off, the **+** page, rename, category words and templates. Products and Orders disappear where they do not fit | Section list |
-| 1 | Real estate | Catalogue, Calendar, Journey, Payments with practice UPI, Partners |
-| 2 | Build your own section | Section builder |
-| 3 | Education | Documents, batches, instalments |
-| 4 | D2C and boutique | Offers, returns, refunds, sizes |
-| 5 | Clinics, then salon and fitness | Doctor timings, renewals, packages |
-| 6 | Automobile, services, travel, events, restaurant, wholesale, finance | Mostly setup, plus each special part |
+| Step | What | Must-have work | Shared parts made |
+|---|---|---|---|
+| 0 | Sections | Category saved, menu follows it, **+** page, rename, reorder and hide, category words and templates. Products and Orders disappear where they do not fit | Section list |
+| 1 | Real estate | Projects to flats, colour grid, hold a flat, match buyers, site visits, flat bookings, payment stages, brochure, simple offers, visit report. Payments with practice UPI, screenshot to check, reminders, refund due | Catalogue, Calendar, Journey, Payments, simple Offers |
+| 2 | Build your own section | Fields, steps, calendar and payments on an owner's section | Section builder |
+| 3 | Education | Courses, applications, counselling, counsellor assignment, document checklist, instalments, student with parent | Documents |
+| 4 | D2C and boutique | Sizes and colours, order from chat, order messages, coupons, left carts, returns, refund status | Coupon rules, returns |
+| 5 | Clinics, then salon and fitness | Doctors, timings and leave, booking and rescheduling in chat, follow-ups, memberships | People, Renewals |
+| 6 | Automobile, services, travel, events, restaurant, wholesale, finance | Mostly setup on finished parts, plus quotes with versions, room dates and held dates | Quotes |
+| 7 | Going live, only with the owner's yes | Meta, hosting, security review, Razorpay, real AI, then other outside connections | Connections |
 
 Until its step is done, a category uses only finished sections. Unfinished ones are never shown as if they worked.
+
+## What the owner's choices tell us
+
+Among the 89 must-have features of the 12 categories:
+
+| Built once | Must-have features using it | Categories |
+|---|---|---|
+| Catalogue | 14 | 12 of 12 |
+| Journey | 14 | 10 of 12 |
+| Payments | 13 | 11 of 12 |
+| Calendar | 12 | 9 of 12 |
+| Reports | 12 | 12 of 12 |
+| Messages | 6 | 4 of 12 |
+| People | 3 | 3 of 12 |
+| Renewals | 3 | 3 of 12 |
+| Offers | 2 | 2 of 12 |
+| Documents | 2 | 2 of 12 |
+
+Only 8 are special: colour grid, hold a flat, match buyers, counsellor assignment, student with parent, order from chat, day-by-day plan and hold a date. Holding a flat and holding a date use one rule. Counsellor assignment extends the existing "give to agent" step.
+
+**Changed by the owner from the suggestions**
+
+- Real AI assistant: must have. It cannot be finished in practice mode. It needs a chosen provider, a decision on who pays, and a privacy and quality review (ADR 012). Proposal: each company connects its own AI account, as ADR 003 already says.
+- Payment screenshot: must have. It is stored for checking and never proves payment. Limits and erasing follow the existing chat files.
+- Festival and launch offers for real estate: must have, so simple offers move to step 1.
+- Booking amount by UPI for flats: with +. Payment stages stay a must.
+- Pay inside WhatsApp: with +, but it cannot work before Meta is connected. Hide it until then.
+- Instagram and website chat inbox: later.
 
 ## Left out for now
 
@@ -225,8 +254,7 @@ Real WhatsApp, Meta, shop, courier, AI and payment connections until the owner a
 
 ## Questions for the owner
 
-1. Which features from the list for each category? Choices come first, then the final shared base and build order.
+1. Start step 0?
 2. Builders or brokers first? Proposal: builders, with brokers as partners. Broker listings come right after.
-3. Is any category missing, or not wanted?
-4. Are the four "First" sections right for each category?
-5. Free or paid? The project rules say all standard features are free with no charge per staff member. A plan with a staff limit was suggested in chat and never agreed. The free rule stays until the owner changes it.
+3. Who pays for real AI? Proposal: each company, with its own account.
+4. Free or paid? The project rules say all standard features are free with no charge per staff member. A plan with a staff limit was suggested in chat and never agreed. The free rule stays until the owner changes it.

@@ -87,7 +87,7 @@ The cost of this choice is more work before the first category looks deep, and c
 
 ## Cost and approval required
 
-No new service or spending. Owner approval is needed for this plan, for the chosen [features](../FEATURE_OPTIONS.md), for collecting ID or medical files, and for any real connection. ADR 002 (free features) is unchanged.
+No new service or spending. Owner approval is needed for this plan, which covers the chosen [features](../FEATURE_OPTIONS.md), for collecting ID or medical files, and for any real connection. ADR 002 (free features) is unchanged.
 
 ## Rollback
 
