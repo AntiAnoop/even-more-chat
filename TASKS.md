@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Codex | C1 practice instalments on feature/c1-dues | Deals, Lead, PracticeDues, Hindi and booking tests | 078 | crm_fake.lead_file |
+| Claude (taken over from Codex at the owner's request, 25 December 2026) | C1 practice payments on `feature/c1-dues` | Deals, Lead, new payment files, chat menu, Hindi and booking tests | 078 to 080 | `lead_file`, `section_list`, `section_use` |
 
 ## Work that can proceed without accounts
 
