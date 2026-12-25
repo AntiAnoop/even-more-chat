@@ -108,7 +108,7 @@ See Lanes below and TASKS.md.
 
 ### Codex
 
-Next D3. Rehearse fake onboarding, permission denial, revocation, reconnection and duplicate ad and shop events. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
+D3 on feature/d3-practice (PR 78). Owner drills in Meta ads and Orders passed locally. The rehearsal resets on unmount. C1 is active separately on feature/c1-visits (PR 77). Preserve its handoff when merging. D4 and D5 remain. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
 
 ### Claude
 

@@ -40,3 +40,5 @@ One page for the owner, Claude and Codex. Update it in the same pull request as 
 6. Never commit keys, passwords, real names or real phone numbers. A leaked key is replaced, not only deleted.
 
 Found a weakness? Add it to KNOWN_ISSUES without a recipe for using it, and tell the owner.
+
+D3 rehearsal controls are page-local and grant no privileges. Each call still requires server-side owner checks. Ad practice supplies no affirmative consent. No OAuth tokens, customer credentials or external calls are used.
