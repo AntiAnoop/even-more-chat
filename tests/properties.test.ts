@@ -89,3 +89,131 @@ test('merging moves flats, erasing opens a hold and takes the name off a sold on
  await call(owner,'erase_lead($1,$2,$3)',[w,arjun,await version(arjun)]);assert.equal((await unit('101')).state,'open');const sold=await unit('102');assert.deepEqual([sold.state,sold.lead_id],['sold',null])
  }finally{await db.close()}
 })
+
+test('booking a held flat preserves its buyer, rejects a competing buyer and records one confirmation',async()=>{
+ const {db,project,save,add,unit,mark,lead,events}=await setup()
+ try{
+   await save(owner,project,'Practice Heights')
+   await add(owner,'A',1,1)
+   const mira=await lead('Mira Example'),arjun=await lead('Arjun Example')
+   await mark(agent,'101','hold',mira,24)
+   const held=await unit('101')
+   await assert.rejects(mark(owner,'101','booked',arjun),taken)
+   await assert.rejects(mark(analyst,'101','booked',mira),denied)
+   const confirm=()=>mark(agent,'101','booked',mira,null,held.version)
+   await confirm();await confirm()
+   const booked=await unit('101')
+   assert.equal(booked.lead_id,mira)
+   assert.equal(booked.state,'booked')
+   assert.equal((await events(mira)).filter(s=>s.startsWith('Property booked:')).length,1)
+   await assert.rejects(mark(agent,'101','open'),denied)
+   await mark(manager,'101','open')
+   await assert.rejects(confirm(),stale)
+   assert.equal((await unit('101')).state,'open')
+ }finally{await db.close()}
+})
+
+test('a flat enquiry and negotiation do not reserve a unit, confirmation uses the existing property lock',async()=>{
+ const {db,call,w,project,save,add,unit,lead}=await setup()
+ try{
+   await save(owner,project,'Practice Heights');await add(owner,'A',1,1)
+   const mira=await lead('Mira Example'),flat=await unit('101'),id=randomUUID()
+   const step=(who:string,expected:number|null,next:string)=>call(who,'advance_booking($1,$2,$3,$4,$5,$6,$7)',[w,mira,id,flat.id,expected,next,flat.version])
+   await assert.rejects(step(analyst,null,'enquiry'),denied)
+   await step(agent,null,'enquiry');await step(agent,null,'enquiry')
+   await step(agent,0,'visited')
+   await assert.rejects(step(agent,0,'negotiating'),stale)
+   await step(agent,1,'negotiating')
+   assert.equal((await unit('101')).state,'open')
+   await assert.rejects(call(agent,"close_deal($1,$2,$3,2,'won')",[w,mira,id]),denied)
+   await step(agent,2,'booked');await step(agent,2,'booked')
+   const result=await unit('101')
+   assert.equal(result.state,'booked');assert.equal(result.lead_id,mira)
+   const list=await call<{id:string,state:string,step:string}[]>(agent,'lead_deals($1,$2)',[w,mira])
+   assert.deepEqual(list.map(d=>[d.id,d.state,d.step]),[[id,'won','booked']])
+ }finally{await db.close()}
+})
+
+test('ordinary property actions honor the booking history and cannot orphan an open enquiry',async()=>{
+ const {db,call,w,project,save,add,unit,mark,lead}=await setup()
+ try{
+   await save(owner,project,'Practice Heights');await add(owner,'A',1,1)
+   const mira=await lead('Mira Example'),flat=await unit('101'),id=randomUUID()
+   await call(agent,"advance_booking($1,$2,$3,$4,null,'enquiry',$5)",[w,mira,id,flat.id,flat.version])
+   await assert.rejects(call(owner,'remove_item($1,$2,$3)',[w,flat.id,flat.version]),taken)
+   await assert.rejects(call(owner,"save_deal($1,$2,$3,0,'Modified',1,null)",[w,mira,id]),denied)
+   await mark(owner,'101','booked',mira)
+   const [d]=await call<{step:string,state:string}[]>(owner,'lead_deals($1,$2)',[w,mira])
+   assert.deepEqual([d.step,d.state],['booked','won'])
+   await mark(owner,'101','open')
+   await call(owner,'remove_item($1,$2,$3)',[w,flat.id,(await unit('101')).version])
+   assert.equal((await call<{unit:string|null}[]>(owner,'lead_deals($1,$2)',[w,mira]))[0].unit,null)
+ }finally{await db.close()}
+})
+
+test('booking steps are exported, scoped to the lead, and erased with it',async()=>{
+ const {db,call,w,project,save,add,unit,lead}=await setup()
+ try{
+   await save(owner,project,'Practice Heights');await add(owner,'A',1,1)
+   const mira=await lead('Mira Example'),flat=await unit('101'),id=randomUUID()
+   await call(agent,"advance_booking($1,$2,$3,$4,null,'enquiry',$5)",[w,mira,id,flat.id,flat.version])
+   const list=()=>call<{unit_version:number}[]>(agent,'lead_deals($1,$2)',[w,mira])
+   assert.equal((await list())[0].unit_version,flat.version)
+   const file=await call<{deals:{step:string,unit:string}[]}>(owner,'export_lead($1,$2)',[w,mira])
+   assert.equal(file.deals[0].step,'enquiry');assert.equal(file.deals[0].unit,flat.id)
+   await call(owner,'assign_lead($1,$2,$3,null)',[w,mira,(await db.query<{version:number}>('select version from public.leads where id=$1',[mira])).rows[0].version])
+   assert.deepEqual(await list(),[])
+   await assert.rejects(call(agent,"advance_booking($1,$2,$3,$4,0,'visited',$5)",[w,mira,id,flat.id,flat.version]),denied)
+   const rev=(await db.query<{version:number}>('select version from public.leads where id=$1',[mira])).rows[0].version
+   await call(owner,'erase_lead($1,$2,$3)',[w,mira,rev])
+   assert.equal((await db.query('select from public.deals where id=$1',[id])).rows.length,0)
+   assert.equal((await unit('101')).state,'open')
+ }finally{await db.close()}
+})
+
+test('withdrawal leaves the property free for another enquiry and cannot be undone by replay',async()=>{
+ const {db,call,w,project,save,add,unit,lead}=await setup()
+ try{
+   await save(owner,project,'Practice Heights');await add(owner,'A',1,1)
+   const mira=await lead('Mira Example'),other=await lead('Arjun Example'),flat=await unit('101'),id=randomUUID()
+   const step=(buyer:string,deal:string,expected:number|null,next:string)=>call(owner,'advance_booking($1,$2,$3,$4,$5,$6,$7)',[w,buyer,deal,flat.id,expected,next,flat.version])
+   await step(mira,id,null,'enquiry')
+   await assert.rejects(step(mira,id,0,'booked'),bad)
+   await assert.rejects(step(other,randomUUID(),null,'enquiry'),{code:'23505'})
+   await step(mira,id,0,'withdrawn');await step(mira,id,0,'withdrawn')
+   await assert.rejects(step(mira,id,1,'visited'),stale)
+   await step(other,randomUUID(),null,'enquiry')
+   assert.equal((await unit('101')).state,'open')
+   await call(owner,"close_workspace($1,'Demo Academy')",[w])
+   await db.query("update public.tenants set closed_at=now()-interval '31 days' where id=$1",[w])
+   assert.equal((await db.query<{id:string}>('select crm_fake.delete_closed() id')).rows[0].id,w)
+   assert.equal((await db.query('select 1 from public.deals where tenant_id=$1',[w])).rows.length,0)
+ }finally{await db.close()}
+})
+
+test('final cleanup removes booked flats and planned project visits only after the closure window',async()=>{
+ const {db,call,w,ids,project,save,add,unit,lead,mark}=await setup()
+ try{
+   const other=await call(owner,"create_workspace('Other practice workspace')")
+   const {version}=await call<{version:number}>(owner,'workspace_setup($1)',[w])
+   await call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'visits',shown:true}])])
+   const mira=await lead('Mira Example')
+   await save(owner,project,'Practice Heights')
+   await call(owner,"book_visit($1,$2,$3,$4,null,$5,date_trunc('hour',now())+interval '45 days',60,'')",[w,randomUUID(),mira,project,ids[agent]])
+   await assert.rejects(call(owner,'remove_item($1,$2,0)',[w,project]),{code:'VS002'})
+   await add(owner,'A',1,1)
+   const flat=await unit('101'),deal=randomUUID()
+   await call(agent,"advance_booking($1,$2,$3,$4,null,'enquiry',$5)",[w,mira,deal,flat.id,flat.version])
+   await mark(agent,'101','booked',mira)
+   const clean=async()=>(await db.query<{id:string|null}>('select crm_fake.delete_closed() id')).rows[0].id
+   await call(owner,"close_workspace($1,'Demo Academy')",[w])
+   assert.equal(await clean(),null)
+   assert.equal((await db.query('select from crm_fake.item_claims where tenant_id=$1',[w])).rows.length,1)
+   await db.query("update public.tenants set closed_at=now()-interval '31 days' where id=$1",[w])
+   assert.equal(await clean(),w)
+   for(const table of ['public.deals','crm_fake.items','crm_fake.item_claims','crm_fake.visits','crm_fake.visit_times','crm_fake.visit_events']){
+     assert.equal((await db.query('select from '+table+' where tenant_id=$1',[w])).rows.length,0,table)
+   }
+   assert.equal((await db.query('select from public.tenants where id=$1',[other])).rows.length,1)
+ }finally{await db.close()}
+})

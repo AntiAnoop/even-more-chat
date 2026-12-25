@@ -52,7 +52,9 @@
 
 | K-048 | Medium | Open | The logo is a white round bubble on green, close to WhatsApp's, and no trademark search was done. Before the store: search the name and logo. The owner chose this green knowingly (ADR 016) |
 | K-049 | Medium | Closed | Finishing a template or campaign send while somebody changed the same lead could block both until the database cancelled one (`40P01`). Older than C1, found by GitHub's test with everybody at work. The person is now locked before the shared limit (migration 075) |
-| K-050 | High | Open, only on feature/c1-visits | All six inherited failures fixed. Verify simultaneous bookings on PostgreSQL in PR 77 before merging. Hours are shared per workspace. Single-day results cap at 500, waiting outcomes and lead history at 50 each |
+| K-052 | High | Fixed locally, PR 79 | Final deletion could fail for a closed workspace with booked flats or planned project visits. Migration 077 defers dependent deletion to the existing workspace cleanup loop. Verify CI before merge. |
+| K-051 | Low | Open | Booking visits are recorded manually in Deals. They are not linked to a calendar event yet. Use the site visit calendar for scheduling. Link records before calculating visit conversion. |
+| K-050 | High | Closed | All six inherited failures fixed. PR 77 passed the simultaneous PostgreSQL booking test. Hours are shared per workspace. Single-day results cap at 500, waiting outcomes and lead history at 50 each |
 
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.

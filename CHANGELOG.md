@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- In a lead’s Deals card, track a flat from enquiry through visit and negotiation. Confirm the buyer before booking or withdrawing. Starting an enquiry leaves the flat available.
 - Teams can book visits from leads and chats, send practice details, move or cancel visits and record outcomes. Owners and managers set visiting hours.
 - Owners can practise giving and removing access and replaying one sample order or ad lead.
 - The app is now called Even more Chat and has its own logo: phone icon, browser tab and sign-in page.
