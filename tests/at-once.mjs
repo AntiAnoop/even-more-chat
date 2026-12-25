@@ -130,6 +130,21 @@ test('campaigns and replies leave once, and nothing leaves after STOP',async t=>
  for(const c of stopped)assert.equal(await real.one('select count(*)::int v from crm_fake.recipients where lead_id=$1 and started_at>$2',[c.lead,when.get(c.chat)]),0,'a campaign message left after STOP')
  assert.equal(await real.one("select count(*)::int v from crm_fake.outbound_intents where state in ('queued','sending')"),0);await sound(real)
 })
+test('finishing a send never blocks somebody who changes the same person',async t=>{
+ const db=await fresh(t),phone=await line(db),person=await lead(db,'Slow','+919811900001',agent),chat=randomUUID(),tpl=randomUUID(),camp=randomUUID(),message=randomUUID()
+ await db.call(owner,"record_consent($1,$2,$3,true,'Signed form')",[w,person,randomUUID()]);await db.query('insert into crm_fake.threads(id,tenant_id,phone,contact,last_inbound,lead_id) values($1,$2,$3,$4,now(),$5)',[chat,w,phone,randomUUID(),person])
+ await db.call(owner,"save_template($1,$2,null,'offer','en','marketing','Hello','{}')",[w,tpl]);await db.call(owner,'submit_template($1,$2,0)',[w,tpl]);await db.query('select crm_fake.review_templates()')
+ await db.call(owner,"save_campaign($1,$2,null,'Offer',$3,null,null,'{}')",[w,camp,tpl]);const p=await db.call(owner,'preview_campaign($1,$2)',[w,camp]);assert.equal(p.ready,1);await db.call(owner,'confirm_campaign($1,$2,$3,$4,null)',[w,camp,p.version,p.digest])
+ assert.equal(await db.call(owner,"send_chat_template($1,$2,$3,$4,'{}','Hello')",[w,chat,message,tpl]),'queued')
+ const to=await db.one('select id v from crm_fake.recipients where tenant_id=$1',[w]),a=await db.one('select crm_fake.begin_attempt($1,$2) v',[w,message]),b=await db.one('select token v from crm_fake.begin_recipient($1,$2)',[w,to]);assert.ok(a);assert.ok(b)
+ for(const [fn,id,token] of [['finish_attempt',message,a],['finish_recipient',to,b]]){
+  let done
+  // Holds the person, lets the send finish meanwhile, then asks for the shared limit, as erasing and sending do.
+  await db.transaction(async tx=>{await tx.query('select from public.leads where id=$1 for update',[person]);done=db.one(`select crm_fake.${fn}($1,$2,$3,'sent') v`,[w,id,token]).catch(e=>e.code);await new Promise(r=>setTimeout(r,400));await tx.query("select pg_advisory_xact_lock(7021,hashtext('outbound'))")})
+  assert.equal(await done,'sent',fn)
+ }
+ await sound(db)
+})
 // The assistant's settings for a workspace. Answering by itself needs the name typed.
 const assistant=async(db,mode)=>db.call(owner,'save_assistant_settings($1,$2,$3,$4,$5)',[w,await db.one('select coalesce((select version from crm_fake.assistant_settings where tenant_id=$1),0) v',[w]),mode,JSON.stringify({person:ids[owner],cap:500,hours:'any',opens:9,closes:18,notice:'A person will reply.'}),'Demo Academy'])
 test('a person, a STOP and the switch win over the assistant, and every question is answered once',async t=>{

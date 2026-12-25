@@ -6,6 +6,8 @@ await withDemo(async({demo,people,open,enter,shot})=>{
  const {db,workspace:old}=demo,owner=await open(people.owner,360),{page,click,fits}=owner
  const button=name=>page.getByRole('button',{name,exact:true}),see=text=>page.getByText(text,{exact:true}).first().waitFor(),gone=name=>button(name).waitFor({state:'detached'})
  const make=async(name,kind,type)=>{await page.getByLabel('Workspace name').fill(name);assert.ok(await button('Create demo workspace').isDisabled());await click('Type of business: Choose one');await click('Type of business '+kind);if(type){await click('Which kind?: Choose later');await click('Which kind? '+type)}}
+ // Properties come first here, so the new order shows in which button comes first on the page.
+ const above=(a,b)=>page.waitForFunction(([a,b])=>{const at=n=>[...document.querySelectorAll('button,[role=button]')].findIndex(e=>e.getAttribute('aria-label')===`Move ${n} up`);return at(a)>=0&&at(a)<at(b)},[a,b])
  // Real estate has no shop.
  await make('Green Homes','Real estate','Builder');await see('Inquiry → Qualified → Visit planned → Visited → Negotiation → Booked → Lost');await see('Starts with: Properties');await page.getByText('Still being built: Site visits',{exact:false}).waitFor();await fits();await shot(page,'sections-1-create')
  await click('Create demo workspace');await page.getByText('No conversations yet').waitFor();await click('More');await button('Sections').waitFor();await button('Properties').waitFor()
@@ -15,9 +17,9 @@ await withDemo(async({demo,people,open,enter,shot})=>{
  // Adding orders brings products, because an order is made of them.
  await click('Sections');await see('From other businesses');await fits();await shot(page,'sections-3-add');await click('Add Orders');await button('Hide Orders').waitFor();await button('Hide Products').waitFor()
  // An own name, also in the menu and on the page itself.
- await click('Rename Products');await page.getByLabel('Name in the menu').fill('Brochures');await click('Save name');await button('Hide Brochures').waitFor();await click('Move Orders up');await button('Move Orders up').and(page.locator(':disabled,[aria-disabled=true]')).waitFor();await shot(page,'sections-4-named')
+ await click('Rename Products');await page.getByLabel('Name in the menu').fill('Brochures');await click('Save name');await button('Hide Brochures').waitFor();await click('Move Orders up');await above('Orders','Brochures');await shot(page,'sections-4-named')
  await click('Back to More');await button('Brochures').waitFor();const order=await page.evaluate(()=>[...document.querySelectorAll('button,[role=button]')].map(e=>e.getAttribute('aria-label')??e.textContent).filter(x=>['Orders','Brochures'].includes(x)));assert.deepEqual(order,['Orders','Brochures'])
- await click('Sections');await click('Move AI assistant up');await page.waitForTimeout(400);await click('Back to More');await button('AI assistant').waitFor();const menu=await page.evaluate(()=>[...document.querySelectorAll('button,[role=button]')].map(e=>e.getAttribute('aria-label')??e.textContent).filter(x=>['Orders','Brochures','Meta ads','AI assistant'].includes(x)));assert.deepEqual(menu,['Orders','Brochures','AI assistant','Meta ads'])
+ await click('Sections');await click('Move AI assistant up');await above('AI assistant','Meta ads');await click('Back to More');await button('AI assistant').waitFor();const menu=await page.evaluate(()=>[...document.querySelectorAll('button,[role=button]')].map(e=>e.getAttribute('aria-label')??e.textContent).filter(x=>['Orders','Brochures','Meta ads','AI assistant'].includes(x)));assert.deepEqual(menu,['Orders','Brochures','AI assistant','Meta ads'])
  await click('Brochures');await see('Brochures');await click('Back to More')
  // Hiding asks first, and says what goes with it.
  await click('Sections');await click('Hide Brochures');await see('Hide Brochures?');await see('Orders are made of products, so Orders is hidden too.');await fits();await shot(page,'sections-5-hide');await click('Keep it');await click('Hide Brochures');await click('Hide it');await button('Add Brochures').waitFor();await button('Add Orders').waitFor()
