@@ -20,7 +20,7 @@ export const packs:Pack[]=[
  {id:'education',name:'Education',icon:'note',types:['Coaching','College','School','Study abroad','Online courses','Skill training'],
   stages:[['Inquiry','open'],['Counselling','open'],['Application','open'],['Registered','open'],['Admitted','won'],['Lost','lost']],
   fields:[text('Course'),pick('Intake','January','April','July','October'),text('Parent name'),number('Last marks (%)')],
-  starts:['courses','applications','payments'],coming:['Counselling and visits'],templates:['Payment reminder','Admissions open','Document reminder','Counselling reminder'],recipes:['Welcome menu']},
+  starts:['courses','applications','payments'],coming:['Counselling and visits'],templates:['Payment reminder','Admissions open','Missing papers','Seat given','Counselling reminder'],recipes:['Welcome menu']},
  {id:'d2c',name:'D2C, boutique and retail',icon:'bag',types:['Online brand','Boutique','Jewellery','Beauty','Electronics','Home decor','Grocery'],
   stages:[['Inquiry','open'],['Interested','open'],['Ordered','won'],['Lost','lost']],
   fields:[text('Size'),text('City'),day('Birthday')],
