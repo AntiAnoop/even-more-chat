@@ -27,12 +27,13 @@ Follow established format/typecheck/test commands when available; record failure
 
 ## Cross-agent handoff and Git
 Claude and Codex may work at the same time (owner, 25 December 2026), under these rules:
-1. **Claim first.** Before editing, fetch, read "Who is working on what" in TASKS.md on develop and in open pull requests, then add your row: task, branch, files, migration numbers. Push that as the first commit of your branch and open a draft pull request, so the other tool sees it.
+1. **Claim first.** Before editing, fetch, read "Who is working on what" in TASKS.md on develop and on pushed branches, then add your row: task, branch, files, migration numbers. Push that as the first commit of your branch, so the other tool sees it.
 2. **One writer for each task and area.** If your work needs a file in another row, keep the change there as small as possible and say so in both pull requests.
 3. **Own folder.** Each tool works in its own clone or worktree. Never switch branches, stash or clean in a folder another tool uses.
 4. **Migration numbers are reserved in TASKS.md.** Name every existing database function you replace in your row: two migrations replacing the same one would silently undo each other.
 5. **Notes.** Edit only your own row in TASKS and your own section under "Lanes" in HANDOFF.
 6. Merge develop into your branch before asking for a merge, and rerun the checks.
+7. **The repository is public** (owner, 25 December 2026, until the build is complete; then private again). Standard GitHub checks are free while it is public. Never push a secret, a real customer detail, or a private address: treat every push as published for good. Let GitHub run the heavy suites, because the owner's Mac is busy; run only the tests for what you changed there. Once it is private again, the free plan has 2,000 minutes a month, so push to an open pull request only when a piece is finished.
 
 Start each task branch from the latest develop. A task is finished only when code and notes are pushed.
 Before editing: clean status or preserve dirty changes; isolate task branch/worktree if concurrent, no simultaneous conflicting edits. Review and approve PR with tested changes as owner/repo policy specifies. Never commit secrets or .env. Use scoped commits, update docs with code, commit/push only when authorized. Different machines require actual saved/pushed changes; don't assume account session sync.

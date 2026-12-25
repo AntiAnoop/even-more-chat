@@ -13,7 +13,7 @@ import Examples from './Examples'
 import {useLayout} from './layout'
 import {anyRecipes} from './packs'
 import {staff,type Member} from './Team'
-import {adForms,endings,fresh,hourName,weekdays,problems,reasons,recipes,shopRecipes,stepId,stepNames,trial,visitRecipes,workflows,type AdForm,type Graph,type Step} from './automation'
+import {adForms,endings,fresh,hourName,weekdays,problems,reasons,recipes,shopRecipes,stepId,stepNames,trial,paymentRecipes,visitRecipes,workflows,type AdForm,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
@@ -40,12 +40,12 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  if(editing)return <Editor full={full} scope={{client,workspace}} key={editing.id} start={editing} config={config} templates={list.data.templates} forms={list.data.forms} agents={list.data.agents} busy={busy} problem={problem} close={()=>edit(null)}
    save={async(title,graph)=>{if(await send('save_workflow',{workflow:editing.id,expected:editing.version,title,graph}))edit(null)}}
    test={async(graph,answers,sample)=>{let result:z.infer<typeof trial>|null=null;await act(async()=>{result=trial.parse((await client.rpc('simulate_workflow',{workspace,graph,stage:config.stages[0]?.id??null,tags:[],hour:new Date().getHours(),answers,sample_details:sample}).throwOnError()).data)});return result}}/>
- const every={...recipes,...shopRecipes,...visitRecipes}
+ const every={...recipes,...shopRecipes,...visitRecipes,...paymentRecipes}
  const open=(name:string,graph:Graph)=>edit({id:requestId(),version:null,name,graph})
  return <><Row><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
  {!!problem&&<Told>{problem}</Told>}
- <Card><Heading>Start from an example</Heading><Examples all={Object.keys(every).filter(k=>on('visits')||!(k in visitRecipes))} mine={pack?[...pack.recipes,...anyRecipes,...on('orders')?Object.keys(shopRecipes):[],...on('visits')?Object.keys(visitRecipes):[]]:[]} press={label=>open(every[label].name,every[label].graph)}/></Card>
+ <Card><Heading>Start from an example</Heading><Examples all={Object.keys(every).filter(k=>(on('visits')||!(k in visitRecipes))&&(on('payments')||!(k in paymentRecipes)))} mine={pack?[...pack.recipes,...anyRecipes,...on('orders')?Object.keys(shopRecipes):[],...on('visits')?Object.keys(visitRecipes):[],...on('payments')?Object.keys(paymentRecipes):[]]:[]} press={label=>open(every[label].name,every[label].graph)}/></Card>
  {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
  {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading raw>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}
@@ -93,7 +93,7 @@ function Editor({full,scope,start,config,templates,forms,agents,busy,problem,clo
  const checks=steps.flatMap(s=>s.type==='condition'&&s.test==='field'&&s.field?[{key:s.field+':'+s.value,field:s.field,value:s.value}]:[]).filter((c,i,all)=>all.findIndex(x=>x.field===c.field)===i)
  const run=async(said:string[])=>{const r=await test(graph,said,Object.fromEntries(checks.filter(c=>fits[c.key]!==false).map(c=>[c.field!,c.value||'Example'])));if(r){reply(said);show(r)}}
  const asked=result?.end==='asking'?steps[(result.trace.at(-1)?.step??1)-1]:undefined
- const starts=trigger.type==='schedule'?trigger.days?.length===7?fill('Every day at *',hourName(trigger.hour??0)):fill('Every * at *',trigger.days?.map(d=>say(weekdays[d-1])).join(', ')||'…',hourName(trigger.hour??0)):trigger.type==='created'?say('A lead is added'):trigger.type==='due'?say('A follow-up is due'):trigger.type==='form'?(name=>name?fill('The form “*” is filled in',name):say('An ad form is filled in'))(forms.find(f=>f.id===trigger.form)?.name):trigger.type==='cart'?say('A cart was left'):trigger.type==='order'?say('An order changes'):trigger.type==='visit'?say('A visit changes'):trigger.type==='tag'?fill('The tag “*” is added',trigger.tag||'…'):trigger.type==='stage'?(name=>name?fill('A lead reaches *',name):say('A lead reaches a stage'))(config.stages.find(s=>s.id===trigger.stage)?.name):trigger.keyword?.trim()?fill('A customer writes “*”',trigger.keyword.trim()):say('A customer writes')
+ const starts=trigger.type==='schedule'?trigger.days?.length===7?fill('Every day at *',hourName(trigger.hour??0)):fill('Every * at *',trigger.days?.map(d=>say(weekdays[d-1])).join(', ')||'…',hourName(trigger.hour??0)):trigger.type==='created'?say('A lead is added'):trigger.type==='due'?say('A follow-up is due'):trigger.type==='form'?(name=>name?fill('The form “*” is filled in',name):say('An ad form is filled in'))(forms.find(f=>f.id===trigger.form)?.name):trigger.type==='cart'?say('A cart was left'):trigger.type==='order'?say('An order changes'):trigger.type==='visit'?say('A visit changes'):trigger.type==='payment'?say('A payment is due or made'):trigger.type==='tag'?fill('The tag “*” is added',trigger.tag||'…'):trigger.type==='stage'?(name=>name?fill('A lead reaches *',name):say('A lead reaches a stage'))(config.stages.find(s=>s.id===trigger.stage)?.name):trigger.keyword?.trim()?fill('A customer writes “*”',trigger.keyword.trim()):say('A customer writes')
  const title=<Field label="Automation name" maxLength={80} editable={!busy} value={name} onChangeText={rename}/>
  const notes=issues.slice(0,5).map(p=><Muted key={p}>{p.split(': ').map(x=>say(x)).join(': ')}</Muted>)
  const trying=<Card><Heading>Try it</Heading><Muted>This shows the path with a sample customer. Nothing is sent or saved.</Muted>

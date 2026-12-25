@@ -72,7 +72,8 @@ The engine and practice UPI are built with real estate, the first category that 
 - The UPI ID must end in `@practice`, checked by the database. Lifting that needs a new migration and the owner's yes.
 - `shared/qr.ts` draws the QR code and picture without any package. Decoded with Apple's Vision for every size it can make.
 - Owners and managers record money. An agent needs `memberships.may_collect`, given with `set_right`.
-- Not built: automatic reminders, a customer's screenshot kept in the app (staff mark "Customer says paid"), receipts, orders on the same tables, and a notice to other managers when the UPI ID changes (it is in History).
+- Reminders (migration 079): `payment_reminders` raises `soon`, `today` and `overdue` once for each date, from 9 am to 8 pm in the workspace's time zone, and never for a date that was already near or past when it was written down. `due_to_change` ends waiting reminders before any change; `payment_over` checks again when the message is made. A part payment also ends a running reminder; the next moment still comes.
+- Not built: a choice of how many days before, a customer's screenshot kept in the app (staff mark "Customer says paid"), receipts, orders on the same tables, and a notice to other managers when the UPI ID changes (it is in History).
 - `upi://` links are not tappable in WhatsApp, so the message has the QR and no link. A pay page on our own domain is needed before going live.
 
 ## Cost and approval required

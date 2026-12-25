@@ -16,7 +16,7 @@ export const packs:Pack[]=[
  {id:'realestate',name:'Real estate',icon:'home',types:['Builder','Broker or agency','Rentals and PG','Plots','Commercial property','Interior and construction'],
   stages:[['Inquiry','open'],['Qualified','open'],['Visit planned','open'],['Visited','open'],['Negotiation','open'],['Booked','won'],['Lost','lost']],
   fields:[number('Budget (₹)'),pick('Looking for','1 BHK','2 BHK','3 BHK','4 BHK or more','Plot','Shop or office'),text('Preferred area'),pick('Buying for','Own use','Investment')],
-  starts:['properties','visits','payments'],coming:['Offers'],templates:['Site visit invite','Site visit reminder','Brochure follow-up'],recipes:['Property enquiry menu']},
+  starts:['properties','visits','payments'],coming:['Offers'],templates:['Site visit invite','Site visit reminder','Payment reminder','Payment overdue','Payment received','Brochure follow-up'],recipes:['Property enquiry menu']},
  {id:'education',name:'Education',icon:'note',types:['Coaching','College','School','Study abroad','Online courses','Skill training'],
   stages:[['Inquiry','open'],['Counselling','open'],['Application','open'],['Registered','open'],['Admitted','won'],['Lost','lost']],
   fields:[text('Course'),pick('Intake','January','April','July','October'),text('Parent name'),number('Last marks (%)')],
