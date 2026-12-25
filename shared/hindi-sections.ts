@@ -4,7 +4,7 @@ export const sections:Record<string,string>={
  'Commercial property':'कमर्शियल प्रॉपर्टी','Interior and construction':'इंटीरियर और निर्माण','Properties':'प्रॉपर्टी सूची','Site visits':'साइट विज़िट',
  'Bookings':'बुकिंग','Payments':'भुगतान','Offers':'ऑफ़र','Coaching':'कोचिंग',
  'College':'कॉलेज','School':'स्कूल','Study abroad':'विदेश में पढ़ाई','Online courses':'ऑनलाइन कोर्स',
- 'Skill training':'स्किल ट्रेनिंग','Courses':'कोर्स','Applications':'आवेदन','Counselling and visits':'काउंसलिंग और विज़िट',
+ 'Skill training':'स्किल ट्रेनिंग','Courses':'कोर्स','Applications':'आवेदन',
  'D2C, boutique and retail':'D2C, बुटीक और दुकान','Online brand':'ऑनलाइन ब्रांड','Boutique':'बुटीक',
  'Jewellery':'ज्वेलरी','Beauty':'ब्यूटी','Electronics':'इलेक्ट्रॉनिक्स','Home decor':'घर की सजावट',
  'Grocery':'किराना','Coupons':'कूपन','Returns and refunds':'वापसी और रिफ़ंड','Doctors and clinics':'डॉक्टर और क्लिनिक',

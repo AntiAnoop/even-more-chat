@@ -6,7 +6,7 @@ import {useBar} from './Shell'
 import {Body,Card,Heading,Muted,Notice,Row,Tap,Choice,Field} from './ui'
 import {addDays,dayIn,lengths,visitSetup,visitList,visitStates,weekday,type Visit,type VisitSetup} from './visit'
 import VisitTime,{dayWord,hostWord,whenWord,timeWord} from './VisitTime'
-import {sayAs,when} from './say'
+import {say,sayAs,when} from './say'
 import {useUnsaved} from './leave'
 
 type Scope={client:SupabaseClient,workspace:string,denied:()=>void}
@@ -19,21 +19,21 @@ export function VisitLine({item:v,zone,writer,changed,...scope}:Scope & {item:Vi
    }
  }
  const [,word,key]=visitStates.find(([s])=>s===v.state)!
- const started=Date.parse(v.starts)<=Date.now()
+ const call=v.kind==='call',started=Date.parse(v.starts)<=Date.now()
  return <Card>
- <Row between><Body strong raw>{v.lead_name}</Body><Body raw>{sayAs(word,key)}</Body></Row>
- <Body raw>{v.place}</Body>
+ <Row between><Body strong raw>{v.lead_name}</Body><Body raw>{call&&v.state==='missed'?say('Nobody answered'):sayAs(word,key)}</Body></Row>
+ <Body raw>{call?[say('Phone call'),v.phone].filter(Boolean).join(' · '):v.place}</Body>
  <Body raw>{whenWord(zone,v.starts)+' – '+timeWord(zone,v.ends)}</Body>
  <Muted raw>{hostWord(v.host_name,v.mine)}</Muted>
- {!v.host_active&&v.state==='planned'&&<Notice>Choose a new host for this visit.</Notice>}
+ {!v.host_active&&v.state==='planned'&&<Notice>Choose another person for this.</Notice>}
  {!!v.note&&<Muted raw>{v.note}</Muted>}
  {!!problem&&<Notice>{problem}</Notice>}
  {writer&&v.state!=='cancelled'&&(mode==='move'?<VisitTime {...scope} lead={v.lead_id} visit={v} close={()=>set('view')} done={()=>{set('view');changed()}}/>:
- mode==='cancel'?<><Notice>Cancel this visit?</Notice><Row><Tap label="Yes, cancel visit" tone="danger" disabled={busy} press={()=>void finish('cancelled')}/><Tap label="Keep visit" disabled={busy} press={()=>set('view')}/></Row></>:
+ mode==='cancel'?<><Notice>{call?'Cancel this call?':'Cancel this visit?'}</Notice><Row><Tap label={call?'Yes, cancel call':'Yes, cancel visit'} tone="danger" disabled={busy} press={()=>void finish('cancelled')}/><Tap label={call?'Keep call':'Keep visit'} disabled={busy} press={()=>set('view')}/></Row></>:
  <Row>
- {started&&v.state!=='done'&&<Tap label="Mark visited" disabled={busy} press={()=>void finish('done')}/>}
- {started&&v.state!=='missed'&&<Tap label="Mark missed" disabled={busy} press={()=>void finish('missed')}/>}
- {v.state==='planned'&&<><Tap label="Move visit" disabled={busy} press={()=>set('move')}/><Tap label="Cancel visit" disabled={busy} press={()=>set('cancel')}/></>}
+ {started&&v.state!=='done'&&<Tap label={call?'Mark call done':'Mark visited'} disabled={busy} press={()=>void finish('done')}/>}
+ {started&&v.state!=='missed'&&<Tap label={call?'Nobody answered':'Mark missed'} disabled={busy} press={()=>void finish('missed')}/>}
+ {v.state==='planned'&&<><Tap label={call?'Move call':'Move visit'} disabled={busy} press={()=>set('move')}/><Tap label={call?'Cancel call':'Cancel visit'} disabled={busy} press={()=>set('cancel')}/></>}
  </Row>)}
  </Card>
 }
@@ -71,12 +71,12 @@ export default function Visits({role,...scope}:Session & {denied:()=>void}){
 const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 const times=Array.from({length:97},(_,i)=>[String(i*15),clock(i*15)] as const)
 function Hours({client,workspace,denied,initial,close,done}:Scope & {initial:VisitSetup,close:()=>void,done:()=>void}){
- const [days,set]=useState(initial.days),[opens,open]=useState(initial.opens),[closes,shut]=useState(initial.closes),[minutes,length]=useState(initial.minutes),[hours,remind]=useState(String(initial.remind_hours))
+ const [days,set]=useState(initial.days),[opens,open]=useState(initial.opens),[closes,shut]=useState(initial.closes),[minutes,length]=useState(initial.minutes),[hours,remind]=useState(String(initial.remind_hours)),[spot,settle]=useState(initial.usual_place??'')
  const {act,busy,problem}=useAction(denied)
  const valid=days.length>0&&opens+minutes<=closes&&/^\d{1,2}$/.test(hours)&&Number(hours)>=1&&Number(hours)<=72
- useUnsaved(days!==initial.days||opens!==initial.opens||closes!==initial.closes||minutes!==initial.minutes||Number(hours)!==initial.remind_hours)
+ useUnsaved(days!==initial.days||opens!==initial.opens||closes!==initial.closes||minutes!==initial.minutes||Number(hours)!==initial.remind_hours||spot!==(initial.usual_place??''))
  const save=async()=>{
-   if(valid&&await act(async()=>{await client.rpc('save_visit_setup',{workspace,days,opens,closes,minutes,remind_hours:Number(hours)}).throwOnError()}))done()
+   if(valid&&await act(async()=>{await client.rpc('save_calendar',{workspace,days,opens,closes,minutes,remind_hours:Number(hours),usual_place:spot}).throwOnError()}))done()
  }
  return <Card><Heading>Visiting hours</Heading><Muted raw>{initial.time_zone}</Muted>
  <Row>{[1,2,3,4,5,6,7].map(n=><Tap key={n} raw label={when(addDays('2026-01-04',n)+'T00:00:00Z',{weekday:'short',timeZone:'UTC'})} disabled={busy} selected={days.includes(n)} press={()=>set(days.includes(n)?days.filter(d=>d!==n):[...days,n])}/>)}</Row>
@@ -84,6 +84,7 @@ function Hours({client,workspace,denied,initial,close,done}:Scope & {initial:Vis
  <Choice label="Closes at" options={times.slice(1)} value={String(closes)} disabled={busy} pick={v=>shut(Number(v))}/>
  <Choice label="Visit duration in minutes" options={lengths.map(n=>[String(n),String(n)] as const)} value={String(minutes)} disabled={busy} pick={v=>length(Number(v))}/>
  <Field label="Reminder hours before visit" keyboardType="numeric" value={hours} onChangeText={remind} editable={!busy}/>
+ <Field label="Usual place for a visit (optional)" placeholder="Main campus or office" maxLength={80} value={spot} onChangeText={settle} editable={!busy}/>
  {!valid&&<Notice>Choose a day, allow time for a visit and set a reminder from 1 to 72 hours.</Notice>}
  {!!problem&&<Notice>{problem}</Notice>}
  <Row><Tap label="Save visiting hours" tone="primary" disabled={busy||!valid} press={()=>void save()}/><Tap label="Cancel" disabled={busy} press={close}/></Row></Card>

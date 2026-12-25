@@ -22,11 +22,11 @@ export default function LeadVisits(props:{client:SupabaseClient,workspace:string
  return on('visits')?<LeadCalendar key={props.workspace+props.lead} {...props}/>:null
 }
 function LeadCalendar({client,workspace,lead,writer,denied,changed}:React.ComponentProps<typeof LeadVisits>){
- const [booking,book]=useState(false),list=useLeadVisits(client,workspace,lead)
+ const {calls}=useLayout(),[booking,book]=useState(false),list=useLeadVisits(client,workspace,lead)
  const refresh=()=>{book(false);list.reload();changed()}
  return <>
- <Card><Row between><Heading>Site visits</Heading>
- {writer&&!booking&&<Tap label="Book a visit" press={()=>book(true)}/>}</Row>
+ <Card><Row between><Heading>{calls?'Calls and visits':'Site visits'}</Heading>
+ {writer&&!booking&&<Tap label={calls?'Book a call or visit':'Book a visit'} press={()=>book(true)}/>}</Row>
  {booking&&writer?<VisitTime {...{client,workspace,lead,denied}} close={()=>book(false)} done={refresh}/>:
  list.failed?<><Notice>Could not load visits.</Notice><Tap label="Try again" press={list.reload}/></>:!list.data?<Muted>Loading…</Muted>:!list.data.items.length?<Muted>No visits yet.</Muted>:null}</Card>
  {!booking&&list.data?.items.map(item=><VisitLine key={item.id+':'+item.version} {...{client,workspace,denied,item,writer}} zone={list.data!.zone} changed={refresh}/>)}

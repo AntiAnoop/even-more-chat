@@ -4,6 +4,8 @@ import type {Place} from './ChatFiles'
 import {useAction,useLoad} from './data'
 import {requestId} from './crm'
 import {useLeadVisits} from './LeadVisits'
+import {useLayout} from './layout'
+import {say} from './say'
 import VisitTime,{whenWord} from './VisitTime'
 import {Body,Card,Muted,Notice,Tap} from './ui'
 
@@ -17,7 +19,7 @@ export default function SendVisit(props:Props){
  return who.data?<Options key={key+who.data.id} {...props} lead={who.data.id} name={who.data.name}/>:<Muted>This chat is not linked to a lead yet.</Muted>
 }
 function Options({client,workspace,thread,lead,name,changed,close}:Props & {lead:string,name:string}){
- const [booking,book]=useState(false),list=useLeadVisits(client,workspace,lead)
+ const {calls}=useLayout(),[booking,book]=useState(false),list=useLeadVisits(client,workspace,lead)
  const {act,busy,problem,warn}=useAction(changed),requests=useRef(new Map<string,string>())
  const send=async(visit:string)=>{
    const request=requests.current.get(visit)??requestId()
@@ -31,10 +33,10 @@ function Options({client,workspace,thread,lead,name,changed,close}:Props & {lead
  if(booking)return <VisitTime {...{client,workspace,lead}} denied={changed} done={()=>{book(false);list.reload()}} close={()=>book(false)}/>
  const next=list.data?.items.filter(v=>v.state==='planned'&&Date.parse(v.starts)>Date.now()).reverse()
  return <Card><Body strong raw>{name}</Body>
- <Tap label="Book a visit" disabled={busy} press={()=>book(true)}/>
+ <Tap label={calls?'Book a call or visit':'Book a visit'} disabled={busy} press={()=>book(true)}/>
  {!!problem&&<Notice>{problem}</Notice>}
  {list.failed?<Notice>Could not load visits.</Notice>:!next?<Muted>Loading…</Muted>:!next.length?<Muted>No upcoming visits.</Muted>:next.map(v=>
- <Card key={v.id}><Body raw>{v.place}</Body><Muted raw>{whenWord(list.data!.zone,v.starts)}</Muted>
- <Tap label="Send visit details" disabled={busy} press={()=>void send(v.id)}/></Card>)}
+ <Card key={v.id}><Body raw>{v.kind==='call'?say('Phone call'):v.place}</Body><Muted raw>{whenWord(list.data!.zone,v.starts)}</Muted>
+ <Tap label={v.kind==='call'?'Send call details':'Send visit details'} disabled={busy} press={()=>void send(v.id)}/></Card>)}
  </Card>
 }

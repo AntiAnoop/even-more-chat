@@ -148,4 +148,6 @@ C3 applications · PR 87, migration 085, `shared/Applications.tsx`. The last sea
 
 C3 papers · PR 88, migration 086, `shared/AskPapers.tsx`. The course holds the list, the application only the names that came, so a changed list applies at once.
 
-C3 paper reminders · Migration 087. An application starts automations like a payment does. Whoever changes it first stops its old messages.
+C3 paper reminders · PR 89, migration 087. An application starts automations like a payment does. Whoever changes it first stops its old messages.
+
+C3 calls and visits · Migration 088. A call takes its time in the same table as a visit, so one person is never booked twice.

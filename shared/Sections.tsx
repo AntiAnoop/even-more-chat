@@ -6,7 +6,7 @@ import {useAction,type Session} from './data'
 import {loadLayout,type Layout,type Section} from './layout'
 import OwnBuilder from './OwnBuilder'
 import {iconOf,type OwnSection} from './own'
-import {packOf,packs,sections,type SectionKey} from './packs'
+import {packOf,packs,sections,type SectionKey,pageName} from './packs'
 import {about} from './pages'
 import {fill,say} from './say'
 import {Told} from './Shell'
@@ -21,7 +21,7 @@ export default function Sections({client,workspace,denied,layout,change}:Session
  const {busy,problem,act}=useAction(denied),[naming,rename]=useState<{key:SectionKey,name:string}|null>(null),[hiding,hide]=useState<{key:SectionKey,use:Use}|null>(null)
  const [building,build]=useState<OwnSection|'new'|null>(null),[removing,remove]=useState('')
  const pack=packOf(layout.category),shown=layout.sections.filter(s=>s.shown),hidden=layout.sections.filter(s=>!s.shown)
- const usual=(key:SectionKey)=>sections[key].page,called=(s:Section)=>s.name??say(usual(s.key)),nameOf=(key:SectionKey)=>called(layout.sections.find(s=>s.key===key)!)
+ const usual=(key:SectionKey)=>sections[key].page,plain=(key:SectionKey)=>pageName(usual(key),layout.category),called=(s:Section)=>s.name??say(plain(s.key)),nameOf=(key:SectionKey)=>called(layout.sections.find(s=>s.key===key)!)
  // Whatever the answer was, the latest version is shown afterwards.
  const send=async(fn:string,args:Record<string,unknown>)=>{
    const done=await act(async()=>{await client.rpc(fn,{workspace,expected:layout.version,...args}).throwOnError()})
@@ -50,9 +50,9 @@ export default function Sections({client,workspace,denied,layout,change}:Session
  <Muted>Nothing is deleted. You can add it again at any time.</Muted>
  <Row><Tap label="Hide it" tone="danger" disabled={busy} press={()=>void put(hiding.key,false)}/><Tap label="Keep it" disabled={busy} press={()=>hide(null)}/></Row></Card>}
  <Card><Heading>In your menu</Heading>{!shown.length&&<Muted>No sections yet. Add one below.</Muted>}
- {shown.map((s,i)=>naming?.key===s.key?<View key={s.key} style={{gap:10}}><Field label="Name in the menu" maxLength={30} editable={!busy} placeholder={usual(s.key)} value={naming.name} onChangeText={name=>rename({key:s.key,name})}/>
+ {shown.map((s,i)=>naming?.key===s.key?<View key={s.key} style={{gap:10}}><Field label="Name in the menu" maxLength={30} editable={!busy} placeholder={plain(s.key)} value={naming.name} onChangeText={name=>rename({key:s.key,name})}/>
  <Row><Tap label="Save name" tone="primary" disabled={busy} press={()=>void save(layout.sections.map(x=>x.key===s.key?{...x,name:naming.name.trim()||null}:x))}/><Tap label="Cancel" disabled={busy} press={()=>rename(null)}/></Row></View>:
- <View key={s.key} style={{gap:2}}><View style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:52}}><Icon name={about[usual(s.key)][0]} tint={color.muted}/><View style={{flex:1,minWidth:0}}><Body raw>{called(s)}</Body>{!!s.name&&<Muted>{usual(s.key)}</Muted>}</View>
+ <View key={s.key} style={{gap:2}}><View style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:52}}><Icon name={about[usual(s.key)][0]} tint={color.muted}/><View style={{flex:1,minWidth:0}}><Body raw>{called(s)}</Body>{!!s.name&&<Muted>{plain(s.key)}</Muted>}</View>
  <IconTap icon="up" label={fill('Move * up',called(s))} disabled={busy||!i} press={()=>void move(s.key,-1)}/><IconTap icon="down" label={fill('Move * down',called(s))} disabled={busy||i===shown.length-1} press={()=>void move(s.key,1)}/></View>
  <Row><Tap tone="quiet" label="Rename" hint={'Rename '+called(s)} disabled={busy} press={()=>rename({key:s.key,name:s.name??''})}/><Tap tone="quiet" label="Hide" hint={'Hide '+called(s)} disabled={busy} press={()=>void ask(s.key)}/></Row></View>)}</Card>
  {list('Add a section',hidden.filter(fits))}

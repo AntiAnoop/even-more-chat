@@ -4,8 +4,6 @@ export const visits:Record<string,string>={
  'Visit done':'विज़िट हो गई',
  'Visit missed':'विज़िट पर नहीं आए',
  'Visit cancelled':'विज़िट रद्द हुई',
- 'This visit changed. Close and check its latest time.':'विज़िट बदल गई है। बंद करके नया समय देखें।',
- "Choose a new host for this visit.":"इस विज़िट के लिए किसी और को चुनें।",
  "Cancel this visit?":"यह विज़िट रद्द करें?",
  "Yes, cancel visit":"हाँ, विज़िट रद्द करें",
  "Keep visit":"विज़िट रहने दें",
@@ -27,4 +25,9 @@ export const visits:Record<string,string>={
  "Choose a day, allow time for a visit and set a reminder from 1 to 72 hours.":"दिन चुनें, एक विज़िट का समय रखें और 1 से 72 घंटे पहले याद दिलाने का समय चुनें।",
  "Save visiting hours":"मिलने का समय सहेजें",
  "Former member":"पूर्व सदस्य",
+ 'Calls and visits':'कॉल और विज़िट','Call or visit':'कॉल या विज़िट','Book a call or visit':'कॉल या विज़िट बुक करें','Phone call':'फ़ोन कॉल','Phone calls':'फ़ोन कॉल','In person':'आमने-सामने','Visits in person':'आमने-सामने की विज़िट','How will you meet?':'कैसे बात होगी?',
+ 'Who calls them':'कौन कॉल करेगा','Anyone free':'जो भी खाली हो','Free then: *':'उस समय खाली: *','Book call':'कॉल पक्की करें','Move call':'कॉल का समय बदलें','Cancel call':'कॉल रद्द करें','Cancel this call?':'यह कॉल रद्द करें?','Yes, cancel call':'हाँ, कॉल रद्द करें','Keep call':'कॉल रहने दें',
+ 'Mark call done':'कॉल हो गई','Nobody answered':'किसी ने नहीं उठाया','Send call details':'कॉल की जानकारी भेजें','Choose another person for this.':'इसके लिए किसी और को चुनें।','This changed. Close and check its latest time.':'यह बदल गया है। बंद करके नया समय देखें।',
+ 'Usual place for a visit (optional)':'विज़िट की आम जगह (ज़रूरी नहीं)','Main campus or office':'मुख्य कैंपस या ऑफ़िस','A visit or call changes':'विज़िट या कॉल में बदलाव','A phone call changes':'फ़ोन कॉल में बदलाव','Call reminder':'कॉल की याद',
+ 'Call booked':'कॉल बुक हुई','Call moved':'कॉल का समय बदला','Call done':'कॉल पूरी हुई','Nobody answered the call':'कॉल का जवाब नहीं मिला','Call cancelled':'कॉल रद्द हुई',
 }
