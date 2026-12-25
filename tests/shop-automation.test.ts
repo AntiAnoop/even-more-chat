@@ -144,3 +144,24 @@ test('amounts and file rows are read without rounding',()=>{
  assert.equal(wholeOf('1,200',5000),1200);assert.equal(wholeOf('1.5',5000),undefined);assert.equal(wholeOf('9999',5000),undefined)
  assert.deepEqual(productRow(['HD','1,299.50','','many','no','x'],['code','price','sale','stock','shown','']),{code:'HD',price:129950,sale:null,stock:'many',shown:false})
 })
+
+test('moving a visit cancels the queued confirmation with the old time',async()=>{
+ const {db,call,w,ids,flow,template,sent}=await setup()
+ try{
+   const {version}=await call<{version:number}>(owner,'workspace_setup($1)',[w])
+   await call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'visits',shown:true}])])
+   const lead=(await db.query<{id:string}>("select id from public.leads where name='Mira Example'")).rows[0].id
+   await db.query("update public.leads set phone='+919811112223' where id=$1",[lead])
+   await call(owner,"record_consent($1,$2,$3,true,'Practice form')",[w,lead,randomUUID()])
+   const t=await template('Visit {{place}} at {{time}}.',{place:'Office',time:'10 am'})
+   await flow({trigger:{type:'visit',status:'booked'},steps:[{id:'t',type:'template',template:t,mapping:{place:{from:'order',part:'place'},time:{from:'order',part:'time'}}}]})
+   const id=randomUUID(),host=ids[people.agent]
+   await call(owner,"book_visit($1,$2,$3,null,'Green Park',$4,date_trunc('hour',now())+interval '2 days',60,'')",[w,id,lead,host])
+   await runAutomations(db)
+   assert.deepEqual((await sent()).map(m=>m.state),['queued'])
+   assert.match((await sent())[0].body,/Visit Green Park at /)
+   await call(owner,"move_visit($1,$2,0,$3,date_trunc('hour',now())+interval '3 days',60)",[w,id,host])
+   await runAutomations(db)
+   assert.deepEqual((await sent()).map(m=>m.state),['cancelled'])
+ }finally{await db.close()}
+})

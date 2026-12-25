@@ -145,8 +145,10 @@ begin
  if day is null or day not between current_date-1 and current_date+366 then raise invalid_parameter_value; end if;
  s:=crm_fake.visit_rules(workspace); select t.time_zone into zone from public.tenants t where t.id=workspace;
  if not extract(isodow from day)::integer=any(s.days) then return '{}'; end if;
- return (select coalesce(array_agg(x.at order by x.at),'{}') from (select (day::timestamp+make_interval(mins=>q)) at time zone zone as at from generate_series(s.opens,s.closes-s.minutes,least(s.minutes,30)) q) x
-  where crm_fake.visit_time_ok(x.at,s.minutes) and not exists(select from crm_fake.visit_times b where b.tenant_id=workspace and b.host=visit_slots.host and b.at>=x.at and b.at<x.at+make_interval(mins=>s.minutes) and b.visit_id is distinct from moving));
+ return (select coalesce(array_agg(x.at order by x.at),'{}') from (select day::timestamp+make_interval(mins=>q) as local_start,(day::timestamp+make_interval(mins=>q)) at time zone zone as at from generate_series(s.opens,s.closes-s.minutes,least(s.minutes,30)) q) x
+  where x.at at time zone zone=x.local_start
+    and (x.at+make_interval(mins=>s.minutes)) at time zone zone=x.local_start+make_interval(mins=>s.minutes)
+    and crm_fake.visit_time_ok(x.at,s.minutes) and not exists(select from crm_fake.visit_times b where b.tenant_id=workspace and b.host=visit_slots.host and b.at>=x.at and b.at<x.at+make_interval(mins=>s.minutes) and b.visit_id is distinct from moving));
 end $$;
 -- Visits of leads this person may see. waiting: over, and nobody said how it went.
 create function public.list_visits(workspace uuid,first_day date,day_count integer,only_mine boolean) returns jsonb language plpgsql stable security definer set search_path='' as $$

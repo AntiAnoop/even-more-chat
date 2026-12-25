@@ -49,8 +49,8 @@ export default function VisitTime({client,workspace,lead,visit,denied,done,close
    },{changed:'Something here just changed. Check it and try again.'})
    if(saved)return done()
    if(lost){hold(true);return warn(visit?'No confirmation received. Check again safely.':'No confirmation received. Check again safely. The same visit will not be booked twice.')}
-   // The first try did arrive: this visit already has another version.
-   if(visit&&code==='P0001')return done()
+   // Another editor may have moved it. Never imply our own change succeeded.
+   if(visit&&code==='P0001'){hold(true);return warn('This visit changed. Close and check its latest time.')}
    hold(false);request.current=requestId();if(code==='42501')return
    if(code==='VS001')warn('This time was just taken. Choose another one.')
    else if(code==='P0001'){choose(null);base.reload()}
@@ -59,6 +59,7 @@ export default function VisitTime({client,workspace,lead,visit,denied,done,close
  if(base.failed||base.data&&!hosts.length)return <><Notice>Could not load the free times.</Notice><Row><Tap label="Try again" hint="Load free times again" press={base.reload}/><Tap label="Close" press={close}/></Row></>
  if(!setup)return <Muted>Loading…</Muted>
  return <View style={{gap:16}}>
+ <Muted raw>{zone}</Muted>
  {!visit&&<Part title="Where">{listed&&<Row><Tap label="A project" selected={!written} disabled={locked} press={()=>own(false)}/><Tap label="Another place" selected={written} disabled={locked} press={()=>own(true)}/></Row>}
  {byName?<Field label="Place" placeholder="Office, or an address" maxLength={80} editable={!locked} value={place} onChangeText={write}/>:project?<Row between><View style={{flexShrink:1}}><Body strong raw>{project.name}</Body></View><Tap label="Change" hint="Change project" disabled={locked} press={()=>choose(null)}/></Row>:<Projects client={client} workspace={workspace} choose={choose}/>}</Part>}
  <Part title="Who meets them"><Row>{hosts.map(h=>{const name=hostWord(h.name,h.mine);return <Tap raw key={h.id} label={name} hint={fill('Visit with: *',name)} selected={h.id===host} disabled={locked} press={()=>{ask(h.id);pick('')}}/>})}</Row></Part>

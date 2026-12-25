@@ -366,3 +366,15 @@ if(process.env.AT_ONCE_CONTAINER)test('a backup taken while everybody works can 
  await assert.rejects(early.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query('select * from crm_fake.threads')}),{code:'42501'})
  assert.deepEqual((await early.query("select oid::regclass::text v from pg_class where relkind='r' and relnamespace::regnamespace::text in ('public','crm_fake') and not relrowsecurity")).rows,[])
 })
+
+test('concurrent visits for different leads reserve one host only once',async t=>{
+ const db=await fresh(t)
+ const {version}=await db.call(owner,'workspace_setup($1)',[w])
+ await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'visits',shown:true}])])
+ const buyers=await Promise.all(Array.from({length:6},(_,i)=>lead(db,'Visitor '+i,null,agent)))
+ const at=await db.one("select date_trunc('day',now())+interval '3 days 10 hours' v")
+ const results=await together(buyers.length,i=>db.call(owner,"book_visit($1,$2,$3,null,'Office',$4,$5,60,'')",[w,randomUUID(),buyers[i],ids[agent],at]))
+ assert.equal(wins(results),1,JSON.stringify(results))
+ assert.equal(results.filter(r=>r.code==='VS001').length,5)
+ assert.equal(await db.one('select count(*)::int v from crm_fake.visit_times where tenant_id=$1',[w]),4)
+})
