@@ -41,4 +41,8 @@ One page for the owner, Claude and Codex. Update it in the same pull request as 
 
 Found a weakness? Add it to KNOWN_ISSUES without a recipe for using it, and tell the owner.
 
+D3 rehearsal controls are page-local and grant no privileges. Each call still requires server-side owner checks. Ad practice supplies no affirmative consent. No OAuth tokens, customer credentials or external calls are used.
+
 C1 · Visiting hours require a verified owner or manager. The test harness supplies valid integer arrays to authorization tests. Invalid arrays are rejected before expansion and the schedule constraint uses widened arithmetic to avoid integer overflow.
+
+C1 uses the existing lead scope and chat sender checks. Local tests cover cross-workspace denial, removal, analyst restrictions, merge, export, erasure, closure and cancellation of an obsolete queued template. No external messages or provider changes.

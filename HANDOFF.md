@@ -108,29 +108,11 @@ See Lanes below and TASKS.md.
 
 ### Codex
 
-**The owner handed all further work to Codex on 25 December 2026. Claude has stopped and holds no task.** What the owner wants: [PRODUCT_DIRECTION](docs/PRODUCT_DIRECTION.md). Order of work: ROADMAP, "Plan ahead".
+C1 site visits on feature/c1-visits, PR 77. Migration 076, calendar, hours, lead booking, chat details and Hindi are implemented. The six inherited failures are fixed. See TESTING.md for local evidence. Verify all four GitHub checks, especially the PostgreSQL host race, before merge. Keep migration 071 reserved for draft PR 69. Use 077 onward for later C1 work.
 
-**Continue here: C1 site visits, branch `feature/c1-visits`. It is unfinished. Do not merge it yet.** No pull request is open.
+D3 merged as PR 78 after all four checks. Practice access is local to the open screen. Live permissions remain unverified. D4 and D5 remain in TASKS.
 
-Done on the branch:
-- `supabase/migrations/076_visits.sql`: the shared calendar and all its functions. How it works: docs/adr/014-categories.md, "the calendar (migration 076)". `visit_reminders` runs in `server/automation.ts`. It is not in develop, so it may still be edited in place.
-- `shared/visit.ts`: types, state words, and day and time helpers in the workspace's time zone.
-- `tests/visits.test.ts`: book, repeat, refuse a double booking, move, cancel. Passes.
-- Automations: the `visit` trigger, its parts (day, time, place, address, map), two examples, two templates, sample visits in `server/demo-core.ts`, Hindi in `shared/hindi-visit-auto.ts`. Compiles, but has no test of its own and was not looked at on screen.
-- `shared/VisitTime.tsx`: form to book or move a visit. Compiles, but is not used anywhere and was never opened. Its Hindi is missing.
-- The section, menu entry, lead page and chat menu are connected.
-
-Still to do, in this order:
-1. Fixed all six failures. Visiting hours now reject malformed arrays and extreme time values. All 17 isolation, sections and visit tests passed. D3 is separately pushed as PR 78.
-2. `shared/Visits.tsx` is an empty page with a title. Build: week strip, visits of the day, Mine or Everyone, "say how it went" from `waiting`, move, cancel, and visiting hours for owner and manager.
-3. `shared/LeadVisits.tsx` and `shared/SendVisit.tsx` return nothing. Build the lead card and the chat panel (`chat_buyer` finds the chat's lead, `send_visit` sends the details). Use `VisitTime`.
-4. Hindi in `shared/hindi-visits.ts` and `shared/hindi-visit-lead.ts`, both empty.
-5. Tests: attack tests for all four roles and another workspace, merge, erase, export, closing, time zones with daylight saving; reminders once and only in time; a moved visit stops the old message; race tests in `tests/at-once.mjs`; browser tests `demo-visits.mjs` and `demo-visit-booking.mjs`; then `demo-sections`, `demo-hindi-words` and the rest.
-6. Update CHANGELOG, SECURITY, PROGRESS, ROADMAP and BUILD_LOG. Show the owner, then start flat bookings, then payments (docs/adr/015-payments.md, practice mode only).
-
-Migrations 077 to 094 are free. 071 belongs to PR 69. Later tasks besides C1: D3, D4, D5 in TASKS.
-
-Other branches: `feature/pakkachat-brand` holds an earlier name, store pictures and a landing page from another session. The name and logo there are out of date (ADR 016), so do not merge it as it is. `docs/category-plan` is already in develop.
+Next after showing the calendar to the owner: flat bookings, practice payments (ADR 015), offers, brochures and visit conversion. Keep real payments, Meta connections, publishing and deployment off. The old feature/pakkachat-brand branch has obsolete branding. Use ADR 016.
 
 ### Claude
 

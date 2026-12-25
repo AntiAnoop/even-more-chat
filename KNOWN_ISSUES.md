@@ -45,14 +45,14 @@
 | K-042 | Medium | Open | The practice assistant matches words and quotes. It does not understand rephrased questions and hands most of them over: 31 answered rightly, 0 wrongly and 112 handed over out of 143 test messages |
 | K-043 | Medium | Open | Sensitive topics are recognised by word lists, which found only 22 to 26 of 100 newly written complaints and similar messages. The rest are still handed over, because nothing taught matches them, but without an urgent label |
 | K-044 | Low | Open | Documents for the assistant: the first 50 pages and 100,000 letters, no text from pictures. In the phone demo a very heavy PDF can hold up the demo |
-| K-045 | Low | Open | No online shop is connected. Later changes to an order in an outside shop are not copied. An order without its cart number does not stop a reminder for a cart that arrives after it |
+| K-045 | Low | Open | D3 simulates access locally. No online shop is connected. Later changes to an order in an outside shop are not copied. An order without its cart number does not stop a reminder for a cart that arrives after it |
 | K-046 | Low | Open | Shop limits: rupees only, one picture per product, 1,000 products and 60 MB of pictures per workspace. Tracking and cart links have at most 200 characters |
 
 | K-047 | Low | Open | D1 owner downloads assemble pages in memory. Linking chats between downloads can omit a chat. Export during a quiet period. File contents excluded. CRM team to evaluate streaming from one snapshot. |
 
 | K-048 | Medium | Open | The logo is a white round bubble on green, close to WhatsApp's, and no trademark search was done. Before the store: search the name and logo. The owner chose this green knowingly (ADR 016) |
 | K-049 | Medium | Closed | Finishing a template or campaign send while somebody changed the same lead could block both until the database cancelled one (`40P01`). Older than C1, found by GitHub's test with everybody at work. The person is now locked before the shared limit (migration 075) |
-| K-050 | High | Open, only on feature/c1-visits | Site visits are unfinished: 6 of 250 unit tests fail, the attack and race tests are missing, and the pages are empty. Do not merge before the list in HANDOFF is done |
+| K-050 | High | Open, only on feature/c1-visits | All six inherited failures fixed. Verify simultaneous bookings on PostgreSQL in PR 77 before merging. Hours are shared per workspace. Single-day results cap at 500, waiting outcomes and lead history at 50 each |
 
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.
