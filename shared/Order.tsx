@@ -29,8 +29,8 @@ export function ProductLine({client,workspace,p,children}:Shop & {p:Product,chil
  {(p.stock!==null||!p.shown)&&<Row>{p.stock!==null&&<Pill tone={p.stock===0?'bad':p.stock<=5?'warn':'good'} label={stockText(p)}/>}{!p.shown&&<Pill tone="warn" label="Hidden"/>}</Row>}</View>{children}</View>
 }
 // Waits until the person stops typing.
-export function useTyped(){
- const [text,type]=useState(''),[search,find]=useState('')
+export function useTyped(first=''){
+ const [text,type]=useState(first),[search,find]=useState(first.trim())
  useEffect(()=>{if(text.trim()===search)return;const timer=setTimeout(()=>find(text.trim()),350);return ()=>clearTimeout(timer)},[text,search])
  return {text,type,search}
 }

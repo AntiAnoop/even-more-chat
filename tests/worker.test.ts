@@ -77,7 +77,7 @@ test('every function the worker runs may call what it needs',async()=>{
  const rules=(await db.query<{src:string}>(`select pg_get_constraintdef(oid) src from pg_constraint where contype='c'
    union all select pg_get_expr(adbin,adrelid) from pg_attrdef`)).rows.map(x=>x.src).join('\n')
  // Only pages call these, through functions with the owner's rights.
- const pages=['crm_fake.require_assigner','crm_fake.chat_rows']
+ const pages=['crm_fake.require_assigner','crm_fake.chat_rows','crm_fake.unit_row']
  const missing:string[]=[]
  for(const b of rows.filter(x=>!x.ok)){
   const calls=new RegExp('(^|[^a-z_.])'+b.name.replace('.','\\.')+'\\s*\\(')

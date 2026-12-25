@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Real estate has a Properties page: projects, towers, flats and plots, added a whole tower at a time. A coloured grid shows what is available, on hold, booked or sold.
+- Hold a flat for a lead for some days. It becomes available again by itself, and two people can never hold or book the same one.
+- A lead's page finds available flats for its budget, type and area. From a chat, send a flat, a brochure link or a price list.
 - Choose the kind of business when creating a workspace. The menu, lead stages, lead details and examples follow it. A real-estate workspace no longer shows Products or Orders.
 - Under More > Sections, owners add a section with +, rename it, change the order or hide it. Hiding deletes nothing, and a hidden section refuses new records.
 - New template and automation examples for real estate, education, shops, clinics and quotes.

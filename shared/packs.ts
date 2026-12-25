@@ -2,9 +2,9 @@ import type {IconName} from './icons'
 
 // What each kind of business starts with. Only starting points: a workspace gets its own copy and the owner changes it freely.
 export type Outcome='open'|'won'|'lost'
-export type SectionKey='products'|'orders'|'ads'|'assistant'
+export type SectionKey='properties'|'products'|'orders'|'ads'|'assistant'
 // page: its place in the menu. extra: only some businesses need it, so it is added with +.
-export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
+export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
 export const keyOf=(page:string)=>(Object.keys(sections) as SectionKey[]).find(k=>sections[k].page===page)
 export type NewField={label:string,kind:'text'|'number'|'date'|'select',options?:string[]}
 export type Pack={id:string,name:string,icon:IconName,types:string[],stages:[string,Outcome][],fields:NewField[],
@@ -16,7 +16,7 @@ export const packs:Pack[]=[
  {id:'realestate',name:'Real estate',icon:'home',types:['Builder','Broker or agency','Rentals and PG','Plots','Commercial property','Interior and construction'],
   stages:[['Inquiry','open'],['Qualified','open'],['Visit planned','open'],['Visited','open'],['Negotiation','open'],['Booked','won'],['Lost','lost']],
   fields:[number('Budget (₹)'),pick('Looking for','1 BHK','2 BHK','3 BHK','4 BHK or more','Plot','Shop or office'),text('Preferred area'),pick('Buying for','Own use','Investment')],
-  starts:[],coming:['Properties','Site visits','Bookings','Payments','Offers'],templates:['Site visit invite','Site visit reminder','Brochure follow-up'],recipes:['Property enquiry menu']},
+  starts:['properties'],coming:['Site visits','Bookings','Payments','Offers'],templates:['Site visit invite','Site visit reminder','Brochure follow-up'],recipes:['Property enquiry menu']},
  {id:'education',name:'Education',icon:'note',types:['Coaching','College','School','Study abroad','Online courses','Skill training'],
   stages:[['Inquiry','open'],['Counselling','open'],['Application','open'],['Registered','open'],['Admitted','won'],['Lost','lost']],
   fields:[text('Course'),pick('Intake','January','April','July','October'),text('Parent name'),number('Last marks (%)')],

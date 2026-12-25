@@ -23,7 +23,11 @@ async function setup(){
  const entry=randomUUID(),asked=randomUUID(),setup={person:null,cap:50,hours:'any',opens:9,closes:18,notice:null}
  await call(owner,"save_knowledge($1,$2,null,'answer','Private price','Private price: 77 rupees')",[w,entry]);await call(owner,"save_assistant_settings($1,(assistant_page($1)->>'version')::integer,'suggest',$2,null)",[w,JSON.stringify(setup)])
  await call(agent,"ask_assistant($1,$2,$3,'suggest',null,'en',null)",[w,thread,asked])
- const real:Record<string,unknown>={entry,topic:'answer',mode:'suggest',setup,brand:{name:'Taken over',about:'',tone:'short',languages:['en'],always:[],never:[]},instead:null,lead,lead_id:lead,keep:lead,thread,chosen:thread,template,campaign,workflow:flow,form,note,
+ const project=randomUUID(),flat="(select id from crm_fake.items where kind='unit' order by position limit 1)"
+ await call(owner,'save_sections($1,$2,$3)',[w,(await call<{version:number}>(owner,'workspace_setup($1)',[w])).version,JSON.stringify([{key:'properties',shown:true}])])
+ await call(owner,"save_project($1,$2,null,'Private project','Private area',null,null,'https://example.com/private.pdf',null)",[w,project]);await call(owner,"add_units($1,$2,'A',1,2,'[{\"type\":\"2 BHK\",\"price\":100}]',0)",[w,project])
+ const unit=await one('select '+flat+' v');await call(agent,"mark_unit($1,$2,0,'hold',$3,5)",[w,unit,lead])
+ const real:Record<string,unknown>={project,unit,item:project,what:'brochure',project_name:'Taken over',area:'x',map:null,brochure:null,prices:null,tower_name:'B',first_floor:1,last_floor:2,plan:[{type:'x'}],rise:0,unit_name:'9',facts:{},next_state:'booked',hold_hours:null,unit_type:'',budget:null,entry,topic:'answer',mode:'suggest',setup,brand:{name:'Taken over',about:'',tone:'short',languages:['en'],always:[],never:[]},instead:null,lead,lead_id:lead,keep:lead,thread,chosen:thread,template,campaign,workflow:flow,form,note,
   message:await one('select id v from crm_fake.chat_files'),reply:await one('select id v from public.saved_replies'),deal:await one('select id v from public.deals'),task:await one('select id v from public.tasks'),
   webhook:await one('select id v from crm_fake.webhooks'),key_id:await one('select id v from public.api_keys'),stage:await one('select id v from public.pipeline_stages order by position offset 1'),in_stage:'New',next_stage:'Qualified',
   assignee:ids[agent],agent:ids[agent],target:ids[agent],person:ids[agent],expected:0,search:'',words:'',show:'open',skip:0,amount:50,days:30,typed:'Demo Academy',lead_name:'Taken over',title:'Taken over',label:'Taken over',
@@ -36,7 +40,7 @@ async function setup(){
  const fns=(await db.query<Fn>(`select p.proname as name,coalesce(p.proargnames[1:p.pronargs],'{}') args,array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
   from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.prorettype<>'trigger'::regtype and has_function_privilege('authenticated',p.oid,'execute') order by 1`)).rows.filter(f=>!own.includes(f.name))
  // The same argument name means something else in these.
- const special:Record<string,unknown>={'ask_assistant.kind':'suggest','save_knowledge.words':'Taken over','assistant_result.request':asked,'use_suggestion.request':asked,'settle_question.request':asked,'save_assistant_settings.expected':Number(await one(`select version v from crm_fake.assistant_settings where tenant_id='${w}'`)),
+ const special:Record<string,unknown>={'ask_assistant.kind':'suggest','save_knowledge.words':'Taken over','send_property.item':project,'mark_unit.expected':1,'assistant_result.request':asked,'use_suggestion.request':asked,'settle_question.request':asked,'save_assistant_settings.expected':Number(await one(`select version v from crm_fake.assistant_settings where tenant_id='${w}'`)),
   'save_assistant_brand.expected':Number(await one(`select brand_version v from crm_fake.assistant_settings where tenant_id='${w}'`))}
  const versions:Record<string,number>={}
  for(const [t,k] of [['leads','lead'],['templates','template'],['campaigns','campaign'],['workflows','workflow'],['saved_replies','reply'],['deals','deal'],['tasks','task'],['products','product'],['orders','purchase']])versions[k]=Number(await one(`select version v from public.${t} where id='${real[k]}'`))
@@ -128,7 +132,7 @@ test('the same calls do change things for the owner, so the refusals above mean 
 test('broken and hostile input is refused in a clean way',async()=>{
  const {db,ids,as,w,fns,real,special,print}=await setup()
  // Refusals a person can get. 23514 is a rule on the table itself. Anything else is a mistake inside a function.
- const clean=['42501','22023','23514','P0001','55000','55006'],odd:Record<string,unknown[]>={
+ const clean=['42501','22023','23514','P0001','55000','55006','IT001'],odd:Record<string,unknown[]>={
   text:[null,'',' ',"' or 1=1; select 1; --",'%_\\','x'.repeat(20000),'\u202e\u0007','{{name}} {{other}}'],uuid:[null,randomUUID()],integer:[null,-1,0,2147483647],bigint:[null,-1,'9223372036854775807'],boolean:[null],
   jsonb:[null,'null','[]','{}','"text"','7','[null]','[[]]','[7]','{"a":null}','{"trigger":null,"steps":{}}','{"steps":[null]}','{"name":7}','{"name":{"from":7}}','[{"label":null,"text":{}}]','[{"name":{},"phone":[]}]'],
   'text[]':[null,[],[null],['x'.repeat(500)],Array(200).fill('a')],'timestamp with time zone':[null,'infinity','-infinity','0001-01-01','294276-12-31'],date:[null,'infinity','0001-01-01']}

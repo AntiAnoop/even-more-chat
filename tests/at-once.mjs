@@ -130,6 +130,21 @@ test('campaigns and replies leave once, and nothing leaves after STOP',async t=>
  for(const c of stopped)assert.equal(await real.one('select count(*)::int v from crm_fake.recipients where lead_id=$1 and started_at>$2',[c.lead,when.get(c.chat)]),0,'a campaign message left after STOP')
  assert.equal(await real.one("select count(*)::int v from crm_fake.outbound_intents where state in ('queued','sending')"),0);await sound(real)
 })
+test('finishing a send never blocks somebody who changes the same person',async t=>{
+ const db=await fresh(t),phone=await line(db),person=await lead(db,'Slow','+919811900001',agent),chat=randomUUID(),tpl=randomUUID(),camp=randomUUID(),message=randomUUID()
+ await db.call(owner,"record_consent($1,$2,$3,true,'Signed form')",[w,person,randomUUID()]);await db.query('insert into crm_fake.threads(id,tenant_id,phone,contact,last_inbound,lead_id) values($1,$2,$3,$4,now(),$5)',[chat,w,phone,randomUUID(),person])
+ await db.call(owner,"save_template($1,$2,null,'offer','en','marketing','Hello','{}')",[w,tpl]);await db.call(owner,'submit_template($1,$2,0)',[w,tpl]);await db.query('select crm_fake.review_templates()')
+ await db.call(owner,"save_campaign($1,$2,null,'Offer',$3,null,null,'{}')",[w,camp,tpl]);const p=await db.call(owner,'preview_campaign($1,$2)',[w,camp]);assert.equal(p.ready,1);await db.call(owner,'confirm_campaign($1,$2,$3,$4,null)',[w,camp,p.version,p.digest])
+ assert.equal(await db.call(owner,"send_chat_template($1,$2,$3,$4,'{}','Hello')",[w,chat,message,tpl]),'queued')
+ const to=await db.one('select id v from crm_fake.recipients where tenant_id=$1',[w]),a=await db.one('select crm_fake.begin_attempt($1,$2) v',[w,message]),b=await db.one('select token v from crm_fake.begin_recipient($1,$2)',[w,to]);assert.ok(a);assert.ok(b)
+ for(const [fn,id,token] of [['finish_attempt',message,a],['finish_recipient',to,b]]){
+  let done
+  // Holds the person, lets the send finish meanwhile, then asks for the shared limit, as erasing and sending do.
+  await db.transaction(async tx=>{await tx.query('select from public.leads where id=$1 for update',[person]);done=db.one(`select crm_fake.${fn}($1,$2,$3,'sent') v`,[w,id,token]).catch(e=>e.code);await new Promise(r=>setTimeout(r,400));await tx.query("select pg_advisory_xact_lock(7021,hashtext('outbound'))")})
+  assert.equal(await done,'sent',fn)
+ }
+ await sound(db)
+})
 // The assistant's settings for a workspace. Answering by itself needs the name typed.
 const assistant=async(db,mode)=>db.call(owner,'save_assistant_settings($1,$2,$3,$4,$5)',[w,await db.one('select coalesce((select version from crm_fake.assistant_settings where tenant_id=$1),0) v',[w]),mode,JSON.stringify({person:ids[owner],cap:500,hours:'any',opens:9,closes:18,notice:'A person will reply.'}),'Demo Academy'])
 test('a person, a STOP and the switch win over the assistant, and every question is answered once',async t=>{
@@ -250,6 +265,28 @@ test('the last item is sold once, and an outside shop is heard once',async t=>{
  }
  await simulatorRound(db);assert.equal(await count("crm_fake.runs where workflow_id=$1 and state in ('ready','waiting','asking')",[flow]),0,'a reminder went on after buying by hand');await sound(db)
 })
+// A project with one tower of flats. Returns their IDs.
+async function flats(db,floors,name='Tower Park'){
+ const site=randomUUID(),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'properties',shown:true}])])
+ await db.call(owner,'save_project($1,$2,null,$3,null,null,null,null,null)',[w,site,name]);await db.call(owner,"add_units($1,$2,'A',1,$3,'[{\"price\":100}]',0)",[w,site,floors])
+ return {site,ids:(await db.query("select id from crm_fake.items where kind='unit' order by position")).rows.map(r=>r.id)}
+}
+test('one flat goes to one person, also when its hold ends at that moment',async t=>{
+ const db=await fresh(t),buyers=[],{ids:homes,site}=await flats(db,12);for(let n=0;n<12;n++)buyers.push(await lead(db,'Home '+n,'+9198229000'+(10+n),agent))
+ const mark=(home,version,state,who,by=agent)=>db.call(by,'mark_unit($1,$2,$3,$4,$5,$6)',[w,home,version,state,who,state==='hold'?24:null]),fine=['P0001','IT001'],live=home=>db.one('select count(*)::int v from crm_fake.item_claims where item_id=$1 and ended_at is null',[home])
+ for(const [i,home] of homes.slice(0,10).entries()){
+  const first=await together(12,n=>mark(home,0,n%2?'hold':'booked',buyers[n],n%3?agent:owner));assert.equal(wins(first),1);assert.deepEqual([...new Set(first.map(x=>x.code).filter(x=>x&&!fine.includes(x)))],[],JSON.stringify(first));assert.equal(await live(home),1)
+  // Its time is over: the clean-up ends it while others already take it.
+  const holder=await db.one("update crm_fake.item_claims set state='hold',until=clock_timestamp()-interval '1 second' where item_id=$1 and ended_at is null returning lead_id v",[home])
+  const next=await together(12,n=>n%4===3?db.one('select crm_fake.end_holds() v'):mark(home,1,'hold',buyers[(n+i)%12]));assert.ok(wins(next.filter((_,n)=>n%4!==3))<=1,JSON.stringify(next));assert.deepEqual([...new Set(next.map(x=>x.code).filter(x=>x&&!fine.includes(x)))],[],JSON.stringify(next))
+  // When the clean-up came first, everybody has to look again. Then the flat is free for the next person.
+  if(!await live(home))await mark(home,await db.one('select version v from crm_fake.items where id=$1',[home]),'hold',buyers[i]);assert.equal(await live(home),1)
+  assert.equal(await db.one("select count(*)::int v from public.lead_activity where lead_id=$1 and body=$2",[holder,`Hold is over: A, ${i+1}01 · Tower Park`]),1)
+ }
+ // Removing everything while somebody books: one of the two happens, never both.
+ const version=await db.one('select version v from crm_fake.items where id=$1',[site]);const last=await together(8,n=>n===3?db.call(owner,'remove_item($1,$2,$3)',[w,homes[11],0]):mark(homes[11],0,'booked',buyers[n]));assert.equal(wins(last),1,JSON.stringify(last))
+ assert.equal((await together(1,()=>db.call(owner,'remove_item($1,$2,$3)',[w,site,version])))[0].code,'IT001')
+})
 // Everybody works at random for a while. Refusals are fine; deadlocks, broken rules and internal errors are not.
 async function busy(db,ms,ready=()=>{}){
  const phone=await line(db),codes={},pick=list=>list[Math.floor(Math.random()*list.length)],contacts=Array.from({length:60},()=>randomUUID()),bad=[]
@@ -259,8 +296,10 @@ async function busy(db,ms,ready=()=>{}){
  const last={},rare=(name,gap,work)=>async()=>{const now=Date.now();if(now-(last[name]??0)<gap)return 'later';last[name]=now;return work()}
  const chat=()=>db.one('select id v from crm_fake.threads order by random() limit 1'),version=id=>db.one('select version v from public.leads where id=$1',[id])
  const flow=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Hello',JSON.stringify({trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'Hi'},{id:'b',type:'message',text:'Which course?'}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
- const ad=await adForm(db);await ad.start()
+ const ad=await adForm(db);await ad.start();const {ids:homes}=await flats(db,60,'Busy Park')
  const jobs={
+  hold:async()=>{const id=pick(homes),state=pick(['hold','hold','booked','open']);return db.call(pick([owner,manager,agent]),'mark_unit($1,$2,$3,$4,$5,$6)',[w,id,await db.one('select version v from crm_fake.items where id=$1',[id]),state,state==='open'?null:pick(leads),state==='hold'?5:null])},
+  end_holds:rare('end_holds',300,async()=>{await db.query("update crm_fake.item_claims set until=clock_timestamp() where id in (select id from crm_fake.item_claims where ended_at is null and state='hold' order by random() limit 3 for update skip locked)");return db.one('select crm_fake.end_holds() v')}),
   ad:async()=>ad.arrive(randomUUID(),'+9198333'+String(10000+Math.floor(Math.random()*150)),pick(['Yes','Yes','No','']),Math.floor(Math.random()*120)),
   receive:async()=>db.one("select crm_fake.ingest($1,$2,$3,'text','Hello',now()) v",[phone,randomUUID(),pick(contacts)]),
   stop:rare('stop',500,()=>db.one("select crm_fake.ingest($1,$2,$3,'opt_out','STOP',now()) v",[phone,randomUUID(),pick(contacts)])),
@@ -284,7 +323,7 @@ async function busy(db,ms,ready=()=>{}){
   erase:rare('erase',250,async()=>{const id=pick(leads);return db.call(owner,'erase_lead($1,$2,$3)',[w,id,await version(id)])}),
   role:rare('role',400,()=>db.call(owner,'set_access($1,$2,$3,$4)',[w,ids[second],pick(['agent','analyst','agent']),'north']))}
  const worked=Object.fromEntries(Object.keys(jobs).map(k=>[k,0]))
- const note=e=>{const code=e.code??e.message;codes[code]=(codes[code]??0)+1;if(!['42501','22023','P0001','55006','55000'].includes(code)&&bad.length<6)bad.push(code+' '+e.message+' | '+(e.detail??'')+' | '+(e.where??'').slice(0,300))}
+ const note=e=>{const code=e.code??e.message;codes[code]=(codes[code]??0)+1;if(!['42501','22023','P0001','55006','55000','IT001'].includes(code)&&bad.length<6)bad.push(code+' '+e.message+' | '+(e.detail??'')+' | '+(e.where??'').slice(0,300))}
  const {db:counting,sent}=watched(db),until=Date.now()+ms;ready()
  await Promise.all([...Array.from({length:16},async()=>{while(Date.now()<until){const k=pick(Object.keys(jobs));await jobs[k]().then(v=>{if(v!=='later'){done++;worked[k]++}},note)}}),...Array.from({length:3},async()=>{while(Date.now()<until)await simulatorRound(counting).then(()=>{done++},note)})])
  return {done,codes,bad,sent,worked}

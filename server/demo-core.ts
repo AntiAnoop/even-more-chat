@@ -188,6 +188,14 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      const lead=await call<{id:string,version:number}>(owner,"(select jsonb_build_object('id',id,'version',version) from leads where tenant_id=$1 and name=$2)",[w,who])
      await call(owner,'move_lead($1,$2,$3,$4)',[w,lead.id,lead.version,stage])
    }
+   if(pack.starts.includes('properties')){
+     // Two towers, some of it taken, so that every colour of the grid shows.
+     const project=randomUUID(),plan=[{type:'2 BHK',size:950,facing:'East',price:650000000},{type:'2 BHK',size:980,facing:'West',price:670000000},{type:'3 BHK',size:1400,facing:'East',price:910000000}]
+     await call(owner,'save_project($1,$2,null,$3,$4,$5,$6,$7,null)',[w,project,'Green Park Phase 1','Baner, Pune','12 Sample Road, Baner, Pune','https://example.com/map','https://example.com/green-park.pdf'])
+     for(const [tower,last] of [['A',6],['B',4]] as const)await call(owner,'add_units($1,$2,$3,1,$4,$5,5000000)',[w,project,tower,last,JSON.stringify(plan)])
+     const homes=(await call<{units:{id:string}[]}>(owner,'get_project($1,$2)',[w,project])).units,who=async(name:string)=>call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,name])
+     for(const [n,state,name] of [[1,'hold','Arjun Example'],[5,'booked','Neha Example'],[0,'sold',null],[2,'sold',null],[7,'sold',null]] as const)await call(owner,'mark_unit($1,$2,0,$3,$4,$5)',[w,homes[n].id,state,name&&await who(name),state==='hold'?48:null])
+   }
    if(pack.starts.includes('products'))for(const [item,price] of [['Blue cotton kurta',129900],['Festive saree',349900]] as const)await call(owner,"save_product($1,$2,null,$3,null,'',$4,null,8,null,true,null,false)",[w,randomUUID(),item,price])
  }
 }

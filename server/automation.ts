@@ -26,6 +26,7 @@ export async function runAutomations(db:Db,limit=50){
 export async function tidy(db:Db){
  const {cleaned}=(await db.query<{cleaned:number}>('select crm_fake.clean_up(500) cleaned')).rows[0]
  await db.query('select crm_fake.tidy_shop()')
+ await db.query('select crm_fake.end_holds()')
  await db.query('select crm_fake.tidy_assistant()')
  await db.query('select crm_fake.settle_closed()')
  const {deleted}=(await db.query<{deleted:string|null}>('select crm_fake.delete_closed() deleted')).rows[0]
