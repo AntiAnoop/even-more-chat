@@ -66,3 +66,5 @@ Migration 085 · An application holds a student's and a parent's name and a pare
 Migration 086 · Only names of papers are stored with an application, never the files. Files stay in the chat and follow its rules. Asking for papers uses the ordinary reply path and only the chat of that lead.
 
 Migration 087 · Paper reminders use approved templates and the same checks as every automation: permission, STOP, limits. At most two for each step, daytime only.
+
+Migration 088 · A planned call shows the lead's phone number to owners, managers and agents who may see that lead, not to analysts in the calendar.

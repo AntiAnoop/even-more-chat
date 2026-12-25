@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C3 education on `feature/c3-paper-reminders` | Course and application files, Lead, packs, Access, ChatTools, Sections, demo samples | 084 to 087 | 087: `valid_graph`, `next_event`, `order_part`, `require_order_start`, `valid_template_step`, `template_refusal`, `queue_template`, `end_event_runs`, `section_use`, `save_application`, `move_application`, `mark_paper`, `ask_papers` |
+| Claude | C3 education on `feature/c3-counselling` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 088 to 091 | 088: `visit_rules`, `visit_row`, `visits_of`, `visit_part`, `visit_setup`, `book_visit`, `move_visit`, `end_visit`, `send_visit`, `visit_report`, `valid_graph`, `next_event` |
 
 ## Work that can proceed without accounts
 

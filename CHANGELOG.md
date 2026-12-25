@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Phone calls in the calendar beside visits, with "Anyone free", a usual place, and their own reminder. Education starts with it as "Calls and visits".
 - Education: an automation can remind about missing papers after 3 and 7 days, or tell the student that a seat is given.
 - Education: a list of papers for each course. Tick what came and ask for the rest in a chat.
 - Education: applications, step by step from applied to enrolled, with the parent and the seats left in each batch.

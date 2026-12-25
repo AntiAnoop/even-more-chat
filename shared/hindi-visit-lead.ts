@@ -6,7 +6,7 @@ export const visitLead:Record<string,string>={
  "Check the chat before trying again.":"फिर कोशिश करने से पहले चैट देखें।",
  "Something here just changed. Check it and try again.":"कुछ बदल गया है। जाँचकर फिर कोशिश करें।",
  "No confirmation received. Check again safely.":"पुष्टि नहीं मिली। फिर से जाँच सकते हैं।",
- "No confirmation received. Check again safely. The same visit will not be booked twice.":"पुष्टि नहीं मिली। फिर जाँचें। एक ही विज़िट दो बार बुक नहीं होगी।",
+ "No confirmation received. Check again safely. It will not be booked twice.":"पुष्टि नहीं मिली। फिर जाँचें। एक ही विज़िट दो बार बुक नहीं होगी।",
  "This time was just taken. Choose another one.":"यह समय अभी बुक हो गया। दूसरा समय चुनें।",
  "Could not load the free times.":"खाली समय लोड नहीं हुए।",
  "Load free times again":"खाली समय फिर लोड करें",

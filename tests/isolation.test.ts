@@ -51,6 +51,7 @@ async function setup(){
   'save_own_section.icon':'note','save_own_section.steps':[],'save_own_section.private':false,'save_record.details':{},'save_record.title':'Taken over','own_records.skip':0,
   ...Object.fromEntries(['change_due','cancel_due','record_payment','add_refund','ask_payment','claim_payment'].map(f=>[f+'.due',owed])),'record_payment.entry':randomUUID(),'undo_payment.entry':got,'record_payment.amount':100,'add_refund.amount':100,'change_due.amount':100000,
   'add_dues.deal':null,'add_dues.plan':[{id:randomUUID(),title:'Taken over',amount:100,due_on:'2099-01-05'}],
+  'save_calendar.days':[1,2,3,4,5],'save_calendar.opens':540,'save_calendar.closes':1020,'save_calendar.minutes':60,'save_calendar.remind_hours':2,'save_calendar.usual_place':'Campus','book_meeting.meeting':'visit',
   'save_visit_setup.days':[1,2,3,4,5],'save_visit_setup.opens':540,'save_visit_setup.closes':1020,'save_visit_setup.minutes':60,'save_visit_setup.remind_hours':2,
   'ask_assistant.kind':'suggest','save_knowledge.words':'Taken over','send_property.item':project,'mark_unit.expected':1,'assistant_result.request':asked,'use_suggestion.request':asked,'settle_question.request':asked,'save_assistant_settings.expected':Number(await one(`select version v from crm_fake.assistant_settings where tenant_id='${w}'`)),
   'save_assistant_brand.expected':Number(await one(`select brand_version v from crm_fake.assistant_settings where tenant_id='${w}'`))}

@@ -36,7 +36,7 @@ import OwnPage from './OwnPage'
 import {iconOf,ownPage} from './own'
 import Sections from './Sections'
 import {LayoutProvider,type Layout} from './layout'
-import {keyOf,sections} from './packs'
+import {keyOf,sections,pageName} from './packs'
 import type {Session} from './data'
 import NoticesPage,{useNotices} from './Notices'
 import {Avatar,Badge,Empty,Heading,Item,Muted,color} from './ui'
@@ -57,7 +57,7 @@ export default function Access({client,workspace,role,name,paused,without,layout
  const allowed=[...tabs,...extra]
  const current=allowed.includes(page)?page:tabs[0],inner=extra.includes(current)
  const session={client,workspace,role},news=useNotices(session),count=news.data?.unread??0
- const title=(e:string)=>named(e)??(e==='Import and export'&&role!=='owner'?'Export':e)
+ const title=(e:string)=>named(e)??(e==='Import and export'&&role!=='owner'?'Export':pageName(e,layout.category))
  const move=(tab:string)=>leaving(()=>{show('');view('');go(tab)}),place=useRef(0),wide=useWide()
  useBack(current!==tabs[0]&&(()=>move(tabs[0])),true)
  const mine=ownOf(current)

@@ -5,6 +5,8 @@ export type Outcome='open'|'won'|'lost'
 export type SectionKey='properties'|'courses'|'applications'|'visits'|'payments'|'offers'|'products'|'orders'|'ads'|'assistant'
 // page: its place in the menu. extra: only some businesses need it, so it is added with +.
 export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},courses:{page:'Courses',extra:true},applications:{page:'Applications',extra:true,needs:'courses'},visits:{page:'Site visits',extra:true},payments:{page:'Payments',extra:true},offers:{page:'Offers',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
+// Education plans calls and campus visits in the same calendar. Everywhere else the page keeps its own name.
+export const pageName=(page:string,category?:string|null)=>page==='Site visits'&&category==='education'?'Calls and visits':page
 export const keyOf=(page:string)=>(Object.keys(sections) as SectionKey[]).find(k=>sections[k].page===page)
 export type NewField={label:string,kind:'text'|'number'|'date'|'select',options?:string[]}
 export type Pack={id:string,name:string,icon:IconName,types:string[],stages:[string,Outcome][],fields:NewField[],
@@ -20,7 +22,7 @@ export const packs:Pack[]=[
  {id:'education',name:'Education',icon:'note',types:['Coaching','College','School','Study abroad','Online courses','Skill training'],
   stages:[['Inquiry','open'],['Counselling','open'],['Application','open'],['Registered','open'],['Admitted','won'],['Lost','lost']],
   fields:[text('Course'),pick('Intake','January','April','July','October'),text('Parent name'),number('Last marks (%)')],
-  starts:['courses','applications','payments'],coming:['Counselling and visits'],templates:['Payment reminder','Admissions open','Missing papers','Seat given','Counselling reminder'],recipes:['Welcome menu']},
+  starts:['courses','applications','visits','payments'],coming:[],templates:['Payment reminder','Admissions open','Missing papers','Seat given','Counselling reminder'],recipes:['Welcome menu']},
  {id:'d2c',name:'D2C, boutique and retail',icon:'bag',types:['Online brand','Boutique','Jewellery','Beauty','Electronics','Home decor','Grocery'],
   stages:[['Inquiry','open'],['Interested','open'],['Ordered','won'],['Lost','lost']],
   fields:[text('Size'),text('City'),day('Birthday')],

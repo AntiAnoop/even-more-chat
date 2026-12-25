@@ -181,9 +181,15 @@ export async function showcase(demo:Awaited<ReturnType<typeof buildDemo>>){
 export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
  const {call,workspace,db,ids}=demo,{owner}=people
  await call(owner,"save_business($1,0,'education','College')",[workspace])
- await call(owner,'save_sections($1,$2,$3)',[workspace,(await call<{version:number}>(owner,'workspace_setup($1)',[workspace])).version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true},{key:'payments',shown:true}])])
+ await call(owner,'save_sections($1,$2,$3)',[workspace,(await call<{version:number}>(owner,'workspace_setup($1)',[workspace])).version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true},{key:'visits',shown:true},{key:'payments',shown:true}])])
+ await call(owner,"save_calendar($1,array[1,2,3,4,5,6],540,1080,30,24,'Main campus')",[workspace])
  await call(owner,"save_pay_setup($1,null,'Demo Academy','demoacademy@practice',true)",[workspace])
  const from=(n:number)=>addDays(dayIn('Asia/Kolkata'),n)
+ for(const [who,meeting,ahead,nth,note] of [['Mira Example','call',1,2,'Asked about hostel and fees'],['Arjun Example','visit',2,6,'Comes with a parent']] as const){
+   const lead=await call(owner,'(select id from leads where tenant_id=$1 and name=$2)',[workspace,who]);let times:{at:string,host:string}[]=[]
+   for(let day=ahead;!times.length;day++)times=await call(owner,'free_times($1,$2,$3,null)',[workspace,lead,from(day)])
+   await call(owner,"book_meeting($1,$2,$3,$4,null,'Main campus',$5,$6,30,$7)",[workspace,randomUUID(),lead,meeting,times[nth].host,times[nth].at,note])
+ }
  for(const [title,fee,facts,batches] of [
   ['BBA',18000000,{mode:'class',length:'3 years',who:'12th pass with 50%',about:'Business, accounts and an internship in the last year.',application_fee:50000,papers:['12th marksheet','Photo','Aadhaar copy']},[['Main intake',{starts_on:from(45),timing:'Mon to Fri, 9 am to 2 pm',seats:60,last_on:from(20)}],['Early intake',{starts_on:from(-10),seats:40,last_on:from(-25)}]]],
   ['Spoken English',650000,{mode:'both',length:'3 months',who:'Anyone above 15'},[['Morning',{starts_on:from(7),timing:'Mon, Wed, Fri, 7 to 8 am',seats:25}]]]] as const){
