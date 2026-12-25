@@ -9,7 +9,7 @@
 | K-005 | High | Open | Apple/Google distribution, external provider payment links and real OS device tests not confirmed; review before live |
 | K-006 | Low | Closed | v1.3 HTML demo is historical; current screens are browser-tested at 360px |
 | K-007 | High | Open | Privacy/legal review, terms, region, retention and store disclosures not completed |
-| K-008 | Medium | Open | Brand name Relay is placeholder; owner to decide public identity later |
+| K-008 | Medium | Closed | The owner chose Even more Chat and its logo on 25 December 2026 (ADR 016) |
 | K-009 | High | Deferred | AI provider actual account payment/UPI and WhatsApp/data terms; verify later; AI disabled |
 | K-010 | High | Closed | Repository, tooling, source and CI exist since PR 1 |
 | K-011 | High | Open | No physical Android or iOS test of login, secure storage, keyboard or reconnect. Android sign-in, keyboard and returning to the app pass on an emulator (`tests/phone.mjs`) |
@@ -50,6 +50,8 @@
 
 | K-047 | Low | Open | D1 owner downloads assemble pages in memory. Linking chats between downloads can omit a chat. Export during a quiet period. File contents excluded. CRM team to evaluate streaming from one snapshot. |
 
+| K-048 | Medium | Open | The logo is a white round bubble on green, close to WhatsApp's, and no trademark search was done. Before the store: search the name and logo. The owner chose this green knowingly (ADR 016) |
 | K-049 | Medium | Closed | Finishing a template or campaign send while somebody changed the same lead could block both until the database cancelled one (`40P01`). Older than C1, found by GitHub's test with everybody at work. The person is now locked before the shared limit (migration 075) |
+
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.

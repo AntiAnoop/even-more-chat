@@ -1,1 +1,1 @@
-{"expo":{"name":"Admissions Demo","slug":"admissions-demo","platforms":["ios","android"],"userInterfaceStyle":"automatic","plugins":["expo-system-ui"]}}
+{"expo":{"name":"Even more Chat","slug":"even-more-chat","icon":"./mobile/icon.png","platforms":["ios","android"],"userInterfaceStyle":"automatic","android":{"adaptiveIcon":{"foregroundImage":"./mobile/icon-front.png","backgroundColor":"#1CB355"}},"plugins":["expo-system-ui"]}}

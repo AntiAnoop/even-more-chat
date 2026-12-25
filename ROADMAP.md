@@ -18,6 +18,23 @@ Order is dependency-driven, not one giant build prompt or guaranteed public date
 
 See docs/BUILD_BRIEF.md sections 18–21 for detailed acceptance gates. Track statuses in PROGRESS, not by rewriting the roadmap. Each task has testable vertical functionality, failure states, permission and docs.
 
+## Plan ahead
+
+The owner's order, agreed on 25 December 2026. Each part is finished, tested and shown to the owner before the next. Features for each kind of business: [FEATURE_OPTIONS](docs/FEATURE_OPTIONS.md). What they share: [CATEGORIES](docs/CATEGORIES.md).
+
+| Step | What | State |
+|---|---|---|
+| C0 | Kinds of business, own menu, + page | Done, PR 74 |
+| C1 | Real estate: Properties | PR 75 |
+| C1 | Real estate: site visits, with the shared calendar | Next |
+| C1 | Real estate: bookings, UPI payments in practice, offers, brochure files, visit-to-booking report | After that |
+| C2 | Build your own section | |
+| C3 | Education | |
+| C4 | D2C and boutique | |
+| C5 | Clinics, then salon and gym | |
+| C6 | The other seven kinds | |
+| C7 | Going live: Meta, hosting, reviews, stores | Only with the owner's yes. Open points in [SECURITY](SECURITY.md) |
+
 ## Current position
 
 P1, P3, P4 and P5 are usable locally with made-up data. P0 and P2 wait for Meta. See PROGRESS.md for status, HANDOFF.md for the next task and docs/BUILD_LOG.md for what was built and how. The original P1A-01 issue is complete except for a second-machine and real-device check.

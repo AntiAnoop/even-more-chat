@@ -1,4 +1,19 @@
-# WhatsApp CRM · Local development
+# Even more Chat
+
+<img src="brand/logo.svg" width="96" alt="Even more Chat">
+
+A CRM for businesses that talk to customers on WhatsApp, made for each kind of business. In development, with made-up data only. Work happens on the `develop` branch.
+
+| Read this | For |
+|---|---|
+| [TASKS](TASKS.md) | Who is working on what, and what is next |
+| [HANDOFF](HANDOFF.md) | How to continue |
+| [Build log](docs/BUILD_LOG.md) | What was built, and how |
+| [SECURITY](SECURITY.md) | What protects the app and what is still open |
+| [Plan ahead](ROADMAP.md#plan-ahead) | The next steps |
+| [AGENTS](AGENTS.md) | Rules for Claude and Codex |
+
+Not affiliated with WhatsApp or Meta.
 
 [Shared task queue for Claude and Codex](TASKS.md) · [Current handoff](HANDOFF.md)
 

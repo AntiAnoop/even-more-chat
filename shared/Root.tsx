@@ -9,6 +9,8 @@ import Access from './Access'
 import React,{Activity,useState,useEffect,useRef} from 'react'
 import {AppState,Linking,Platform,StatusBar,Text,View,ScrollView,useColorScheme} from 'react-native'
 import Icon from './Icon'
+import Logo from './Logo'
+import {appName} from './brand'
 import {Safe,useSafe} from './safe'
 import {announce,recall,remember} from './prefs'
 import {fill,say,speak,tongues} from './say'
@@ -274,8 +276,8 @@ function Workspace({publicKey,vault,server,send,about,demo,talk}:Props & {public
  const leave=()=>{operate(false);void run(()=>refresh(''))}
  if(user&&operating&&!stepUp&&!hidden)return <View style={{flex:1,width:'100%'}} onTouchStart={touched}><Operator client={client} back={leave} denied={leave}/></View>
  return <ScrollView onTouchStart={touched} keyboardShouldPersistTaps="handled" style={{flex:1,backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:edge.top+40,paddingBottom:edge.bottom+24,width:'100%',maxWidth:480,alignSelf:'center',gap:14}}>
- <View style={{alignItems:'center',gap:12,paddingBottom:8}}><View style={{width:88,height:88,borderRadius:44,alignItems:'center',justifyContent:'center',backgroundColor:color.on}}><Icon name={user?'shop':'chats'} size={42} tint={color.onInk}/></View>
- {!!about&&!user&&<Heading raw>{about.name}</Heading>}<Title>{user?'Your workspaces':'Sign in'}</Title><View><Pill tone="warn" label={about?'Practice mode':'Practice mode · test accounts only'}/></View></View>
+ <View style={{alignItems:'center',gap:12,paddingBottom:8}}>{user?<View style={{width:88,height:88,borderRadius:44,alignItems:'center',justifyContent:'center',backgroundColor:color.on}}><Icon name="shop" size={42} tint={color.onInk}/></View>:<Logo size={88}/>}
+ {!user&&<Heading raw>{about?.name??appName}</Heading>}<Title>{user?'Your workspaces':'Sign in'}</Title><View><Pill tone="warn" label={about?'Practice mode':'Practice mode · test accounts only'}/></View></View>
  {!!message&&<Notice tone="warn">{message}</Notice>}
  {!user&&forgot?<ResetPassword server={server} carry={send} publicKey={publicKey} start={email} back={()=>recover(false)} done={address=>{recover(false);setEmail(address);setPassword('');setMessage('Password changed. You are signed out everywhere. Sign in with your new password.')}}/>:!user?<Card>{retryRestore&&action('Retry saved session',restore)}
  <Field label="Email" editable={!busy} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail}/>
