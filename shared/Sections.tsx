@@ -4,6 +4,8 @@ import {z} from 'zod'
 import Icon from './Icon'
 import {useAction,type Session} from './data'
 import {loadLayout,type Layout,type Section} from './layout'
+import OwnBuilder from './OwnBuilder'
+import {iconOf,type OwnSection} from './own'
 import {packOf,packs,sections,type SectionKey} from './packs'
 import {about} from './pages'
 import {fill,say} from './say'
@@ -17,6 +19,7 @@ const warnings=(key:SectionKey,u:Use)=>[...key==='products'||key==='orders'?[u.o
  key==='properties'&&u.units&&fill('Properties that will be hidden: *',String(u.units)),key==='properties'&&u.holds&&fill('Holds still running: *',String(u.holds)),key==='payments'&&u.dues&&fill('Payments not finished yet: *',String(u.dues)),key==='payments'&&u.due_automations&&fill('Automations that wait for payments: *',String(u.due_automations)),key==='offers'&&u.offers&&fill('Offers still running: *',String(u.offers)),key==='visits'&&u.visits&&fill('Visits still planned: *',String(u.visits)),key==='visits'&&u.visit_automations&&fill('Automations that wait for visits: *',String(u.visit_automations)),key==='products'&&u.products&&fill('Products that will be hidden: *',String(u.products)),key==='ads'&&u.forms&&say('Your ad forms stay on, and their leads keep coming.'),key==='assistant'&&u.answers&&say('The assistant is still on. Turn it off first if you do not want it.')].filter(x=>!!x) as string[]
 export default function Sections({client,workspace,denied,layout,change}:Session & {denied:()=>void,layout:Layout,change:(next:Layout)=>void}){
  const {busy,problem,act}=useAction(denied),[naming,rename]=useState<{key:SectionKey,name:string}|null>(null),[hiding,hide]=useState<{key:SectionKey,use:Use}|null>(null)
+ const [building,build]=useState<OwnSection|'new'|null>(null),[removing,remove]=useState('')
  const pack=packOf(layout.category),shown=layout.sections.filter(s=>s.shown),hidden=layout.sections.filter(s=>!s.shown)
  const usual=(key:SectionKey)=>sections[key].page,called=(s:Section)=>s.name??say(usual(s.key)),nameOf=(key:SectionKey)=>called(layout.sections.find(s=>s.key===key)!)
  // Whatever the answer was, the latest version is shown afterwards.
@@ -32,6 +35,13 @@ export default function Sections({client,workspace,denied,layout,change}:Session
  const fits=(s:Section)=>!pack||pack.starts.includes(s.key)||!sections[s.key].extra
  const list=(title:string,rows:Section[])=>!!rows.length&&<Card><Heading>{title}</Heading>{rows.map(s=><View key={s.key} style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:52}}><Icon name={about[usual(s.key)][0]} tint={color.muted}/>
  <View style={{flex:1,minWidth:0}}><Body raw>{called(s)}</Body><Muted>{about[usual(s.key)][1]}</Muted></View><IconTap icon="add" label={'Add '+called(s)} disabled={busy} tint={color.onInk} back={color.on} press={()=>void put(s.key,true)}/></View>)}</Card>
+ // The same, for a section of their own: it has its own version.
+ const tell=async(fn:string,s:OwnSection,args:object={})=>{
+   await act(async()=>{await client.rpc(fn,{workspace,section:s.id,expected:s.version,...args}).throwOnError()})
+   try{change(await loadLayout(client,workspace))}catch{/* As above */}
+   remove('')
+ }
+ if(building)return <OwnBuilder {...{client,workspace,denied}} start={building==='new'?null:building} close={()=>build(null)} done={()=>{build(null);void loadLayout(client,workspace).then(change,()=>denied())}}/>
  return <><Muted>Choose what your team sees in the menu. Hiding a section never deletes anything.</Muted>
  {!!problem&&<Told>{problem}</Told>}
  {hiding&&<Card><Heading raw>{fill('Hide *?',nameOf(hiding.key))}</Heading>
@@ -47,7 +57,12 @@ export default function Sections({client,workspace,denied,layout,change}:Session
  <Row><Tap tone="quiet" label="Rename" hint={'Rename '+called(s)} disabled={busy} press={()=>rename({key:s.key,name:s.name??''})}/><Tap tone="quiet" label="Hide" hint={'Hide '+called(s)} disabled={busy} press={()=>void ask(s.key)}/></Row></View>)}</Card>
  {list('Add a section',hidden.filter(fits))}
  {list('From other businesses',hidden.filter(s=>!fits(s)))}
- <Card><Heading>Still being built</Heading><Muted>These are not ready yet. They appear above as soon as they work.</Muted><Row>{[...pack?.coming??[],'Build your own section'].map(c=><Pill key={c} tone="warn" label={c}/>)}</Row></Card>
+ <Card><Heading>Your own sections</Heading><Muted>Nothing ready-made fits? Build a section with your own fields and steps.</Muted>
+ {layout.own.map(s=><View key={s.id} style={{gap:2}}><View style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:52}}><Icon name={iconOf(s.icon)} tint={color.muted}/><View style={{flex:1,minWidth:0}}><Body raw>{s.name}</Body>{(!s.shown||s.private)&&<Muted>{s.shown?'Only owners and managers':'Hidden from the menu'}</Muted>}</View></View>
+ {removing===s.id?<><Muted>Only an empty section can be deleted. Hide it instead to keep what is in it.</Muted><Row><Tap label="Yes, delete it" tone="danger" disabled={busy} press={()=>void tell('delete_own_section',s)}/><Tap label="Keep it" disabled={busy} press={()=>remove('')}/></Row></>:
+ <Row><Tap tone="quiet" label="Change" hint={fill('Change section *',s.name)} disabled={busy} press={()=>build(s)}/><Tap tone="quiet" label={s.shown?'Hide':'Show'} hint={(s.shown?'Hide ':'Show ')+s.name} disabled={busy} press={()=>void tell('show_own_section',s,{shown:!s.shown})}/>{!s.shown&&<Tap tone="quiet" label="Delete" hint={fill('Delete section *',s.name)} disabled={busy} press={()=>remove(s.id)}/>}</Row>}</View>)}
+ {layout.own.length<10&&<Row><Tap label="Build your own section" disabled={busy} press={()=>build('new')}/></Row>}</Card>
+ {!!pack?.coming.length&&<Card><Heading>Still being built</Heading><Muted>These are not ready yet. They appear above as soon as they work.</Muted><Row>{(pack?.coming??[]).map(c=><Pill key={c} tone="warn" label={c}/>)}</Row></Card>}
  <Card><Heading>Type of business</Heading><Muted>Changing it only changes what is suggested. Your sections, leads and stages stay.</Muted>
  <Choice label="Business" value={layout.category??''} options={[...layout.category?[]:[['',say('Choose one')] as [string,string]],...packs.map(p=>[p.id,say(p.name)] as [string,string])]} disabled={busy} pick={id=>void (id&&send('save_business',{business:id,variant:null}))}/>
  {!!pack?.types.length&&<Choice label="Which kind?" value={layout.subtype??''} options={[['',say('Choose later')],...pack.types.map(t=>[t,say(t)] as [string,string])]} disabled={busy} pick={t=>void send('save_business',{business:pack.id,variant:t||null})}/>}</Card></>

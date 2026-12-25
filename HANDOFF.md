@@ -116,4 +116,4 @@ PR 79 is merged. Claude continues C1. Keep real payments, Meta connections, publ
 
 ### Claude
 
-Payments, reminders and offers are in develop (PR 80 to 82). The visit-to-booking report is on `feature/c1-visit-report` (migration 081). With it the planned parts of C1 are built. Left out on purpose: uploaded brochure files (links work), offers in campaigns do not check their last date, a customer's payment screenshot is not stored. Next: C2, a section a company builds itself. Codex is free to take D4 or D5.
+C1 real estate is in develop (PR 75 to 83). C2, a section a company builds itself, is on `feature/c2-own-sections` (migration 082): `shared/own.ts`, `OwnBuilder`, `OwnPage`, `LeadRecords`; `FieldInputs` is now shared with the lead page. Limits: 10 sections, 20 fields, 10 steps, 5000 entries each. An entry with a lead follows who may see that lead. Not built yet: automations, reports, import and export as a file, calendar and payments on own sections, links between sections, reordering them in the menu. Codex is free to take D4 or D5.

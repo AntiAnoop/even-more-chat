@@ -27,8 +27,8 @@ The owner's order, agreed on 25 December 2026. Each part is finished, tested and
 | C0 | Kinds of business, own menu, + page | Done, PR 74 |
 | C1 | Real estate: Properties | Done, PR 75 |
 | C1 | Real estate: site visits, with the shared calendar | Calendar and visit booking passed PR 77 |
-| C1 | Real estate: bookings, UPI payments in practice, offers, brochure files, visit-to-booking report | Bookings done, PR 79. Practice payments done, PR 80. Payment reminders done, PR 81. Offers done, PR 82. Visit report built on `feature/c1-visit-report`. Left for later: uploaded brochure files |
-| C2 | Build your own section | |
+| C1 | Real estate: bookings, UPI payments in practice, offers, brochure files, visit-to-booking report | Bookings done, PR 79. Practice payments done, PR 80. Payment reminders done, PR 81. Offers done, PR 82. Visit report done, PR 83. Left for later: uploaded brochure files |
+| C2 | Build your own section | First part on `feature/c2-own-sections`: fields, steps, customer, private. Next: automations, reports, import, calendar and payments on it |
 | C3 | Education | |
 | C4 | D2C and boutique | |
 | C5 | Clinics, then salon and gym | |

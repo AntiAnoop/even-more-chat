@@ -179,7 +179,7 @@ export async function showcase(demo:Awaited<ReturnType<typeof buildDemo>>){
 }
 // Also only for `npm run demo` and the phone demo: one more workspace for each kind of business that has a finished pack.
 export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
- const {call,workspace}=demo,{owner}=people
+ const {call,workspace,db,ids}=demo,{owner}=people
  await call(owner,"save_business($1,0,'education','College')",[workspace])
  for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]]] as const){
    const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
@@ -206,11 +206,20 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
        const day=(n:number)=>addDays(dayIn('Asia/Kolkata'),n)
        for(const [title,details,from,to,at] of [['New Year offer','No floor rise charge on 2 BHK flats.\nModular kitchen included.',0,14,project],['Launch offer: Phase 2','Special price for the first 20 bookings.',20,50,null]] as const)await call(owner,'save_offer($1,$2,null,$3,$4,$5,$6,$7)',[w,randomUUID(),title,details,day(from),day(to),at])
      }
+     // Two past visits, so the report has something to count. Straight into the table: nobody can book a visit in the past.
+     if(pack.starts.includes('visits'))for(const [days,name] of [[5,'Arjun Example'],[4,'Neha Example']] as const)
+       await db.query("insert into crm_fake.visits(tenant_id,id,lead_id,item_id,place,host,starts,ends,state,created_by) select $1,gen_random_uuid(),$2,$3,'Green Park Phase 1',$4,t,t+interval '1 hour','done',$4 from (select date_trunc('hour',now())-make_interval(days=>$5) t) x",[w,await who(name),project,ids[owner],days])
      // Tomorrow or later, at times that are free.
      if(pack.starts.includes('visits'))for(const [days,n,name,at,place,note] of [[1,2,'Arjun Example',project,null,'Wants to see a 2 BHK'],[2,6,'Neha Example',null,'Our office',''],[4,0,'Arjun Example',null,'Sample flat, Baner','']] as const){
        const lead=await who(name),host=(await call<{id:string}[]>(owner,'visit_hosts($1,$2)',[w,lead]))[0].id,times=await call<(string|Date)[]>(owner,'visit_slots($1,$2,$3,$4,null)',[w,lead,host,addDays(dayIn('Asia/Kolkata'),days)])
        await call(owner,'book_visit($1,$2,$3,$4,$5,$6,$7,60,$8)',[w,randomUUID(),lead,at,place,host,new Date(times[n]).toISOString(),note])
      }
+   }
+   if(id==='general'){
+     // A section the owner built: one entry on each step.
+     const section=randomUUID(),steps=['New','Checking','Solved'].map((name,i)=>({id:randomUUID(),name,done:i===2})),what=randomUUID(),by=randomUUID(),dev=(await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,'Dev Example']))
+     await call(owner,"save_own_section($1,$2,null,'Complaints','note',$3,$4,false)",[w,section,JSON.stringify([{id:what,label:'What happened?',kind:'text',options:[]},{id:by,label:'Answer by',kind:'date',options:[]}]),JSON.stringify(steps)])
+     for(const [n,title,words,lead] of [[0,'Late delivery','Parcel came 4 days late',dev],[1,'Wrong size sent','Ordered M, got L',null],[2,'Bill copy needed','Sent by email',null]] as const)await call(owner,'save_record($1,$2,$3,null,$4,$5,$6,$7)',[w,section,randomUUID(),lead,title,steps[n].id,JSON.stringify({[what]:words,[by]:addDays(dayIn('Asia/Kolkata'),n+1)})])
    }
    if(pack.starts.includes('products'))for(const [item,price] of [['Blue cotton kurta',129900],['Festive saree',349900]] as const)await call(owner,"save_product($1,$2,null,$3,null,'',$4,null,8,null,true,null,false)",[w,randomUUID(),item,price])
  }
