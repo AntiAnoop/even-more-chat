@@ -32,7 +32,7 @@ export default function Templates({client,workspace,denied}:Scope){
  <Muted>Review is simulated here. Real templates need approval from Meta.</Muted>
  {!!problem&&<Told>{problem}</Told>}
  {list.failed?<Notice>Could not load templates. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:<>
- <Card><Heading>Start from an example</Heading><Examples all={Object.keys(starters)} mine={pack?[...pack.templates,...on('orders')?['Cart reminder','Order update']:[]]:[]} press={label=>open({...blank,...starters[label]})}/></Card>
+ <Card><Heading>Start from an example</Heading><Examples all={Object.keys(starters)} mine={pack?[...pack.templates,...on('orders')?['Cart reminder','Order update']:[],...on('visits')?['Site visit reminder','Site visit confirmed']:[]]:[]} press={label=>open({...blank,...starters[label]})}/></Card>
  {!list.data.length&&<Empty icon="templates" title="No templates yet" help="Write one or start from an example."/>}
  {list.data.map(t=><Card key={t.id}><Row between><Heading raw>{t.name}</Heading><Pill tone={status[t.state][1]} label={status[t.state][0]}/></Row>
  <Muted>{(t.category==='marketing'?'Marketing':'Utility')+' · '+(languages.find(l=>l[0]===t.language)?.[1]??t.language)}</Muted><Framed client={client} workspace={workspace} of={t} ask={t.name}><Body raw>{t.body}</Body></Framed><Buttons list={t.buttons}/>{!!t.reason&&<Notice>{t.reason}</Notice>}

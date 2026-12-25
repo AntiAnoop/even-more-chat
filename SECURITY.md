@@ -9,10 +9,10 @@ One page for the owner, Claude and Codex. Update it in the same pull request as 
 | Risk | Protection | Proof |
 |---|---|---|
 | One company sees another's data | Every table has a workspace ID and row rules. Writes go through database functions that check the person each time | `tests/isolation.test.ts` calls the functions with another company's real IDs |
-| Staff see more than they should | One rule, `visible_lead`, decides who sees a lead. Everything about a lead, flats included, asks it | `tests/isolation.test.ts`, `tests/properties.test.ts` |
+| Staff see more than they should | One rule, `visible_lead`, decides who sees a lead. Everything about a lead, flats and visits included, asks it | `tests/isolation.test.ts`, `tests/properties.test.ts`, `tests/visits.test.ts` |
 | Stolen sign-in | Owner two-step login, live session check, 15 idle minutes, sign-out everywhere after a new password | `tests/accounts.test.ts`, `tests/demo-away.mjs` |
 | A message sent twice or after STOP | One attempt for each message, unclear results are held, STOP covers the phone number | `tests/audit.test.ts`, `tests/at-once.mjs` |
-| Two people take the same thing | The database allows one buyer for each flat and never sells more than the stock | `tests/at-once.mjs` |
+| Two people take the same thing | The database allows one buyer for each flat, one visit at a time for each member of staff, and never sells more than the stock | `tests/at-once.mjs` |
 | Personal data stays after erasing | Erasing covers every table with lead data. A test searches all of them | `tests/privacy.test.ts` |
 | Real sending switched on by accident | `server/meta.ts` is not imported anywhere, and a test fails if it is | See docs/meta-connection.md |
 | Secret keys in the web page or phone app | `web/site.ts` refuses secret keys. Pages may only talk to the named server | `tests/accounts.test.ts` |

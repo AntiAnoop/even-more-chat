@@ -1,5 +1,6 @@
 import {starter} from '../shared/crm.ts'
 import {packOf} from '../shared/packs.ts'
+import {addDays,dayIn} from '../shared/visit.ts'
 import {randomUUID} from 'node:crypto'
 import type {PGlite,Transaction} from '@electric-sql/pglite'
 import {simulatorRound,tidy} from './automation.ts'
@@ -195,6 +196,11 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      for(const [tower,last] of [['A',6],['B',4]] as const)await call(owner,'add_units($1,$2,$3,1,$4,$5,5000000)',[w,project,tower,last,JSON.stringify(plan)])
      const homes=(await call<{units:{id:string}[]}>(owner,'get_project($1,$2)',[w,project])).units,who=async(name:string)=>call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,name])
      for(const [n,state,name] of [[1,'hold','Arjun Example'],[5,'booked','Neha Example'],[0,'sold',null],[2,'sold',null],[7,'sold',null]] as const)await call(owner,'mark_unit($1,$2,0,$3,$4,$5)',[w,homes[n].id,state,name&&await who(name),state==='hold'?48:null])
+     // Tomorrow or later, at times that are free.
+     if(pack.starts.includes('visits'))for(const [days,n,name,at,place,note] of [[1,2,'Arjun Example',project,null,'Wants to see a 2 BHK'],[2,6,'Neha Example',null,'Our office',''],[4,0,'Arjun Example',null,'Sample flat, Baner','']] as const){
+       const lead=await who(name),host=(await call<{id:string}[]>(owner,'visit_hosts($1,$2)',[w,lead]))[0].id,times=await call<(string|Date)[]>(owner,'visit_slots($1,$2,$3,$4,null)',[w,lead,host,addDays(dayIn('Asia/Kolkata'),days)])
+       await call(owner,'book_visit($1,$2,$3,$4,$5,$6,$7,60,$8)',[w,randomUUID(),lead,at,place,host,new Date(times[n]).toISOString(),note])
+     }
    }
    if(pack.starts.includes('products'))for(const [item,price] of [['Blue cotton kurta',129900],['Festive saree',349900]] as const)await call(owner,"save_product($1,$2,null,$3,null,'',$4,null,8,null,true,null,false)",[w,randomUUID(),item,price])
  }
