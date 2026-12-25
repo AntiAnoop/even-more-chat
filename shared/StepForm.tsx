@@ -10,6 +10,7 @@ import {Body,Choice,Field,Muted,Row,Tap} from './ui'
 import {fill,say,sayAs} from './say'
 import {useLayout} from './layout'
 import {orderStates} from './shop'
+import {visitEvents} from './visit'
 
 function Jump({label,steps,here,value,busy,pick}:{label:string,steps:Step[],here:number,value:string,busy:boolean,pick:(go:string)=>void}){
  const choices:[string,string][]=[['next','Next step'],...steps.slice(here+2).map((s,i)=>[s.id,`Step ${here+3+i}`] as [string,string]),['end','End']]
@@ -48,13 +49,15 @@ export default function StepForm({scope,steps,i,config,templates,agents,busy,dra
 }
 export function TriggerForm({graph,config,forms,busy,change}:{graph:Graph,config:Config,forms:AdForm[],busy:boolean,change:(g:Graph)=>void}){
  const {trigger}=graph,{on}=useLayout()
- return <><Body strong>Start when</Body><Row>{([['inbound','A customer writes'],['created','A lead is added'],['stage','A lead reaches a stage'],['tag','A tag is added'],['due','A follow-up is due'],['schedule','On chosen days'],['form','An ad form is filled in'],['cart','A cart was left'],['order','An order changes']] as const).filter(([type])=>type===trigger.type||type!=='cart'&&type!=='order'||on('orders')).map(([type,label])=><Tap key={type} label={label} selected={trigger.type===type} disabled={busy} press={()=>change({...graph,trigger:type==='inbound'?{type,keyword:''}:type==='schedule'?{type,days:[1],hour:10}:{type}})}/>)}</Row>
+ return <><Body strong>Start when</Body><Row>{([['inbound','A customer writes'],['created','A lead is added'],['stage','A lead reaches a stage'],['tag','A tag is added'],['due','A follow-up is due'],['schedule','On chosen days'],['form','An ad form is filled in'],['cart','A cart was left'],['order','An order changes'],['visit','A visit changes']] as const).filter(([type])=>type===trigger.type||(type==='visit'?on('visits'):type!=='cart'&&type!=='order'||on('orders'))).map(([type,label])=><Tap key={type} label={label} selected={trigger.type===type} disabled={busy} press={()=>change({...graph,trigger:type==='inbound'?{type,keyword:''}:type==='schedule'?{type,days:[1],hour:10}:{type}})}/>)}</Row>
  {trigger.type==='inbound'&&<><Field label="Only if the message contains (optional)" maxLength={40} editable={!busy} value={trigger.keyword??''} onChangeText={keyword=>change({...graph,trigger:{type:'inbound',keyword}})}/><Muted>Without a word, it runs at most once a day in each conversation.</Muted></>}
  {trigger.type==='tag'&&<><Field label="Tag that starts this" autoCapitalize="none" maxLength={30} editable={!busy} value={trigger.tag??''} onChangeText={tag=>change({...graph,trigger:{type:'tag',tag}})}/><Muted>Starts when a person adds the tag to a lead. Tags added by automations and imports do not count.</Muted></>}
  {trigger.type==='form'&&<><Row>{[{id:'',name:'Any form'},...forms].map(f=><Tap raw={!!f.id} key={f.id} label={f.name} hint={'Start with form: '+(f.id?f.name:say(f.name))} selected={(trigger.form??'')===f.id} disabled={busy} press={()=>change({...graph,trigger:{type:'form',form:f.id||undefined}})}/>)}</Row>
  <Muted>Starts each time somebody fills in an ad form, also when they are a lead already.</Muted>{!forms.length&&<Muted>There are no ad forms yet. An owner adds them in Meta ads.</Muted>}</>}
  {trigger.type==='cart'&&<Muted>Starts once for each cart that was left without an order.</Muted>}
  {trigger.type==='order'&&<Row>{([['','Any change','Any change'],...orderStates] as typeof orderStates).map(([id,label,key])=><Tap key={id} label={sayAs(label,key)} hint={'Start when: '+sayAs(label,key)} selected={(trigger.status??'')===id} disabled={busy} press={()=>change({...graph,trigger:{type:'order',status:id||undefined}})}/>)}</Row>}
+ {trigger.type==='visit'&&<><Row>{([['','Any change','Any change'],...visitEvents] as typeof visitEvents).map(([id,label,key])=><Tap key={id} label={sayAs(label,key)} hint={'Start when: '+sayAs(label,key)} selected={(trigger.status??'')===id} disabled={busy} press={()=>change({...graph,trigger:{type:'visit',status:id||undefined}})}/>)}</Row>
+ {trigger.status==='soon'&&<Muted>Starts once before each planned visit. A visit booked later than the reminder time starts nothing.</Muted>}</>}
  {trigger.type==='due'&&<Muted>Starts when a follow-up your team added becomes due and is not done. Follow-ups added by automations do not count.</Muted>}
  {trigger.type==='schedule'&&<><Row>{weekdays.map((name,i)=>{const on=!!trigger.days?.includes(i+1);return <Tap key={name} label={name} hint={(on?'Leave out ':'Include ')+say(name)} selected={on} disabled={busy} press={()=>change({...graph,trigger:{...trigger,days:on?trigger.days?.filter(d=>d!==i+1):[...trigger.days??[],i+1].sort()}})}/>})}</Row>
  <Choice label="At" value={String(trigger.hour??10)} options={Array.from({length:24},(_,h)=>[String(h),hourName(h)] as [string,string])} disabled={busy} pick={h=>change({...graph,trigger:{...trigger,hour:Number(h)}})}/>

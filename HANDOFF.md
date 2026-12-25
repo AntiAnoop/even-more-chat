@@ -108,8 +108,12 @@ See Lanes below and TASKS.md.
 
 ### Codex
 
-D3 on feature/d3-practice (PR 78). Owner drills in Meta ads and Orders passed locally. The rehearsal resets on unmount. C1 is active separately on feature/c1-visits (PR 77). Preserve its handoff when merging. D4 and D5 remain. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
+C1 site visits on feature/c1-visits, PR 77. Migration 076, calendar, hours, lead booking, chat details and Hindi are implemented. The six inherited failures are fixed. See TESTING.md for local evidence. Verify all four GitHub checks, especially the PostgreSQL host race, before merge. Keep migration 071 reserved for draft PR 69. Use 077 onward for later C1 work.
+
+D3 merged as PR 78 after all four checks. Practice access is local to the open screen. Live permissions remain unverified. D4 and D5 remain in TASKS.
+
+Next after showing the calendar to the owner: flat bookings, practice payments (ADR 015), offers, brochures and visit conversion. Keep real payments, Meta connections, publishing and deployment off. The old feature/pakkachat-brand branch has obsolete branding. Use ADR 016.
 
 ### Claude
 
-Categories. C0 is in develop (PR 74). C1 real estate is being built on feature/c1-properties, one piece at a time, each shown to the owner before the next. Properties is built: migration 074, `shared/Properties.tsx`, `shared/Units.tsx` (shared with the lead page and chats), `shared/property.ts`. Rules for the catalogue are in docs/adr/014-categories.md, "Built in step 1". Next piece: site visits, on a calendar that clinics and salons reuse. Payments follow docs/adr/015-payments.md, in practice mode only. Migrations 076 to 084 are reserved for this lane. 071 belongs to PR 69.
+Stopped at the owner's request. C0 (PR 74), Properties (PR 75) and the name, logo and notes (PR 76) are in develop.

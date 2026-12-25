@@ -96,6 +96,15 @@ Done when a new real-estate workspace shows no Products or Orders on web and And
 - New sections are hidden for a workspace without a category, so an old app gets nothing by surprise.
 - Known gaps: brochures are links, not files; projects without a lead are not in the workspace download, as with products; no price change for many flats at once.
 
+### Built in step 1: the calendar (migration 076)
+
+- `crm_fake.visits` is one row for each site visit: lead, project or place, person, start, end and state. An appointment later becomes another kind on the same table.
+- Overlap is refused by the primary key of `crm_fake.visit_times`: one row for each person and quarter of an hour of a planned visit. This replaces the planned `resources` table and exclusion constraint, because it needs no database extension. Rooms can use the same key later.
+- Visiting hours are one row for each workspace (`visit_settings`). They decide which times are offered. Staff cannot yet have their own hours or days off, so that part of the plan is still to do before clinics.
+- `visit_events` records booked, moved, soon, done, missed and cancelled, each with the time that was true then. Automations start from these, so a message always speaks of the time it was about. Moving, cancelling or ending a visit stops the messages still waiting for its older events, and the sender checks once more before queueing.
+- `visit_reminders` runs in the worker and raises `soon` once for each visit and start time. Reminders are only sent when an automation for them is on, within the usual consent, STOP and limit rules.
+- Changing a visit locks in the usual order: phone line, runs, messages, lead, visit, shared limit.
+
 ## Alternatives and tradeoffs
 
 - **Separate product per category:** deepest freedom, but every fix is made many times. Rejected.

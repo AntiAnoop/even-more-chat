@@ -91,6 +91,7 @@ The source database survives in these tests. Its accepted attempt IDs, erasure r
 | 73 | Practice volume | A simulator on the Usage page and a separate measurement of the queue with five workspaces |
 | 74 | Kinds of business and sections (C0) | Migration 073. 12 kinds and Start blank are data in `shared/packs.ts`. The menu follows the saved sections, and a hidden section refuses new records in the database |
 | 75 | Properties for real estate (C1, first part) | Migration 074. Unique things are `items`, who has them is `item_claims`, and an index allows one buyer for each flat. Holds end by themselves |
+| 76 | Name, logo and shared notes | Even more Chat everywhere through `shared/brand.ts`, bright green logo from `brand/`, SECURITY.md, this log, and rules for two tools working at once (ADR 016) |
 
 GitHub's sign-up test caught that a new owner could not create a first workspace in 74, fixed before merging. Screenshots caught plots without a price shown as ₹1,000 Cr in 75.
 
@@ -118,3 +119,7 @@ Migration 072 checks owner access on each page of 20 threads and records export 
 The Usage simulator scales a fixed example. Separately, one local PGlite run per size on Windows measured enqueue and drain times in milliseconds. 100 jobs took 18 and 135, 1,000 took 156 and 1,503, and 10,000 took 1,360 and 41,414. All five workspaces received equal turns in the first batch and equal totals. Processing time per job rose with backlog. Investigate before estimating capacity. K-032 remains open for chat list performance.
 
 D3 · PR 78 · Shared local connection exercise in Ads and Orders. Stable request IDs across reconnection. TypeScript and all 7 focused tests passed locally including owner-only RPC checks and duplicate counts. Live permissions remain unverified.
+
+C1 · PR 77 · Took over site visits, removed the one-time start note and reproduced six failures. Fixed the array fixture and section order assertion. Fixed real empty, multidimensional and integer overflow input cases in unmerged 076. 17 focused tests passed.
+
+C1 PR 77 adds the weekly calendar, hours, lead and chat booking, simulated details, status changes, Hindi and tests. Nonexistent local times and visits spanning a daylight saving jump are excluded from offered slots. Local browser checks passed. D3 PR 78 passed all four GitHub checks and merged into develop at 6795772.

@@ -12,8 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C1 real estate · `feature/c1-…` | `shared/Properties.tsx`, `shared/Units.tsx`, `shared/LeadUnits.tsx`, `shared/packs.ts`, `shared/Sections.tsx`, new files for visits, bookings and payments | 076 to 084 | None now. 074 replaced `section_list`, `section_on`, `section_use` and `lead_file`; 075 `finish_attempt` and `finish_recipient` |
-| Codex | D3 practice connections on feature/d3-practice | Ads, Orders, PracticeLink, Hindi and tests | None | None |
+| Codex (handed over by Claude, 25 December 2026) | C1 real estate, site visits · `feature/c1-visits` | `shared/Properties.tsx`, `shared/Units.tsx`, `shared/LeadUnits.tsx`, `shared/packs.ts`, `shared/Sections.tsx`, new files for visits, bookings and payments | 076 to 094 | 076 replaces `section_list`, `section_use`, `lead_file`, `valid_graph`, `next_event`, `order_part`, `require_order_start`, `valid_template_step`, `template_refusal`, `queue_template` and `end_event_runs`. Earlier: 074 replaced `section_list`, `section_on`, `section_use` and `lead_file`; 075 `finish_attempt` and `finish_recipient` |
 
 ## Work that can proceed without accounts
 
@@ -23,11 +22,11 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 | 2 | R2 · Reconcile restored data (K-036, K-041) | Inventory passed PR 68. Evidence review passed PR 70. Synthetic replay passed PR 71. PR 69 is a separate draft pending owner decision | Simulate post-backup STOPs, erasures, late ad events, accepted replies and campaigns. Reapply suppressions and deletions. Keep uncertain sends held. Prove repeat recovery never duplicates sends or recreates erased contacts |
 | 3 | D1 · Complete workspace exports | Passed PR 72 | Include unlinked chats, paginate, test owner-only access, cross-tenant denial and export before closing. Preserve compatibility with existing readers |
 | 4 | D2 · Demonstrate volume and failures (K-032) | Passed PR 73 | Bring the volume demo into the current signed-in app, cover outage and slow delivery, check small screens. Measure the actual queue separately across five synthetic workspaces |
-| 5 | D3 · Practice onboarding and integrations (K-003, K-045) | PR 78 in review | Exercise fake connection, permission denial, revocation, reconnection, ad and shop replay with duplicate IDs. No external traffic |
+| 5 | D3 · Practice onboarding and integrations (K-003, K-045) | Passed PR 78 | Exercise fake connection, permission denial, revocation, reconnection, ad and shop replay with duplicate IDs. No external traffic |
 | 6 | D4 · Improve practice assistant (K-042 to K-044) | Ready | Compare against recorded question sets, test urgent handoff, bound PDF processing and check no unsafe auto-replies |
 | 7 | D5 · Finish practice UX (K-018, K-023, K-030, K-031) | Ready | Exercise interrupted edits, version compatibility and scheduling limits. Document Hindi review needs and remaining device checks |
 | Now | C0 · Categories and sections | Passed PR 74. See [CATEGORIES](docs/CATEGORIES.md) and [ADR 014](docs/adr/014-categories.md) | Category saved, menu follows it, + page, existing workspaces keep everything, hidden sections refuse new records on the server |
-| Now | C1 · Real estate | Claude · feature/c1-properties. Properties (projects, towers, flats, holds) built and tested local. Next: site visits, bookings, payments in practice, offers, brochure files and the visit-to-booking report | Works end to end with made-up data on phone and computer, in both languages, and is shown to the owner piece by piece |
+| Now | C1 · Real estate | Properties passed PR 75. Site visits on feature/c1-visits are in PR 77. Verify the PostgreSQL race in CI. Next: bookings, payments in practice, offers, brochure files and the visit-to-booking report | Works end to end with made-up data on phone and computer, in both languages, and is shown to the owner piece by piece |
 | After C1 | C2 to C6 · Own sections, education, D2C, clinics and salon, the rest | Not started. One at a time, in this order | Each category works end to end with made-up data and is shown to the owner |
 
 ## External gates

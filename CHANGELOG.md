@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Teams can book visits from leads and chats, send practice details, move or cancel visits and record outcomes. Owners and managers set visiting hours.
 - Owners can practise giving and removing access and replaying one sample order or ad lead.
 - The app is now called Even more Chat and has its own logo: phone icon, browser tab and sign-in page.
 - Real estate has a Properties page: projects, towers, flats and plots, added a whole tower at a time. A coloured grid shows what is available, on hold, booked or sold.
