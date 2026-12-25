@@ -131,3 +131,7 @@ PR 79 · Migration 077 and Deals controls add one open enquiry per flat, explici
 PR 79 follow-up · Practice schedule testing exposed a workspace_closed error when deletion tried to anonymize a booked claim. Final cleanup now defers claims and visits to the existing foreign-key retry loop. All 18 focused tests passed locally.
 
 C1 payments · Migration 078, `shared/due.ts`, `shared/DueLine.tsx`, `shared/LeadDues.tsx`, `shared/SendDue.tsx`, `shared/Payments.tsx`, `shared/qr.ts`. Taken over from Codex after its claim. See docs/adr/015-payments.md.
+
+C1 payment reminders · PR 81, migration 079. Events `soon`, `today`, `overdue`, `received`, `refunded` start automations; recording money cancels a waiting reminder.
+
+C1 offers · Migration 080, `shared/offer.ts`, `shared/Offers.tsx`, `shared/SendOffer.tsx`. The database checks the dates again when an offer is sent.

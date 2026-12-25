@@ -116,4 +116,4 @@ PR 79 is merged. Claude continues C1. Keep real payments, Meta connections, publ
 
 ### Claude
 
-Practice payments are in develop (PR 80, migration 078). Payment reminders are built on `feature/c1-reminders` (migration 079): 3 days before, on the date, the day after, and a thank-you. Payment tests, the reminder screen, types and the web build passed on the Mac; the full unit run passed just before the last word change. Not run yet: all browser tests again and GitHub's checks, including the new race test in `tests/at-once.mjs`. A pull request runs those now that the repository is public. Next in C1: offers, brochure files, visit-to-booking report. Codex is free to take D4 or D5.
+Payments (PR 80) and payment reminders (PR 81) are in develop. Offers are on `feature/c1-offers` (migration 080): a page for owners and managers, sending in a chat only between the first and last day, stop and use again. Brochure and price list links are already sent from a project (074); uploaded brochure files are not built. Next in C1: visit-to-booking report (link the booking step to the calendar first, K-051). Codex is free to take D4 or D5.
