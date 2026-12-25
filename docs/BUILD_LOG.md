@@ -138,4 +138,6 @@ C1 offers · PR 82, migration 080, `shared/offer.ts`, `shared/Offers.tsx`, `shar
 
 C1 visit-to-booking report · PR 83, migration 081, `shared/VisitReport.tsx`. Each person counts once; a booking counts only after the visit, in the same project, while it stands.
 
-C2 own sections · Migration 082. Definitions and values are JSON checked by the database on every save. Erasing a lead deletes its entries, joining moves them, the export names them.
+C2 own sections · PR 84, migration 082. Definitions and values are JSON checked by the database on every save. Erasing a lead deletes its entries, joining moves them, the export names them.
+
+C2 own-section automations · Migration 083, trigger `own` in `shared/automation.ts`. An event is kept per step; the sender checks again that the entry is still on it.

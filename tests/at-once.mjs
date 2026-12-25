@@ -390,6 +390,17 @@ test('reminders start once, and never lock up with somebody who records the mone
  // The first twelve were paid: at most one reminder each. The others get exactly one.
  for(const [n,due] of dues.entries()){const soon=await db.one("select count(*)::int v from crm_fake.payment_events where due_id=$1 and kind='soon'",[due]);assert.ok(n<12?soon<=1:soon===1,n+': '+soon)}
 })
+test('entries move on while automations start and customers are exchanged, and nothing locks up',async t=>{
+ const db=await fresh(t),section=randomUUID(),steps=['New','Ready'].map((name,i)=>({id:randomUUID(),name,done:!!i})),id=randomUUID()
+ await db.call(owner,"save_own_section($1,$2,null,'Repairs','note','[]',$3,false)",[w,section,JSON.stringify(steps)]);await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,'Own',JSON.stringify({trigger:{type:'own',section},steps:[{id:'w',type:'wait',minutes:60},{id:'k',type:'task',title:'Call',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])
+ const who=[],records=Array.from({length:8},()=>randomUUID());for(let n=0;n<8;n++)who.push(await lead(db,'Repair '+n,'+9198447000'+(10+n),agent))
+ const put=(n,version,step,lead)=>db.call(owner,'save_record($1,$2,$3,$4,$5,$6,$7,$8)',[w,section,records[n],version,who[lead],'Mixer '+n,steps[step].id,'{}']);for(let n=0;n<8;n++)await put(n,null,0,n);for(let n=0;n<4;n++)await db.one('select crm_fake.next_event() v')
+ // Neighbours exchange their customers while the worker starts runs and somebody else edits the same leads.
+ const all=await together(32,n=>n%4===0?db.one('select crm_fake.next_event() v'):n%4===1?db.call(owner,'add_task($1,$2,$3,$4,now())',[w,who[(n>>2)%8],randomUUID(),'Call']):n%4===2?put((n>>2)%8,0,1,((n>>2)%8)^1):put((n>>2)%8,0,1,(n>>2)%8))
+ assert.deepEqual(all.filter(x=>x.code&&x.code!=='P0001'),[]);for(const r of records)assert.equal(await db.one('select version v from crm_fake.custom_records where id=$1',[r]),1)
+ // Whatever waited for the first step has been stopped.
+ assert.equal(await db.one("select count(*)::int v from crm_fake.runs x join crm_fake.record_events e on e.tenant_id=x.tenant_id and e.id=x.event_id where e.step=$1 and x.state in ('ready','waiting','asking')",[steps[0].id]),0)
+})
 test('concurrent visits for different leads reserve one host only once',async t=>{
  const db=await fresh(t)
  const {version}=await db.call(owner,'workspace_setup($1)',[w])

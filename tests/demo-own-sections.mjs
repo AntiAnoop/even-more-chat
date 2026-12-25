@@ -14,6 +14,9 @@ await withDemo(async({people,enter,shot})=>{
  await a.getByText('Charge: ₹1,500',{exact:true}).waitFor();await agent.click('Open Mixer does not start');await agent.click('Step: In progress');assert.equal(await a.getByRole('button',{name:'Delete this entry',exact:true}).count(),0);await agent.click('Save entry')
  await agent.click('Show step: In progress');await a.getByText('Mixer does not start',{exact:true}).waitFor();await agent.fits();await shot(a,'own-3-list')
  await agent.click('Leads');await agent.click('Open lead Mira Example').catch(()=>a.getByText('Mira Example',{exact:true}).first().click());await a.getByRole('button',{name:'Add to Repairs',exact:true}).waitFor();await a.getByText('Mixer does not start',{exact:true}).waitFor()
+ // The same section starts an automation: the owner picks the section and the step.
+ await click('Back to More');await click('Automations');await click('New automation');await click('An entry reaches a step');await page.getByRole('button',{name:'Start in Repairs',exact:true}).waitFor();await click('Start at step: Finished');await page.getByText('Only entries with a customer start this. If an entry moves on first, its older message is not sent.').waitFor();await fits();await shot(page,'own-4-automation')
+ await click('Back to Automations');await click('Leave').catch(()=>{});await click('Back to More');await click('Sections')
  await click('Hide Repairs');await page.getByText('Hidden from the menu',{exact:true}).waitFor();await click('Delete section Repairs');await click('Yes, delete it');await page.getByText('There are still entries in this section. Hide it instead.',{exact:true}).waitFor()
  console.log('PASS a section is built, used, shown on the lead and hidden')
 })

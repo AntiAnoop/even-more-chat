@@ -1,6 +1,7 @@
 import React from 'react'
 import type {Step} from './automation'
 import type {CustomField} from './crm'
+import {useLayout} from './layout'
 import {orderParts,type Rule,type Template} from './marketing'
 import {Framed,type Place} from './TemplateHeader'
 import {Buttons} from './Templates'
@@ -8,9 +9,10 @@ import Variables from './Variables'
 import {Body,Card,Muted,Notice,Row,Tap} from './ui'
 
 type Sending=Extract<Step,{type:'template'}>
-export default function TemplateStep({scope,step,number,templates,fields,busy,start,put}:{scope:Place,step:Sending,number:number,templates:Template[],fields:CustomField[],busy:boolean,start:string,put:(next:Sending)=>void}){
+export default function TemplateStep({scope,step,number,templates,fields,busy,start,section,put}:{scope:Place,step:Sending,number:number,templates:Template[],fields:CustomField[],busy:boolean,start:string,section?:string,put:(next:Sending)=>void}){
  const chosen=templates.find(t=>t.id===step.template)
- const parts=orderParts[start]??[]
+ // An own section also offers its fields, by their ID.
+ const {own}=useLayout(),parts:[string,string][]=[...orderParts[start]??[],...start==='own'?(own.find(s=>s.id===section)?.fields??[]).map(f=>[f.id,f.label] as [string,string]):[]]
  // Every variable gets a rule at once, so nothing can be left out without being shown.
  const guess=(v:string):Rule=>v==='name'?{from:'name'}:parts.some(p=>p[0]===v)?{from:'order',part:v}:{from:'text',text:''}
  const pick=(t:Template)=>put({...step,template:t.id,mapping:Object.fromEntries(t.variables.map(v=>[v,step.mapping[v]??guess(v)]))})
