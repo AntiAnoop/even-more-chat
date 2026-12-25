@@ -1,7 +1,8 @@
 import React,{useEffect,useState} from 'react'
 import {ScrollView,StatusBar,View,useColorScheme} from 'react-native'
 import * as SecureStore from 'expo-secure-store'
-import Icon from '../shared/Icon'
+import Logo from '../shared/Logo'
+import {appName} from '../shared/brand'
 import {Safe} from '../shared/safe'
 import {Body,Card,Field,Heading,Muted,Notice,Pill,Tap,Title,color,paint} from '../shared/ui'
 import {address} from './address'
@@ -25,8 +26,8 @@ export default function Connect({open,inside}:{open:(server:string)=>void,inside
    finally{clearTimeout(timer);wait(false)}
  }
  return <Safe><StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'}/><ScrollView keyboardShouldPersistTaps="handled" style={{flex:1,backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:72,gap:14}}>
- <View style={{alignItems:'center',gap:12,paddingBottom:8}}><View style={{width:88,height:88,borderRadius:44,alignItems:'center',justifyContent:'center',backgroundColor:color.on}}><Icon name="chats" size={42} tint={color.onInk}/></View>
- <Title>CRM Test</Title><View><Pill tone="warn" label="Test version · made-up data only"/></View></View>
+ <View style={{alignItems:'center',gap:12,paddingBottom:8}}><Logo size={88}/>
+ <Title>{appName+' Test'}</Title><View><Pill tone="warn" label="Test version · made-up data only"/></View></View>
  {!!problem&&<Notice>{problem}</Notice>}
  <Card><Heading>On this phone</Heading><Body>Try everything right here. You need no computer, Wi-Fi or account.</Body>
  <Tap tone="primary" label="Start" disabled={busy} press={inside}/>

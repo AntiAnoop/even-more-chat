@@ -2,7 +2,7 @@
 
 ## Start here
 
-- Codex · feature/d2-volume from develop after PR 72. [TASKS](TASKS.md) tracks shared work.
+- The app is named **Even more Chat** (ADR 016). [TASKS](TASKS.md) shows who works on what. Claude and Codex may work at the same time, see "Cross-agent handoff" in [AGENTS](AGENTS.md). Each edits only its own lane at the end of this page.
 - R1 passed all GitHub checks. R2 inventory passed PR 68. Delivery review passed PR 70. Synthetic replay passed PR 71. Keep PR 69 separate and in draft pending the owner decision about unrelated delayed leads. Inspect CI before merge. Keep the restored database isolated and the worker paused. No live service or deployment is authorized.
 - infra/restore-review.sql reports aggregate counts under the restore marker owner. See docs/LAUNCH.md. Scripted imports recreate both markers in sequence. An empty inventory is insufficient to release a hold.
 - Older local prototype files are outside this branch. D1 passed PR 72. D2 is under More > Usage. See TESTING.md for separate five-workspace queue measurements.
@@ -102,6 +102,14 @@ The embedded R2 test covers two tenants, queued replies and pending campaigns, r
 
 ## Next task
 
+See Lanes below and TASKS.md.
+
+## Lanes
+
+### Codex
+
 Next D3. Rehearse fake onboarding, permission denial, revocation, reconnection and duplicate ad and shop events. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
 
-Categories (Claude). C0 is in develop (PR 74). C1 real estate is being built on feature/c1-properties, one piece at a time, each shown to the owner before the next. Properties is built: migration 074, `shared/Properties.tsx`, `shared/Units.tsx` (shared with the lead page and chats), `shared/property.ts`. Rules for the catalogue are in docs/adr/014-categories.md, "Built in step 1". Next piece: site visits, on a calendar that clinics and salons reuse. Payments follow docs/adr/015-payments.md, in practice mode only. The next free migration number is 075, because 071 belongs to PR 69.
+### Claude
+
+Categories. C0 is in develop (PR 74). C1 real estate is being built on feature/c1-properties, one piece at a time, each shown to the owner before the next. Properties is built: migration 074, `shared/Properties.tsx`, `shared/Units.tsx` (shared with the lead page and chats), `shared/property.ts`. Rules for the catalogue are in docs/adr/014-categories.md, "Built in step 1". Next piece: site visits, on a calendar that clinics and salons reuse. Payments follow docs/adr/015-payments.md, in practice mode only. Migrations 075 to 084 are reserved for this lane. 071 belongs to PR 69.

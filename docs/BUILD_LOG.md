@@ -6,7 +6,7 @@ A plain record for the owner and for anyone who continues the work. Status lives
 - **Product:** a free CRM for small businesses that talk to customers on WhatsApp. Web, Android and iPhone share one codebase.
 - **Built:** accounts and teams, chats, leads, tasks, campaigns, chatbots, reports, ad leads, privacy tools, customer approvals.
 - **Not built or not done:** a live Meta connection, hosting, real phone tests, privacy review, app stores.
-- **Tools used:** Codex built pull requests 1 to 19. Claude Code built 21 onwards. GitHub is the shared memory, one tool works at a time.
+- **Tools used:** Codex built pull requests 1 to 19. Claude Code built 21 onwards. GitHub is the shared memory. Since 25 December 2026 both may work at the same time, see AGENTS.md.
 
 ## How it is put together
 | Part | What it does | Where |
@@ -85,6 +85,15 @@ The test snapshots a queued reply and campaign, lets the synthetic source finish
 
 The source database survives in these tests. Its accepted attempt IDs, erasure records and STOP fingerprints are read after the backup. Missing delivery evidence rolls back settlement. Two passes with complete evidence preserve quota totals and the original attempt IDs. Two subsequent worker rounds produce no repeated sends. Separate privacy checks cover failed role authorization, incomplete imports and a duplicate contact in another workspace. No production replay code or external journal was added.
 
+## Made for each kind of business
+| Pull requests | What | How |
+|---|---|---|
+| 73 | Practice volume | A simulator on the Usage page and a separate measurement of the queue with five workspaces |
+| 74 | Kinds of business and sections (C0) | Migration 073. 12 kinds and Start blank are data in `shared/packs.ts`. The menu follows the saved sections, and a hidden section refuses new records in the database |
+| 75 | Properties for real estate (C1, first part) | Migration 074. Unique things are `items`, who has them is `item_claims`, and an index allows one buyer for each flat. Holds end by themselves |
+
+GitHub's sign-up test caught that a new owner could not create a first workspace in 74, fixed before merging. Screenshots caught plots without a price shown as ₹1,000 Cr in 75.
+
 ## How it was tested
 Every pull request had to pass all GitHub checks before merging: types, database tests, browser tests at phone and desktop size, both phone bundles, real Supabase sign-in and a parallel limit test. Safety rules were also broken on purpose to see a test fail. **Never tested:** a physical phone, Meta's live service, a hosted server, real load.
 
@@ -95,7 +104,7 @@ Every pull request had to pass all GitHub checks before merging: types, database
 | Connect it: match numbers and message IDs, store Meta's events, sync templates, sign-up screen | Coding tool | After the step above. List in `docs/meta-connection.md` |
 | Hosting, secrets vault, backups, alerts | Owner approves, coding tool sets up | |
 | Android phone test | Owner | iPhone work waits, at the owner's request |
-| Privacy and legal review, public name | Owner | The name must not contain "WhatsApp" |
+| Privacy and legal review, trademark search | Owner | The name is Even more Chat (ADR 016) |
 | Pilot with a few customers, then stores | Both | |
 | A real AI service for the assistant | Owner decides, then coding tool | The practice one only quotes. Needs an account, a cost limit and a privacy review |
 | A real online shop connection | Owner names the shop, then coding tool | Practice carts and orders only today |

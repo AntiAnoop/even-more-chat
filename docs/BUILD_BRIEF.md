@@ -3,7 +3,7 @@
 **Planning baseline:** 22 December 2026  
 **Revision:** v1.4 — unified implementation and AI handoff  
 **Status:** Approved product direction; detailed architecture recommended; local prototype only. No live provider account, commercial release, native binary or production deployment has been verified.  
-**Repository name:** whatsapp-crm (suggested; final public product name/domain undecided)
+**Product name:** Even more Chat, repository even-more-chat (ADR 016; domain undecided)
 
 > **Instruction to coding agent:** Read this entire document and the repository instructions before changing code. You are the principal implementation engineer, not merely a UI generator. Build the product A–Z in verified vertical slices. Maintain one shared codebase and persistent documentation so another agent or another computer can resume safely. Make ordinary reversible engineering decisions independently, record them, and ask the owner only for material scope/risk, external permissions, spending, legal/business decisions or irreversible actions. Never claim unverified implementation, test, provider approval or deployment success.
 
