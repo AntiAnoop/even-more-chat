@@ -1,5 +1,6 @@
 // Sections a company builds itself.
 export const hindiOwn:Record<string,string>={
+ Customer:'ग्राहक',Delete:'हटाएँ','Own section added':'अपना सेक्शन जोड़ा गया','Own section changed':'अपना सेक्शन बदला गया','Own section deleted':'अपना सेक्शन हटाया गया',
  'Your own section':'आपका अपना सेक्शन','Your own sections':'आपके अपने सेक्शन','Nothing ready-made fits? Build a section with your own fields and steps.':'तैयार सेक्शन काम का नहीं? अपने फ़ील्ड और चरणों से खुद बनाएँ।','Hidden from the menu':'मेन्यू से छिपा है','Only owners and managers':'सिर्फ़ मालिक और मैनेजर',
  'Only an empty section can be deleted. Hide it instead to keep what is in it.':'सिर्फ़ खाली सेक्शन हटाया जा सकता है। अंदर की चीज़ें रखने के लिए उसे छिपाएँ।','Yes, delete it':'हाँ, हटाएँ','Change section *':'सेक्शन बदलें: *','Delete section *':'सेक्शन हटाएँ: *',Show:'दिखाएँ',
  'Another section already has this name.':'इस नाम का सेक्शन पहले से है।','There are still entries in this section. Hide it instead.':'इस सेक्शन में अभी एंट्री हैं। इसे छिपा दें।',
