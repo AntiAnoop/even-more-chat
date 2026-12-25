@@ -1,7 +1,7 @@
 import React,{useRef,useState} from 'react'
 import {DayField,dayOf} from './DueLine'
 import {useBar} from './Shell'
-import {closed,courseList,modes,type Batch,type Course} from './course'
+import {closed,courseList,modes,papersOf,type Batch,type Course} from './course'
 import {requestId} from './crm'
 import {useAction,useLoad,type Session} from './data'
 import {goodDate} from './deal'
@@ -46,10 +46,10 @@ type Editing={close:()=>void,done:()=>void}
 const amount=(paise:number|null|undefined)=>paise==null?'':String(paise/100)
 function EditCourse({client,workspace,denied,start,close,done}:Scope & Editing & {start:Course|null}){
  const {busy,problem,act}=useAction(denied),id=useRef(start?.id??requestId()),d=start?.details
- const first={name:start?.name??'',length:d?.length??'',fee:amount(start?.fee),apply:amount(d?.application_fee),who:d?.who??'',about:d?.about??'',link:d?.link??''},[f,set]=useState(first),[mode,pick]=useState(d?.mode),put=(k:keyof typeof first)=>(v:string)=>set({...f,[k]:v})
+ const first={name:start?.name??'',length:d?.length??'',fee:amount(start?.fee),apply:amount(d?.application_fee),who:d?.who??'',about:d?.about??'',link:d?.link??'',papers:(d?.papers??[]).join('\n')},[f,set]=useState(first),[mode,pick]=useState(d?.mode),put=(k:keyof typeof first)=>(v:string)=>set({...f,[k]:v})
  useUnsaved(JSON.stringify(f)!==JSON.stringify(first)||mode!==d?.mode)
- const fee=paiseOf(f.fee),apply=paiseOf(f.apply),link=f.link.trim(),badLink=!!link&&!/^https:\/\/\S+\.\S+$/.test(link)
- const save=async()=>{if(await act(async()=>{await client.rpc('save_course',{workspace,course:id.current,expected:start?.version??null,title:f.name.trim(),fee,facts:{mode:mode??null,length:f.length,who:f.who,about:f.about,link,application_fee:apply}}).throwOnError()}))done()}
+ const fee=paiseOf(f.fee),apply=paiseOf(f.apply),papers=papersOf(f.papers),link=f.link.trim(),badLink=!!link&&!/^https:\/\/\S+\.\S+$/.test(link)
+ const save=async()=>{if(await act(async()=>{await client.rpc('save_course',{workspace,course:id.current,expected:start?.version??null,title:f.name.trim(),fee,facts:{mode:mode??null,length:f.length,who:f.who,about:f.about,link,application_fee:apply,papers}}).throwOnError()}))done()}
  return <Card><Heading>{start?'Edit course':'New course'}</Heading>{!!problem&&<Notice>{problem}</Notice>}
  <Field label="Course name" placeholder="For example B.Com or Spoken English" maxLength={80} editable={!busy} value={f.name} onChangeText={put('name')}/>
  <Field label="How long is it? (optional)" placeholder="3 years" maxLength={40} editable={!busy} value={f.length} onChangeText={put('length')}/>
@@ -61,7 +61,8 @@ function EditCourse({client,workspace,denied,start,close,done}:Scope & Editing &
  <Field label="About the course (optional)" multiline maxLength={400} editable={!busy} value={f.about} onChangeText={put('about')}/>
  <Field label="Syllabus or brochure link (optional)" autoCapitalize="none" maxLength={500} editable={!busy} value={f.link} onChangeText={put('link')}/>
  {badLink&&<Notice>The link must start with https://</Notice>}
- <Row><Tap label="Save course" tone="primary" disabled={busy||!f.name.trim()||fee===undefined||apply===undefined||badLink} press={()=>void save()}/><Tap label="Close" disabled={busy} press={close}/></Row>
+ <Field label="Papers a student must give (optional)" placeholder="One on each line" multiline maxLength={1000} editable={!busy} value={f.papers} onChangeText={put('papers')}/>{!papers&&<Notice>Write one paper on each line, at most 15, each only once.</Notice>}
+ <Row><Tap label="Save course" tone="primary" disabled={busy||!f.name.trim()||fee===undefined||apply===undefined||badLink||!papers} press={()=>void save()}/><Tap label="Close" disabled={busy} press={close}/></Row>
  {start&&<Remove {...{client,workspace,denied,done}} item={start} what="course"/>}</Card>
 }
 function EditBatch({client,workspace,denied,start,course,close,done}:Scope & Editing & {start:Batch|null,course:Course}){

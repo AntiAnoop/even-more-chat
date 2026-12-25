@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Education: a list of papers for each course. Tick what came and ask for the rest in a chat.
 - Education: applications, step by step from applied to enrolled, with the parent and the seats left in each batch.
 - Education: courses with fees, who can join, batches, seats and last dates. Send one in a chat.
 - An automation can start when an entry in your own section reaches a step, and the message can use its fields.
