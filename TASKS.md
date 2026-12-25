@@ -13,7 +13,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
 | Claude | C1 real estate · `feature/c1-…` | `shared/Properties.tsx`, `shared/Units.tsx`, `shared/LeadUnits.tsx`, `shared/packs.ts`, `shared/Sections.tsx`, new files for visits, bookings and payments | 076 to 084 | None now. 074 replaced `section_list`, `section_on`, `section_use` and `lead_file`; 075 `finish_attempt` and `finish_recipient` |
-| Codex | Free. Suggested next: D3, then D4, D5. They touch other files than C1 | `server/fake-provider.ts`, `shared/Ads.tsx`, `server/assistant.ts` | 085 to 094 | Fill in when claiming |
+| Codex | D3 practice connections on feature/d3-practice | Ads, Orders, PracticeLink, Hindi and tests | None | None |
 
 ## Work that can proceed without accounts
 
