@@ -1,3 +1,4 @@
+import {packs} from './packs.ts'
 import {say,when} from './say.ts'
 import {z} from 'zod'
 import type {SupabaseClient} from '@supabase/supabase-js'
@@ -25,13 +26,7 @@ export const openTasks=z.array(z.object({id:z.uuid(),title:z.string(),due_at:at,
 // Correlation only, never a credential. Reused when the same action is retried.
 export const requestId=()=>'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16))
 // Starting points only. Owners can rename, reorder and remove everything.
-export const presets:Record<string,[string,typeof outcomes[number]][]>={
- Education:[['Inquiry','open'],['Counselling','open'],['Application','open'],['Registered','open'],['Admitted','won'],['Lost','lost']],
- 'Real estate':[['Inquiry','open'],['Visit','open'],['Negotiation','open'],['Booked','won'],['Lost','lost']],
- Retail:[['Inquiry','open'],['Order','open'],['Shipped','open'],['Delivered','won'],['Lost','lost']],
- Services:[['Inquiry','open'],['Quote','open'],['Booked','open'],['Complete','won'],['Lost','lost']],
- Healthcare:[['Enquiry','open'],['Appointment requested','open'],['Appointment booked','open'],['Visited','won'],['Cancelled','lost']],
- General:[['New','open'],['Qualified','open'],['Won','won'],['Lost','lost']]}
+export const presets:Record<string,[string,typeof outcomes[number]][]>=Object.fromEntries(packs.map(p=>[p.name,p.stages]))
 const run:Shade[]=['blue','teal','purple','amber','grey']
 export const starter=(name:string)=>{let n=0;return presets[name].map(([stage,outcome])=>({name:stage,outcome,color:outcome==='won'?'green' as const:outcome==='lost'?'red' as const:run[n++%run.length]}))}
 // Indian numbers may be typed without a country code.

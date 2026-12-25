@@ -104,4 +104,4 @@ The embedded R2 test covers two tenants, queued replies and pending campaigns, r
 
 Next D3. Rehearse fake onboarding, permission denial, revocation, reconnection and duplicate ad and shop events. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
 
-The owner asked for fully vertical categories on 25 December. The plan is in docs/CATEGORIES.md and docs/adr/014-categories.md. Payments are in docs/adr/015-payments.md. The owner chose the features on 25 December, see docs/FEATURE_OPTIONS.md. C0 in TASKS comes first and starts only after the owner says yes.
+Categories (Claude · feature/c0-sections). The owner approved the plan on 25 December and said yes to step 0, which is built: migration 073, `shared/packs.ts`, `shared/layout.ts` and `shared/Sections.tsx`. How to add a section is in docs/adr/014-categories.md. C1 real estate starts only after the owner has tried step 0. The next free migration number is 074, because 071 belongs to PR 69. Plan: docs/CATEGORIES.md. Chosen features: docs/FEATURE_OPTIONS.md. Payments: docs/adr/015-payments.md.

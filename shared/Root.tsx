@@ -11,8 +11,10 @@ import {AppState,Linking,Platform,StatusBar,Text,View,ScrollView,useColorScheme}
 import Icon from './Icon'
 import {Safe,useSafe} from './safe'
 import {announce,recall,remember} from './prefs'
-import {say,speak,tongues} from './say'
-import {presets,starter} from './crm'
+import {fill,say,speak,tongues} from './say'
+import {starter} from './crm'
+import {loadLayout,type Layout} from './layout'
+import {packOf,packs,sections} from './packs'
 import {Body,Card,Choice,Field,Heading,Muted,Notice,Pill,Row,Tap,Title,color,paint} from './ui'
 import {createClient} from '@supabase/supabase-js'
 import {z} from 'zod'
@@ -46,7 +48,7 @@ function Workspace({publicKey,vault,server,send,about,demo,talk}:Props & {public
  const [client]=useState(()=>createClient(server,publicKey,{
    auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true},...send?{global:{fetch:send}}:{}
  }))
- const [trade,deal]=useState('')
+ const [trade,deal]=useState(''),[variant,narrow]=useState(''),[layout,relayout]=useState<Layout|null>(null)
  const [email,setEmail]=useState(''),[password,setPassword]=useState('')
  const restoring=useRef(false)
  const [retryRestore,retry]=useState(false)
@@ -93,8 +95,9 @@ function Workspace({publicKey,vault,server,send,about,demo,talk}:Props & {public
      const response=await client.rpc('team_roster',{workspace:id}).throwOnError()
      team=roster.parse(response.data)
    }
+   const setup=active?await loadLayout(client,active.id):null
    if(ticket!==generation.current)return
-   setRows(list);select(active?.id??'');setMembers(team.filter(m=>m.pending))
+   relayout(setup);setRows(list);select(active?.id??'');setMembers(team.filter(m=>m.pending))
  }
  // place: where in the workspace the message belongs. True when no answer came back.
  async function run(task:()=>Promise<void>,place=''){
@@ -232,7 +235,7 @@ function Workspace({publicKey,vault,server,send,about,demo,talk}:Props & {public
  })
  const touched=()=>{lastActivity.current=Date.now()}
  const covered=hidden||checking
- if(user&&current&&!stepUp&&!idle&&!offline){
+ if(user&&current&&layout&&!stepUp&&!idle&&!offline){
    const role=current.memberships[0]?.role??'analyst',rights=current.memberships[0]
    const without=[...rights?.may_export===false?['Import and export']:[],...rights?.may_campaign===false?['Campaigns','Templates','Automations','AI assistant']:[]]
    const invites=<>
@@ -264,9 +267,10 @@ function Workspace({publicKey,vault,server,send,about,demo,talk}:Props & {public
    // Hidden work stays in memory but is not drawn, and its timers stop.
    return <View style={{flex:1,width:'100%'}} onTouchStart={touched}>
    {covered&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:24,backgroundColor:color.page}}><Muted>{checking&&foreground?message===noAnswer?'No connection. Trying again…':'Checking your access…':'Workspace hidden.'}</Muted></View>}
-   <Activity mode={covered?'hidden':'visible'}><Access key={[selected,role,rights?.sees_all,...without].join('-')} without={without} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/></Activity>
+   <Activity mode={covered?'hidden':'visible'}><Access key={[selected,role,rights?.sees_all,...without].join('-')} without={without} layout={layout} relayout={relayout} client={client} workspace={selected} role={role} name={current.name} paused={current.activation==='restricted'} page={page} go={go} busy={busy} refresh={()=>void run(()=>refresh())} invites={invites} account={account}/></Activity>
    </View>
  }
+ const pack=packOf(trade)
  const leave=()=>{operate(false);void run(()=>refresh(''))}
  if(user&&operating&&!stepUp&&!hidden)return <View style={{flex:1,width:'100%'}} onTouchStart={touched}><Operator client={client} back={leave} denied={leave}/></View>
  return <ScrollView onTouchStart={touched} keyboardShouldPersistTaps="handled" style={{flex:1,backgroundColor:color.page}} contentContainerStyle={{padding:20,paddingTop:edge.top+40,paddingBottom:edge.bottom+24,width:'100%',maxWidth:480,alignSelf:'center',gap:14}}>
@@ -295,12 +299,17 @@ function Workspace({publicKey,vault,server,send,about,demo,talk}:Props & {public
  <OperatorButton client={client} open={()=>operate(true)}/>
  <Card><Heading>Create a demo workspace</Heading>
  <Field label="Workspace name" editable={!busy} maxLength={80} value={name} onChangeText={setName}/>
- <Choice label="Type of business" value={trade} options={[['',say('Choose later')],...Object.keys(presets).map(p=>[p,say(p)] as [string,string])]} disabled={busy} pick={deal}/>
- {!!trade&&<Muted>{presets[trade].map(s=>s[0]).join(' → ')}</Muted>}{!!trade&&<Muted>You can change everything later.</Muted>}
+ <Choice label="Type of business" value={trade} options={[['',say('Choose one')],...packs.map(p=>[p.id,say(p.name)] as [string,string])]} disabled={busy} pick={id=>{deal(id);narrow('')}}/>
+ {!!pack?.types.length&&<Choice label="Which kind?" value={variant} options={[['',say('Choose later')],...pack.types.map(t=>[t,say(t)] as [string,string])]} disabled={busy} pick={narrow}/>}
+ {!!pack&&<><Muted raw>{pack.stages.map(s=>s[0]).join(' → ')}</Muted>
+ {!!pack.starts.length&&<Muted raw>{fill('Starts with: *',pack.starts.map(k=>say(sections[k].page)).join(', '))}</Muted>}
+ {!!pack.coming.length&&<Muted raw>{fill('Still being built: *',pack.coming.map(c=>say(c)).join(', '))}</Muted>}
+ <Muted>You can change everything later.</Muted></>}
  {action('Create demo workspace',async()=>{
-   const result=trade?await client.rpc('start_workspace',{workspace_name:name.trim(),stages:starter(trade),zone:zoneHere()}).throwOnError():await client.rpc('create_workspace',{workspace_name:name.trim()}).throwOnError()
+   if(!pack)return
+   const result=await client.rpc('start_business',{workspace_name:name.trim(),business:pack.id,variant:variant||null,stages:starter(pack.name),fields:pack.fields,chosen:pack.starts,zone:zoneHere()}).throwOnError()
    await refresh(z.uuid().parse(result.data))
- },!name.trim())}</Card>
+ },!name.trim()||!pack)}</Card>
  <Card><Heading>Join a team</Heading>
  <Field label="Invitation code" editable={!busy} autoCapitalize="none" value={code} onChangeText={enter}/>
  {action('Join as agent',async()=>{

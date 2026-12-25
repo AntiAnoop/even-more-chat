@@ -66,7 +66,7 @@ await s.click('Create account');await s.page.getByText('Open the link in the ema
 const link=await until('The confirmation mail',async()=>{const {messages}=await (await fetch(mail+'/messages')).json(),m=messages.find(m=>m.To.some(t=>t.Address===login.email));return m&&(await (await fetch(mail+'/message/'+m.ID)).json()).HTML.match(/href=["']([^"']*\/verify\?[^"']+)/)?.[1]})
 const verify=new URL(link.replaceAll('&amp;','&'));await fetch(api+verify.pathname+verify.search,{redirect:'manual'})
 await s.page.getByLabel('Email',{exact:true}).fill(login.email);await s.page.getByLabel('Password').fill(login.password);await s.click('Sign in')
-await s.page.getByLabel('Workspace name').fill('Rehearsal school');await s.click('Create demo workspace')
+await s.page.getByLabel('Workspace name').fill('Rehearsal school');await s.click('Type of business: Choose one');await s.click('Type of business Education');await s.click('Create demo workspace')
 await s.page.getByText(/authenticator/i).first().waitFor();assert.deepEqual(s.errors,[]);await s.page.close();step('Signed up, confirmed and made a workspace in the browser')
 
 // Two-step sign-in, a customer message and a reply, all handled by the worker in its container.

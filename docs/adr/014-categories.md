@@ -1,7 +1,7 @@
 # ADR 014 — categories, sections and shared engines
 
 Date: 25 December 2026
-Status: proposed. No code until the owner approves [CATEGORIES](../CATEGORIES.md).
+Status: accepted by the owner on 25 December 2026. Step 0 is built in migration 073. See [CATEGORIES](../CATEGORIES.md).
 Requirement and decision owner: the owner asked for a fully vertical product. The category is chosen when a workspace is created, a few sections show first, more are added with +, and a company can build its own.
 
 ## Context
@@ -76,6 +76,14 @@ Deals are in whole rupees and everything new is in paise. Convert in one place a
 6. Demo workspaces, one for each of the four.
 
 Done when a new real-estate workspace shows no Products or Orders on web and Android in English and Hindi, an old workspace with orders loses nothing, a hidden section refuses new records on the server, and all GitHub checks pass.
+
+### Built in step 0
+
+- Migration 073: `tenants.category`, `subtype` and `sections_version`, `crm_fake.workspace_sections`, and `crm_fake.section_on(workspace,key)` as the only place that decides. Functions for the app: `start_business`, `workspace_setup`, `save_sections`, `section_use`, `save_business`.
+- `category null` means a workspace made by an older app (`create_workspace` or `start_workspace`). It keeps every section.
+- A new section needs a line in `crm_fake.section_list()` and the table's key check (new migration), in `shared/packs.ts` (`sections`), in `shared/pages.ts` and in `extras` in `shared/Access.tsx`, and a `section_open` trigger on each table that new records go into.
+- Packs are in one file, `shared/packs.ts`. All 12 kinds of business and Start blank have stages, lead details and examples. Sections not built yet are in `coming` and are shown as still being built, never as buttons.
+- Orders need Products. Meta ads and AI assistant can leave the menu, but their settings and incoming leads are not touched.
 
 ## Alternatives and tradeoffs
 

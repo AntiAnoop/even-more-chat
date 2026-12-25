@@ -1,3 +1,5 @@
+import {starter} from '../shared/crm.ts'
+import {packOf} from '../shared/packs.ts'
 import {randomUUID} from 'node:crypto'
 import type {PGlite,Transaction} from '@electric-sql/pglite'
 import {simulatorRound,tidy} from './automation.ts'
@@ -173,6 +175,21 @@ export async function showcase(demo:Awaited<ReturnType<typeof buildDemo>>){
  for(const [name,text] of [['Office hours','Hello {{name}}, our office is open from 9 am to 6 pm, Monday to Saturday.'],['Fees','Hello {{name}}, I will share the fee details with you now.']])await call(manager,'save_saved_reply($1,$2,null,$3,$4)',[w,randomUUID(),name,text])
  await db.query("select crm_fake.practice_file($1,t.id,$2,'marksheet.pdf','Here is my marksheet') from crm_fake.threads t join public.leads l on l.tenant_id=t.tenant_id and l.id=t.lead_id where l.name='Mira Example'",[w,samplePdf()])
  await showAds(demo);await showShop(demo);await showAssistant(demo)
+}
+// Also only for `npm run demo` and the phone demo: one more workspace for each kind of business that has a finished pack.
+export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
+ const {call,workspace}=demo,{owner}=people
+ await call(owner,"save_business($1,0,'education','College')",[workspace])
+ for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]]] as const){
+   const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
+   for(const [i,[who,stage]] of leads.entries()){
+     await call(owner,'capture_lead($1,$2,$3,$4,$5,null)',[w,randomUUID(),who,'+91981110000'+(i+1),'Website'])
+     if(stage===pack.stages[0][0])continue
+     const lead=await call<{id:string,version:number}>(owner,"(select jsonb_build_object('id',id,'version',version) from leads where tenant_id=$1 and name=$2)",[w,who])
+     await call(owner,'move_lead($1,$2,$3,$4)',[w,lead.id,lead.version,stage])
+   }
+   if(pack.starts.includes('products'))for(const [item,price] of [['Blue cotton kurta',129900],['Festive saree',349900]] as const)await call(owner,"save_product($1,$2,null,$3,null,'',$4,null,8,null,true,null,false)",[w,randomUUID(),item,price])
+ }
 }
 // One page that says it is an example.
 function samplePdf(){

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Choose the kind of business when creating a workspace. The menu, lead stages, lead details and examples follow it. A real-estate workspace no longer shows Products or Orders.
+- Under More > Sections, owners add a section with +, rename it, change the order or hide it. Hiding deletes nothing, and a hidden section refuses new records.
+- New template and automation examples for real estate, education, shops, clinics and quotes.
+- Existing workspaces keep their shop if they ever used it. Otherwise it leaves the menu and can be added again.
 - Under More > Usage, explore typical, delayed and interrupted delivery for up to one million simulated recipients in English or Hindi.
 - Owners can download chats without a lead separately, including opt-outs, messages, notes and attachment details.
 - Restore administrators can inspect queued replies and campaigns without opening message contents or lifting the worker hold.

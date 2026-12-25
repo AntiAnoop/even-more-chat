@@ -36,6 +36,7 @@ export function useAction(denied:()=>void){
        code==='23503'?'Some leads still use a stage you removed. Choose where they should go.':
        code==='23505'?words.same??'Two items have the same name. Use different names.':
        code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
+       code==='SC001'?'This section is hidden. The owner can add it again under Sections in More.':
        code==='RS001'?'Sending is paused for this workspace. The owner can see why in More.':
        code==='RS002'?'All five places are taken.':
        code==='55006'?'A message to this person is still being sent. Try again in a minute.':

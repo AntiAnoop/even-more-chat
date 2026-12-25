@@ -72,6 +72,19 @@ export const recipes:Record<string,{name:string,graph:Graph}>={
    {id:'s1',type:'ask',text:'Hello {{name}}, thank you for your message. What do you need?',options:[{label:'Fees',go:'next'},{label:'Book a visit',go:'s4'},{label:'Talk to a person',go:'s6'}]},
    {id:'s2',type:'message',text:'Our team will share the fee details with you shortly.'},{id:'s3',type:'task',title:'Share fee details',days:0,go:'s6'},
    {id:'s4',type:'tag',tag:'visit'},{id:'s5',type:'message',text:'Please tell us a day that suits you and we will confirm.'},{id:'s6',type:'handoff'}]}},
+ 'Property enquiry menu':{name:'Property menu',graph:{trigger:{type:'inbound',keyword:''},steps:[
+   {id:'s1',type:'ask',text:'Hello {{name}}, thank you for your message. What do you need?',options:[{label:'Price list',go:'next'},{label:'Book a site visit',go:'s4'},{label:'Talk to a person',go:'s6'}]},
+   {id:'s2',type:'message',text:'Our team will share the price list and brochure with you shortly.'},{id:'s3',type:'task',title:'Share price list and brochure',days:0,go:'s6'},
+   {id:'s4',type:'tag',tag:'visit'},{id:'s5',type:'message',text:'Please tell us a day that suits you and we will confirm.'},{id:'s6',type:'handoff'}]}},
+ 'Shop menu':{name:'Shop menu',graph:{trigger:{type:'inbound',keyword:''},steps:[
+   {id:'s1',type:'ask',text:'Hello {{name}}, thank you for your message. What do you need?',options:[{label:'See products',go:'next'},{label:'Help with my order',go:'s4'},{label:'Talk to a person',go:'s6'}]},
+   {id:'s2',type:'message',text:'Our team will send you our products shortly.'},{id:'s3',type:'task',title:'Send products',days:0,go:'s6'},
+   {id:'s4',type:'tag',tag:'order help'},{id:'s5',type:'message',text:'Please send us your order number and we will check it.'},{id:'s6',type:'handoff'}]}},
+ 'Clinic menu':{name:'Clinic menu',graph:{trigger:{type:'inbound',keyword:''},steps:[
+   {id:'s1',type:'ask',text:'Hello {{name}}, thank you for your message. What do you need?',options:[{label:'Timings and fees',go:'next'},{label:'Book an appointment',go:'s4'},{label:'Talk to a person',go:'s6'}]},
+   {id:'s2',type:'message',text:'Our team will share the timings and fees with you shortly.'},{id:'s3',type:'task',title:'Share timings and fees',days:0,go:'s6'},
+   {id:'s4',type:'tag',tag:'appointment'},{id:'s5',type:'message',text:'Please tell us a day that suits you and we will confirm.'},{id:'s6',type:'handoff'}]}},
+ 'Simple welcome menu':{name:'Welcome',graph:{trigger:{type:'inbound',keyword:''},steps:[{id:'s1',type:'message',text:'Hello {{name}}, thank you for your message. Our team will reply to you soon.'},{id:'s2',type:'handoff'}]}},
  'After hours':{name:'After hours reply',graph:{trigger:{type:'inbound',keyword:''},steps:[
    {id:'s1',type:'condition',test:'hours',value:'9-18',yes:'end',no:'next'},{id:'s2',type:'message',text:'Hello {{name}}, our office is closed now. We will reply after 9 am.'},{id:'s3',type:'handoff'}]}},
  'Follow up after 2 days':{name:'Two day follow-up',graph:{trigger:{type:'created'},steps:[{id:'s1',type:'wait',minutes:2880},{id:'s2',type:'task',title:'Check in with this lead',days:0}]}},
