@@ -12,8 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C1 real estate, site visits · `feature/c1-visits` | `shared/Properties.tsx`, `shared/Units.tsx`, `shared/LeadUnits.tsx`, `shared/packs.ts`, `shared/Sections.tsx`, new files for visits, bookings and payments | 076 to 084 | 076 replaces `section_list`, `section_use`, `lead_file`, `valid_graph`, `next_event`, `order_part`, `require_order_start`, `valid_template_step`, `template_refusal`, `queue_template` and `end_event_runs`. Earlier: 074 replaced `section_list`, `section_on`, `section_use` and `lead_file`; 075 `finish_attempt` and `finish_recipient` |
-| Codex | Free. Suggested next: D3, then D4, D5. They touch other files than C1 | `server/fake-provider.ts`, `shared/Ads.tsx`, `server/assistant.ts` | 085 to 094 | Fill in when claiming |
+| Codex (handed over by Claude, 25 December 2026) | C1 real estate, site visits · `feature/c1-visits` | `shared/Properties.tsx`, `shared/Units.tsx`, `shared/LeadUnits.tsx`, `shared/packs.ts`, `shared/Sections.tsx`, new files for visits, bookings and payments | 076 to 094 | 076 replaces `section_list`, `section_use`, `lead_file`, `valid_graph`, `next_event`, `order_part`, `require_order_start`, `valid_template_step`, `template_refusal`, `queue_template` and `end_event_runs`. Earlier: 074 replaced `section_list`, `section_on`, `section_use` and `lead_file`; 075 `finish_attempt` and `finish_recipient` |
 
 ## Work that can proceed without accounts
 
@@ -27,7 +26,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 | 6 | D4 · Improve practice assistant (K-042 to K-044) | Ready | Compare against recorded question sets, test urgent handoff, bound PDF processing and check no unsafe auto-replies |
 | 7 | D5 · Finish practice UX (K-018, K-023, K-030, K-031) | Ready | Exercise interrupted edits, version compatibility and scheduling limits. Document Hindi review needs and remaining device checks |
 | Now | C0 · Categories and sections | Passed PR 74. See [CATEGORIES](docs/CATEGORIES.md) and [ADR 014](docs/adr/014-categories.md) | Category saved, menu follows it, + page, existing workspaces keep everything, hidden sections refuse new records on the server |
-| Now | C1 · Real estate | Claude. Properties passed PR 75. Site visits are being built on `feature/c1-visits`. Next: bookings, payments in practice, offers, brochure files and the visit-to-booking report | Works end to end with made-up data on phone and computer, in both languages, and is shown to the owner piece by piece |
+| Now | C1 · Real estate | Properties passed PR 75. Site visits are half built on `feature/c1-visits`, now with Codex, see HANDOFF. Next: bookings, payments in practice, offers, brochure files and the visit-to-booking report | Works end to end with made-up data on phone and computer, in both languages, and is shown to the owner piece by piece |
 | After C1 | C2 to C6 · Own sections, education, D2C, clinics and salon, the rest | Not started. One at a time, in this order | Each category works end to end with made-up data and is shown to the owner |
 
 ## External gates

@@ -1,8 +1,6 @@
 # Changelog
 
 ## Unreleased
-- Real estate has Site visits: a calendar page, visiting hours, and booking a visit from a lead or a chat. Nobody can be given two visits at the same time.
-- Automations can start when a visit is booked, moved, coming up soon, done, missed or cancelled, and fill in its day, time, place and map link. A message about an old time is not sent after the visit changes.
 - The app is now called Even more Chat and has its own logo: phone icon, browser tab and sign-in page.
 - Real estate has a Properties page: projects, towers, flats and plots, added a whole tower at a time. A coloured grid shows what is available, on hold, booked or sold.
 - Hold a flat for a lead for some days. It becomes available again by itself, and two people can never hold or book the same one.

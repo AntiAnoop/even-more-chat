@@ -26,7 +26,7 @@ The owner's order, agreed on 25 December 2026. Each part is finished, tested and
 |---|---|---|
 | C0 | Kinds of business, own menu, + page | Done, PR 74 |
 | C1 | Real estate: Properties | Done, PR 75 |
-| C1 | Real estate: site visits, with the shared calendar | Being built on `feature/c1-visits` |
+| C1 | Real estate: site visits, with the shared calendar | Half built on `feature/c1-visits`, see HANDOFF |
 | C1 | Real estate: bookings, UPI payments in practice, offers, brochure files, visit-to-booking report | After that |
 | C2 | Build your own section | |
 | C3 | Education | |

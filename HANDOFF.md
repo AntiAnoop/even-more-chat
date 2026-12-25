@@ -108,8 +108,30 @@ See Lanes below and TASKS.md.
 
 ### Codex
 
-Next D3. Rehearse fake onboarding, permission denial, revocation, reconnection and duplicate ad and shop events. Keep live recovery blocked until independent evidence and safe replay are verified. PR 69 is a separate proposal.
+**The owner handed all further work to Codex on 25 December 2026. Claude has stopped and holds no task.** What the owner wants: [PRODUCT_DIRECTION](docs/PRODUCT_DIRECTION.md). Order of work: ROADMAP, "Plan ahead".
+
+**Continue here: C1 site visits, branch `feature/c1-visits`. It is unfinished. Do not merge it yet.** No pull request is open.
+
+Done on the branch:
+- `supabase/migrations/076_visits.sql`: the shared calendar and all its functions. How it works: docs/adr/014-categories.md, "the calendar (migration 076)". `visit_reminders` runs in `server/automation.ts`. It is not in develop, so it may still be edited in place.
+- `shared/visit.ts`: types, state words, and day and time helpers in the workspace's time zone.
+- `tests/visits.test.ts`: book, repeat, refuse a double booking, move, cancel. Passes.
+- Automations: the `visit` trigger, its parts (day, time, place, address, map), two examples, two templates, sample visits in `server/demo-core.ts`, Hindi in `shared/hindi-visit-auto.ts`. Compiles, but has no test of its own and was not looked at on screen.
+- `shared/VisitTime.tsx`: form to book or move a visit. Compiles, but is not used anywhere and was never opened. Its Hindi is missing.
+- The section, menu entry, lead page and chat menu are connected.
+
+Still to do, in this order:
+1. Six unit tests fail (244 of 250 pass). Five are in `tests/isolation.test.ts`: its generic attack lists do not know the `integer[]` value of `save_visit_setup` ("No odd values for integer[]", "invalid message format"). That is probably only the test's input, but it was not confirmed: prove that a stranger, a removed member and an analyst are refused. One is the sections test, which expects Products as the first missing section and now meets Site visits.
+2. `shared/Visits.tsx` is an empty page with a title. Build: week strip, visits of the day, Mine or Everyone, "say how it went" from `waiting`, move, cancel, and visiting hours for owner and manager.
+3. `shared/LeadVisits.tsx` and `shared/SendVisit.tsx` return nothing. Build the lead card and the chat panel (`chat_buyer` finds the chat's lead, `send_visit` sends the details). Use `VisitTime`.
+4. Hindi in `shared/hindi-visits.ts` and `shared/hindi-visit-lead.ts`, both empty.
+5. Tests: attack tests for all four roles and another workspace, merge, erase, export, closing, time zones with daylight saving; reminders once and only in time; a moved visit stops the old message; race tests in `tests/at-once.mjs`; browser tests `demo-visits.mjs` and `demo-visit-booking.mjs`; then `demo-sections`, `demo-hindi-words` and the rest.
+6. Update CHANGELOG, SECURITY, PROGRESS, ROADMAP and BUILD_LOG (it has no rows yet for PR 73 to 76). Show the owner, then start flat bookings, then payments (docs/adr/015-payments.md, practice mode only).
+
+Migrations 077 to 094 are free. 071 belongs to PR 69. Later tasks besides C1: D3, D4, D5 in TASKS.
+
+Other branches: `feature/pakkachat-brand` holds an earlier name, store pictures and a landing page from another session. The name and logo there are out of date (ADR 016), so do not merge it as it is. `docs/category-plan` is already in develop.
 
 ### Claude
 
-Categories. C0 is in develop (PR 74). C1 real estate is being built one piece at a time, each shown to the owner before the next. Properties is in develop (PR 75): migration 074, `shared/Properties.tsx`, `shared/Units.tsx` (shared with the lead page and chats), `shared/property.ts`. Rules for the catalogue are in docs/adr/014-categories.md, "Built in step 1". Site visits are being built on feature/c1-visits: migration 076 (the shared calendar that clinics and salons will reuse), `shared/visit.ts`, `shared/Visits.tsx`, `shared/VisitTime.tsx`, `shared/LeadVisits.tsx`, `shared/SendVisit.tsx`. Next piece: flat bookings. Payments follow docs/adr/015-payments.md, in practice mode only. Migrations 076 to 084 are reserved for this lane. 071 belongs to PR 69.
+Stopped at the owner's request. C0 (PR 74), Properties (PR 75) and the name, logo and notes (PR 76) are in develop.
