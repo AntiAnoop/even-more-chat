@@ -7,7 +7,7 @@ import {demoDatabase,showcase,people,applicants} from '../server/demo.ts'
 // New functions are picked up by themselves. An argument with a new name needs a line in `real` below.
 const {owner,manager,agent,analyst}=people,stranger=applicants.sunrise
 // These belong to the caller alone, or make a new workspace of the caller's own.
-const own=['is_operator','owner_step_up','verified_member','operator_queue','decide_workspace','create_workspace','start_workspace','create_recovery_codes','recovery_codes_left','use_recovery_code','join_workspace','api_add_lead','api_list_leads']
+const own=['is_operator','owner_step_up','verified_member','operator_queue','decide_workspace','create_workspace','start_workspace','start_business','create_recovery_codes','recovery_codes_left','use_recovery_code','join_workspace','api_add_lead','api_list_leads']
 type Fn={name:string,args:string[],types:string[]}
 async function setup(){
  const d=await demoDatabase(),{db,ids,call,workspace:w}=d;await showcase(d)
@@ -32,7 +32,7 @@ async function setup(){
   allow:['leads:read'],valid_days:30,address:'https://thief.example.com/x',wanted:['lead.created'],items:[{name:'Taken over',phone:'+919811111111'}],apply:true,graph:{trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'x'}]},
   versions:{},fields:[],stages:[{name:'Only',outcome:'open'}],data:'iVBORw0KGgo=',caption:'x',template_name:'taken',lang:'en',examples:{},questions:null,permission:{question:'Offers?',answers:['Yes']},said:'yes',message_template:template,text:'x',hour:9,answers:[],tags:[],sample_details:{},ability:'see_all',origin:'Website',
   product:await one('select id v from public.products order by code'),purchase:await one('select id v from public.orders order by number desc'),product_name:'Taken over',code:'TK-1',about:'x',price:100,sale:50,stock:5,link:'https://example.com/x',shown:true,photo:null,clear_photo:false,
-  shipping:0,discount:0,agreed:0,courier:'x',tracking:'https://example.com/x',paid:'paid',restock:true,minutes:90}
+  shipping:0,discount:0,agreed:0,courier:'x',tracking:'https://example.com/x',paid:'paid',restock:true,minutes:90,layout:[{key:'ads',shown:false}],business:'d2c',variant:'Taken over'}
  const fns=(await db.query<Fn>(`select p.proname as name,coalesce(p.proargnames[1:p.pronargs],'{}') args,array(select format_type(t,null) from unnest(p.proargtypes) with ordinality u(t,n) order by n) types
   from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.prorettype<>'trigger'::regtype and has_function_privilege('authenticated',p.oid,'execute') order by 1`)).rows.filter(f=>!own.includes(f.name))
  // The same argument name means something else in these.

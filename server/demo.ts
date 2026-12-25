@@ -4,8 +4,8 @@ import {stat} from 'node:fs/promises'
 import {networkInterfaces} from 'node:os'
 import {PGlite} from '@electric-sql/pglite'
 import {z} from 'zod'
-import {buildDemo,keepWorking,operatorDemo,people,responder,showcase,type DemoDb} from './demo-core.ts'
-export {applicants,operatorDemo,people,showcase} from './demo-core.ts'
+import {buildDemo,keepWorking,operatorDemo,people,responder,samples,showcase,type DemoDb} from './demo-core.ts'
+export {applicants,operatorDemo,people,samples,showcase} from './demo-core.ts'
 import {address} from '../mobile/address.ts'
 
 const root=new URL('../supabase/migrations/',import.meta.url)
@@ -56,7 +56,7 @@ export async function startDemo({port=54321,origin='http://127.0.0.1:5173',every
 if(import.meta.main){
  process.env.VITE_SUPABASE_PUBLISHABLE_KEY='local-demo-only'
  const phone=process.argv.includes('--phone')?home():[]
- await showcase(await startDemo({phone}))
+ const demo=await startDemo({phone});await showcase(demo);await samples(demo)
  const {createServer}=await import('vite')
  const web=await createServer({root:'web',server:{host:'127.0.0.1',port:5173,strictPort:true}})
  await web.listen()

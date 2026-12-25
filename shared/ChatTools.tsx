@@ -11,6 +11,7 @@ import {fillName,savedReplies} from './SavedReplies'
 import {loadConfig,requestId} from './crm'
 import {useAction,useLoad} from './data'
 import type {IconName} from './icons'
+import {useLayout} from './layout'
 import {leaving} from './leave'
 import {templates,type Rule} from './marketing'
 import {Body,Empty,Field,Heading,IconTap,Item,Muted,Notice,Row,Search,Tap,color} from './ui'
@@ -38,11 +39,11 @@ const titles:Partial<Record<Panel,string>>={product:'Send a product',order:'New 
 type Props=Place & {role:string,name:string,linked:boolean,tools:Tools,reply:'open'|'opted_out'|'disabled'|'window_closed'|undefined,panel:Panel,open:(panel:Panel)=>void,note:()=>void,draft:string,write:(text:string)=>void,changed:()=>void,lead?:()=>void}
 // Stays mounted while the chat reloads, so a template without a confirmed answer is not lost.
 export default function ChatTools({role,name,linked,tools,reply,panel,open,note,draft,write,changed,lead,...place}:Props){
- const tall=useWindowDimensions().height
+ const tall=useWindowDimensions().height,{on}=useLayout()
  const close=()=>open('')
  if(!panel||!reply&&!['template','file','product','order'].includes(panel))return null
  if(panel==='menu'){
-   const all:[boolean,IconName,string,()=>void][]=[[reply==='open','clip','Attach a file',()=>open('file')],[reply==='open'&&tools.assistant,'spark','Suggest a reply',()=>open('suggest')],[reply==='open','chatsLine','Saved replies',()=>open('replies')],[reply==='open'&&tools.shop,'bag','Send a product',()=>open('product')],[linked&&tools.shop,'cart','New order',()=>open('order')],[reply==='open'||reply==='window_closed','templates','Send a template',()=>open('template')],[tools.assistant,'reports','Sum up this chat',()=>open('summary')],[linked,'note','Add a team note',()=>{close();note()}],[linked,'tag','Tags',()=>open('tags')],[linked&&(role==='owner'||role==='manager'),'person','Assign this chat',()=>open('assign')]]
+   const all:[boolean,IconName,string,()=>void][]=[[reply==='open','clip','Attach a file',()=>open('file')],[reply==='open'&&tools.assistant,'spark','Suggest a reply',()=>open('suggest')],[reply==='open','chatsLine','Saved replies',()=>open('replies')],[reply==='open'&&tools.shop,'bag','Send a product',()=>open('product')],[linked&&tools.shop&&on('orders'),'cart','New order',()=>open('order')],[reply==='open'||reply==='window_closed','templates','Send a template',()=>open('template')],[tools.assistant,'reports','Sum up this chat',()=>open('summary')],[linked,'note','Add a team note',()=>{close();note()}],[linked,'tag','Tags',()=>open('tags')],[linked&&(role==='owner'||role==='manager'),'person','Assign this chat',()=>open('assign')]]
    return <View testID="panel" style={{alignSelf:'flex-start',minWidth:240,paddingVertical:8,borderRadius:16,backgroundColor:color.card,shadowColor:'#0b141a',shadowOpacity:.16,shadowRadius:12,shadowOffset:{width:0,height:2},elevation:6}}>{all.filter(x=>x[0]).map(([,icon,label,press])=><Item key={label} icon={icon} title={label} press={press}/>)}</View>
  }
  const title=titles[panel]?titles[panel]:panel==='replies'?'Saved replies':panel==='file'?'Attach a file':panel==='template'?'Send a template':panel==='tags'?'Tags':'Assign this chat'

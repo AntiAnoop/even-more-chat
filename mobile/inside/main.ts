@@ -1,7 +1,7 @@
 import {PGlite} from '@electric-sql/pglite'
 import wasm from '../../node_modules/@electric-sql/pglite/dist/pglite.wasm?inline'
 import data from '../../node_modules/@electric-sql/pglite/dist/pglite.data?inline'
-import {buildDemo,keepWorking,operatorDemo,responder,showcase,type Asked} from '../../server/demo-core.ts'
+import {buildDemo,keepWorking,operatorDemo,responder,samples,showcase,type Asked} from '../../server/demo-core.ts'
 
 // The whole practice demo in a hidden page inside the test app: the real migrations on an embedded database.
 // It has no network access. The app sends its requests here as messages instead of to a server.
@@ -12,7 +12,7 @@ const bytes=(uri:string)=>Uint8Array.from(atob(uri.slice(uri.indexOf(',')+1)),c=
 const migrations=Object.entries(import.meta.glob<string>('../../supabase/migrations/*.sql',{query:'?raw',import:'default',eager:true})).sort(([a],[b])=>a<b?-1:1).map(([,sql])=>sql)
 async function start(){
  const demo=await buildDemo(new PGlite({wasmModule:await WebAssembly.compile(bytes(wasm)),fsBundle:new Blob([bytes(data)])}),migrations)
- await operatorDemo(demo);await showcase(demo)
+ await operatorDemo(demo);await showcase(demo);await samples(demo)
  const respond=responder(demo)
  thread.onmessage=({data})=>{
    const {id,...asked}=JSON.parse(data) as Asked&{id:number}

@@ -8,6 +8,7 @@ import TemplateStep from './TemplateStep'
 import type {Place} from './TemplateHeader'
 import {Body,Choice,Field,Muted,Row,Tap} from './ui'
 import {fill,say,sayAs} from './say'
+import {useLayout} from './layout'
 import {orderStates} from './shop'
 
 function Jump({label,steps,here,value,busy,pick}:{label:string,steps:Step[],here:number,value:string,busy:boolean,pick:(go:string)=>void}){
@@ -46,8 +47,8 @@ export default function StepForm({scope,steps,i,config,templates,agents,busy,dra
  {plain&&steps.length>i+1&&(drawn||s.go!==undefined||steps.length>i+2)&&<Jump label="Then" steps={steps} here={i} value={s.go??'next'} busy={busy} pick={go=>put({...s,go})}/>}</>
 }
 export function TriggerForm({graph,config,forms,busy,change}:{graph:Graph,config:Config,forms:AdForm[],busy:boolean,change:(g:Graph)=>void}){
- const {trigger}=graph
- return <><Body strong>Start when</Body><Row>{([['inbound','A customer writes'],['created','A lead is added'],['stage','A lead reaches a stage'],['tag','A tag is added'],['due','A follow-up is due'],['schedule','On chosen days'],['form','An ad form is filled in'],['cart','A cart was left'],['order','An order changes']] as const).map(([type,label])=><Tap key={type} label={label} selected={trigger.type===type} disabled={busy} press={()=>change({...graph,trigger:type==='inbound'?{type,keyword:''}:type==='schedule'?{type,days:[1],hour:10}:{type}})}/>)}</Row>
+ const {trigger}=graph,{on}=useLayout()
+ return <><Body strong>Start when</Body><Row>{([['inbound','A customer writes'],['created','A lead is added'],['stage','A lead reaches a stage'],['tag','A tag is added'],['due','A follow-up is due'],['schedule','On chosen days'],['form','An ad form is filled in'],['cart','A cart was left'],['order','An order changes']] as const).filter(([type])=>type===trigger.type||type!=='cart'&&type!=='order'||on('orders')).map(([type,label])=><Tap key={type} label={label} selected={trigger.type===type} disabled={busy} press={()=>change({...graph,trigger:type==='inbound'?{type,keyword:''}:type==='schedule'?{type,days:[1],hour:10}:{type}})}/>)}</Row>
  {trigger.type==='inbound'&&<><Field label="Only if the message contains (optional)" maxLength={40} editable={!busy} value={trigger.keyword??''} onChangeText={keyword=>change({...graph,trigger:{type:'inbound',keyword}})}/><Muted>Without a word, it runs at most once a day in each conversation.</Muted></>}
  {trigger.type==='tag'&&<><Field label="Tag that starts this" autoCapitalize="none" maxLength={30} editable={!busy} value={trigger.tag??''} onChangeText={tag=>change({...graph,trigger:{type:'tag',tag}})}/><Muted>Starts when a person adds the tag to a lead. Tags added by automations and imports do not count.</Muted></>}
  {trigger.type==='form'&&<><Row>{[{id:'',name:'Any form'},...forms].map(f=><Tap raw={!!f.id} key={f.id} label={f.name} hint={'Start with form: '+(f.id?f.name:say(f.name))} selected={(trigger.form??'')===f.id} disabled={busy} press={()=>change({...graph,trigger:{type:'form',form:f.id||undefined}})}/>)}</Row>

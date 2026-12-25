@@ -1,0 +1,54 @@
+import React,{useState} from 'react'
+import {View} from 'react-native'
+import {z} from 'zod'
+import Icon from './Icon'
+import {useAction,type Session} from './data'
+import {loadLayout,type Layout,type Section} from './layout'
+import {packOf,packs,sections,type SectionKey} from './packs'
+import {about} from './pages'
+import {fill,say} from './say'
+import {Told} from './Shell'
+import {Body,Card,Choice,Field,Heading,IconTap,Muted,Pill,Row,Tap,color} from './ui'
+
+const use=z.object({products:z.number(),orders:z.number(),carts:z.number(),automations:z.number(),forms:z.number(),answers:z.boolean()})
+type Use=z.infer<typeof use>
+// What the owner should know before a section leaves the menu.
+const warnings=(key:SectionKey,u:Use)=>[...key==='products'||key==='orders'?[u.orders&&fill('Orders not finished yet: *',String(u.orders)),u.carts&&fill('Carts still open: *',String(u.carts)),u.automations&&fill('Automations that wait for orders or carts: *',String(u.automations))]:[],
+ key==='products'&&u.products&&fill('Products that will be hidden: *',String(u.products)),key==='ads'&&u.forms&&say('Your ad forms stay on, and their leads keep coming.'),key==='assistant'&&u.answers&&say('The assistant is still on. Turn it off first if you do not want it.')].filter(x=>!!x) as string[]
+export default function Sections({client,workspace,denied,layout,change}:Session & {denied:()=>void,layout:Layout,change:(next:Layout)=>void}){
+ const {busy,problem,act}=useAction(denied),[naming,rename]=useState<{key:SectionKey,name:string}|null>(null),[hiding,hide]=useState<{key:SectionKey,use:Use}|null>(null)
+ const pack=packOf(layout.category),shown=layout.sections.filter(s=>s.shown),hidden=layout.sections.filter(s=>!s.shown)
+ const usual=(key:SectionKey)=>sections[key].page,called=(s:Section)=>s.name??say(usual(s.key)),nameOf=(key:SectionKey)=>called(layout.sections.find(s=>s.key===key)!)
+ // Whatever the answer was, the latest version is shown afterwards.
+ const send=async(fn:string,args:Record<string,unknown>)=>{
+   const done=await act(async()=>{await client.rpc(fn,{workspace,expected:layout.version,...args}).throwOnError()})
+   try{change(await loadLayout(client,workspace))}catch{/* The message above says it was not confirmed */}
+   if(done){rename(null);hide(null)}
+ }
+ const save=(next:Section[])=>send('save_sections',{layout:next.map(({key,shown,name})=>({key,shown,name}))})
+ const put=(key:SectionKey,on:boolean)=>save(layout.sections.map(s=>s.key===key||on&&sections[key].needs===s.key||!on&&sections[s.key].needs===key?{...s,shown:on}:s))
+ const move=(key:SectionKey,by:number)=>{const list=[...shown],i=list.findIndex(s=>s.key===key);[list[i],list[i+by]]=[list[i+by],list[i]];return save([...list,...hidden])}
+ const ask=(key:SectionKey)=>act(async()=>{hide({key,use:use.parse((await client.rpc('section_use',{workspace}).throwOnError()).data)})})
+ const fits=(s:Section)=>!pack||pack.starts.includes(s.key)||!sections[s.key].extra
+ const list=(title:string,rows:Section[])=>!!rows.length&&<Card><Heading>{title}</Heading>{rows.map(s=><View key={s.key} style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:52}}><Icon name={about[usual(s.key)][0]} tint={color.muted}/>
+ <View style={{flex:1,minWidth:0}}><Body raw>{called(s)}</Body><Muted>{about[usual(s.key)][1]}</Muted></View><IconTap icon="add" label={'Add '+called(s)} disabled={busy} tint={color.onInk} back={color.on} press={()=>void put(s.key,true)}/></View>)}</Card>
+ return <><Muted>Choose what your team sees in the menu. Hiding a section never deletes anything.</Muted>
+ {!!problem&&<Told>{problem}</Told>}
+ {hiding&&<Card><Heading raw>{fill('Hide *?',nameOf(hiding.key))}</Heading>
+ {warnings(hiding.key,hiding.use).map(w=><Body raw key={w}>{w}</Body>)}
+ {hiding.key==='products'&&layout.sections.some(s=>s.key==='orders'&&s.shown)&&<Body>Orders are made of products, so Orders is hidden too.</Body>}
+ <Muted>Nothing is deleted. You can add it again at any time.</Muted>
+ <Row><Tap label="Hide it" tone="danger" disabled={busy} press={()=>void put(hiding.key,false)}/><Tap label="Keep it" disabled={busy} press={()=>hide(null)}/></Row></Card>}
+ <Card><Heading>In your menu</Heading>{!shown.length&&<Muted>No sections yet. Add one below.</Muted>}
+ {shown.map((s,i)=>naming?.key===s.key?<View key={s.key} style={{gap:10}}><Field label="Name in the menu" maxLength={30} editable={!busy} placeholder={usual(s.key)} value={naming.name} onChangeText={name=>rename({key:s.key,name})}/>
+ <Row><Tap label="Save name" tone="primary" disabled={busy} press={()=>void save(layout.sections.map(x=>x.key===s.key?{...x,name:naming.name.trim()||null}:x))}/><Tap label="Cancel" disabled={busy} press={()=>rename(null)}/></Row></View>:
+ <View key={s.key} style={{gap:2}}><View style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:52}}><Icon name={about[usual(s.key)][0]} tint={color.muted}/><View style={{flex:1,minWidth:0}}><Body raw>{called(s)}</Body>{!!s.name&&<Muted>{usual(s.key)}</Muted>}</View>
+ <IconTap icon="up" label={fill('Move * up',called(s))} disabled={busy||!i} press={()=>void move(s.key,-1)}/><IconTap icon="down" label={fill('Move * down',called(s))} disabled={busy||i===shown.length-1} press={()=>void move(s.key,1)}/></View>
+ <Row><Tap tone="quiet" label="Rename" hint={'Rename '+called(s)} disabled={busy} press={()=>rename({key:s.key,name:s.name??''})}/><Tap tone="quiet" label="Hide" hint={'Hide '+called(s)} disabled={busy} press={()=>void ask(s.key)}/></Row></View>)}</Card>
+ {list('Add a section',hidden.filter(fits))}
+ {list('From other businesses',hidden.filter(s=>!fits(s)))}
+ <Card><Heading>Still being built</Heading><Muted>These are not ready yet. They appear above as soon as they work.</Muted><Row>{[...pack?.coming??[],'Build your own section'].map(c=><Pill key={c} tone="warn" label={c}/>)}</Row></Card>
+ <Card><Heading>Type of business</Heading><Muted>Changing it only changes what is suggested. Your sections, leads and stages stay.</Muted>
+ <Choice label="Business" value={layout.category??''} options={[...layout.category?[]:[['',say('Choose one')] as [string,string]],...packs.map(p=>[p.id,say(p.name)] as [string,string])]} disabled={busy} pick={id=>void (id&&send('save_business',{business:id,variant:null}))}/>
+ {!!pack?.types.length&&<Choice label="Which kind?" value={layout.subtype??''} options={[['',say('Choose later')],...pack.types.map(t=>[t,say(t)] as [string,string])]} disabled={busy} pick={t=>void send('save_business',{business:pack.id,variant:t||null})}/>}</Card></>
+}
