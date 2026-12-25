@@ -108,7 +108,7 @@ See Lanes below and TASKS.md.
 
 ### Codex
 
-C1 site visits on feature/c1-visits, PR 77. Migration 076, calendar, hours, lead booking, chat details and Hindi are implemented. The six inherited failures are fixed. See TESTING.md for local evidence. Verify all four GitHub checks, especially the PostgreSQL host race, before merge. Keep migration 071 reserved for draft PR 69. Use 077 onward for later C1 work.
+C1 site visits merged in PR 77 at ec58c06. Flat bookings now on feature/c1-bookings. Migration 076, calendar, hours, lead booking, chat details and Hindi are implemented. The six inherited failures are fixed. See TESTING.md for local evidence. All four GitHub checks passed. Six concurrent PostgreSQL bookings for one host produced one winner. Keep migration 071 reserved for draft PR 69. Use 077 onward for later C1 work.
 
 D3 merged as PR 78 after all four checks. Practice access is local to the open screen. Live permissions remain unverified. D4 and D5 remain in TASKS.
 
