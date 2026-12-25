@@ -10,11 +10,11 @@ import {fill,say} from './say'
 import {Told} from './Shell'
 import {Body,Card,Choice,Field,Heading,IconTap,Muted,Pill,Row,Tap,color} from './ui'
 
-const use=z.object({products:z.number(),orders:z.number(),carts:z.number(),automations:z.number(),forms:z.number(),answers:z.boolean(),units:z.number().default(0),holds:z.number().default(0)})
+const use=z.object({products:z.number(),orders:z.number(),carts:z.number(),automations:z.number(),forms:z.number(),answers:z.boolean(),units:z.number().default(0),holds:z.number().default(0),visits:z.number().default(0),visit_automations:z.number().default(0)})
 type Use=z.infer<typeof use>
 // What the owner should know before a section leaves the menu.
 const warnings=(key:SectionKey,u:Use)=>[...key==='products'||key==='orders'?[u.orders&&fill('Orders not finished yet: *',String(u.orders)),u.carts&&fill('Carts still open: *',String(u.carts)),u.automations&&fill('Automations that wait for orders or carts: *',String(u.automations))]:[],
- key==='properties'&&u.units&&fill('Properties that will be hidden: *',String(u.units)),key==='properties'&&u.holds&&fill('Holds still running: *',String(u.holds)),key==='products'&&u.products&&fill('Products that will be hidden: *',String(u.products)),key==='ads'&&u.forms&&say('Your ad forms stay on, and their leads keep coming.'),key==='assistant'&&u.answers&&say('The assistant is still on. Turn it off first if you do not want it.')].filter(x=>!!x) as string[]
+ key==='properties'&&u.units&&fill('Properties that will be hidden: *',String(u.units)),key==='properties'&&u.holds&&fill('Holds still running: *',String(u.holds)),key==='visits'&&u.visits&&fill('Visits still planned: *',String(u.visits)),key==='visits'&&u.visit_automations&&fill('Automations that wait for visits: *',String(u.visit_automations)),key==='products'&&u.products&&fill('Products that will be hidden: *',String(u.products)),key==='ads'&&u.forms&&say('Your ad forms stay on, and their leads keep coming.'),key==='assistant'&&u.answers&&say('The assistant is still on. Turn it off first if you do not want it.')].filter(x=>!!x) as string[]
 export default function Sections({client,workspace,denied,layout,change}:Session & {denied:()=>void,layout:Layout,change:(next:Layout)=>void}){
  const {busy,problem,act}=useAction(denied),[naming,rename]=useState<{key:SectionKey,name:string}|null>(null),[hiding,hide]=useState<{key:SectionKey,use:Use}|null>(null)
  const pack=packOf(layout.category),shown=layout.sections.filter(s=>s.shown),hidden=layout.sections.filter(s=>!s.shown)

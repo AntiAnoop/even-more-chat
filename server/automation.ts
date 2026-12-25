@@ -9,6 +9,7 @@ export async function runAutomations(db:Db,limit=50){
  await db.query('select crm_fake.due_events()')
  await db.query('select crm_fake.schedule_events()')
  await db.query('select crm_fake.cart_events()')
+ await db.query('select crm_fake.visit_reminders()')
  const events:Record<string,number>={}
  for(let i=0;i<limit;i++){
    const {v}=(await db.query<{v:string|null}>('select crm_fake.next_event() v')).rows[0]
