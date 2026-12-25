@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C1 offers on `feature/c1-offers`, then the visit-to-booking report | New offer files, packs, pages, Access, Sections, ChatTools, visit-auto Hindi, demo samples | 080, 081 | 080: `section_list`, `section_use` |
+| Claude | C1 visit-to-booking report on `feature/c1-visit-report`, then C2 own sections | Reports, VisitReport, visit-auto Hindi | 081, 082 to 084 | 081: `end_visit` |
 
 ## Work that can proceed without accounts
 

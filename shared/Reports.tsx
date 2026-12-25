@@ -4,7 +4,9 @@ import {z} from 'zod'
 import {useLoad,type Session} from './data'
 import {endings} from './automation'
 import {DealReport} from './Deals'
+import VisitReport from './VisitReport'
 import {useBar} from './Shell'
+import {useLayout} from './layout'
 import {saveFile} from './files'
 import {toCsv} from './csv'
 import {Body,Card,Choice,Heading,Muted,Notice,Row,Tap,color} from './ui'
@@ -40,7 +42,7 @@ function Days({rows}:{rows:{day:string,n:number}[]}){
 }
 export default function Reports({client,workspace,role}:Session){
  const [days,choose]=useState(30),[round,again]=useState(0),[person,whose]=useState(''),[origin,from]=useState(''),[lost,fail]=useState(false)
- const list=useLoad(async()=>report.parse((await client.rpc('lead_report',{workspace,days,person:person||null,origin:origin||null}).throwOnError()).data),[workspace,days,person,origin].join('|'))
+ const {on}=useLayout(),list=useLoad(async()=>report.parse((await client.rpc('lead_report',{workspace,days,person:person||null,origin:origin||null}).throwOnError()).data),[workspace,days,person,origin].join('|'))
  const r=list.data,narrowed=!!person||!!origin
  const save=async(r:z.infer<typeof report>)=>{
    fail(false)
@@ -61,6 +63,7 @@ export default function Reports({client,workspace,role}:Session){
  <Card><Heading>New leads each day</Heading>{r.added?<Days key={days} rows={r.daily}/>:<Muted>No new leads in this period.</Muted>}</Card>
  <Card><Heading>All leads by stage, now</Heading><Bars rows={r.stages}/></Card>
  {!narrowed&&<DealReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('visits')&&<VisitReport client={client} workspace={workspace} days={days} round={round}/>}
  {!!r.sources.length&&<Card><Heading>New leads by source</Heading><Bars rows={r.sources.map(s=>({name:ours(s.name),n:s.n,note:s.won+' won'}))}/></Card>}
  {!!r.members?.length&&<Card><Heading>Team</Heading>{r.members.map(m=><View key={m.name} style={{gap:2}}><Body strong raw>{ours(m.name)}</Body><Muted>{`${m.leads} leads now · ${m.replies} replies · ${m.won} won from new leads`}</Muted></View>)}</Card>}
  {!!r.campaigns&&!!Object.keys(r.campaigns).length&&<Card><Heading>Campaign messages</Heading>{Object.entries(r.campaigns).map(([k,n])=><Body key={k}>{`${k==='cancelled'?sayAs('Cancelled','Cancelled state'):sends[k]??k}: ${n}`}</Body>)}<Muted>Delivered and read are shown on each campaign.</Muted></Card>}
