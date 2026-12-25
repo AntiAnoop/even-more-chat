@@ -8,7 +8,7 @@ insert into crm_fake.workspace_sections(tenant_id,key,shown,position) select t.i
 create table crm_fake.visit_settings(
  tenant_id uuid primary key references public.tenants(id), days integer[] not null check(cardinality(days) between 1 and 7 and days<@array[1,2,3,4,5,6,7]),
  opens integer not null check(opens between 0 and 1425 and opens%15=0), closes integer not null check(closes between 15 and 1440 and closes%15=0), minutes integer not null check(minutes in (15,30,45,60,90,120,180,240)),
- remind_hours integer not null check(remind_hours between 1 and 72), check(opens+minutes<=closes));
+ remind_hours integer not null check(remind_hours between 1 and 72), check(opens::bigint+minutes<=closes));
 create table crm_fake.visits(
  tenant_id uuid not null references public.tenants(id), id uuid not null, lead_id uuid not null,
  -- The project, when there is one. place keeps its name, also after the project was removed.
@@ -122,7 +122,8 @@ end $$;
 create function public.save_visit_setup(workspace uuid,days integer[],opens integer,closes integer,minutes integer,remind_hours integer) returns void language plpgsql security definer set search_path='' as $$
 begin
  perform public.require_lead_manager(workspace);
- if days is null or opens is null or closes is null or minutes is null or remind_hours is null or array_position(days,null) is not null or (select count(distinct d)<>count(*) from unnest(days) d) then raise invalid_parameter_value; end if;
+ if days is null or cardinality(days) not between 1 and 7 or array_ndims(days)<>1 then raise invalid_parameter_value; end if;
+ if opens is null or closes is null or minutes is null or remind_hours is null or array_position(days,null) is not null or (select count(distinct d)<>count(*) from unnest(days) d) then raise invalid_parameter_value; end if;
  insert into crm_fake.visit_settings as s values(workspace,(select array_agg(d order by d) from unnest(days) d),opens,closes,minutes,remind_hours)
  on conflict(tenant_id) do update set days=excluded.days,opens=excluded.opens,closes=excluded.closes,minutes=excluded.minutes,remind_hours=excluded.remind_hours;
 exception when check_violation then raise invalid_parameter_value;

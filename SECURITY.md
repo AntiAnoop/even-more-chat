@@ -40,3 +40,5 @@ One page for the owner, Claude and Codex. Update it in the same pull request as 
 6. Never commit keys, passwords, real names or real phone numbers. A leaked key is replaced, not only deleted.
 
 Found a weakness? Add it to KNOWN_ISSUES without a recipe for using it, and tell the owner.
+
+C1 · Visiting hours require a verified owner or manager. The test harness supplies valid integer arrays to authorization tests. Invalid arrays are rejected before expansion and the schedule constraint uses widened arithmetic to avoid integer overflow.

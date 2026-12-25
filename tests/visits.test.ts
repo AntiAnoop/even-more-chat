@@ -20,3 +20,18 @@ test('a visit is booked, moved, sent and ended, and one person is never in two p
  await call(owner,"end_visit($1,$2,1,'cancelled')",[w,id]);assert.equal((await call<unknown[]>(owner,'lead_visits($1,$2)',[w,lead])).length,2)
  await db.query('select crm_fake.visit_reminders()');await call(owner,'section_use($1)',[w])
 })
+
+test('only managers and owners may set valid visiting hours',async()=>{
+ const {db,call,workspace:w}=await demoDatabase()
+ try{
+   const {version}=await call<{version:number}>(owner,'workspace_setup($1)',[w])
+   await call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'visits',shown:true}])])
+   const save=(who:string,days:unknown,opens=540,minutes=60)=>call(who,'save_visit_setup($1,$2,$3,1080,$4,2)',[w,days,opens,minutes])
+   for(const who of [people.agent,people.analyst])await assert.rejects(save(who,[1,2]),{code:'42501'})
+   await save(people.manager,[3,1])
+   for(const value of [[],[null],[[1],[2]],[1,1],[0],[8]])await assert.rejects(save(owner,value),{code:'22023'})
+   await assert.rejects(save(owner,[1],2147483647),{code:'22023'})
+   await assert.rejects(save(owner,[1],540,2147483647),{code:'22023'})
+   assert.deepEqual((await call<{days:number[]}>(owner,'visit_setup($1)',[w])).days,[1,3])
+ }finally{await db.close()}
+})

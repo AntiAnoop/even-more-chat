@@ -121,7 +121,7 @@ Done on the branch:
 - The section, menu entry, lead page and chat menu are connected.
 
 Still to do, in this order:
-1. Six unit tests fail (244 of 250 pass). Five are in `tests/isolation.test.ts`: its generic attack lists do not know the `integer[]` value of `save_visit_setup` ("No odd values for integer[]", "invalid message format"). That is probably only the test's input, but it was not confirmed: prove that a stranger, a removed member and an analyst are refused. One is the sections test, which expects Products as the first missing section and now meets Site visits.
+1. Fixed all six failures. Visiting hours now reject malformed arrays and extreme time values. All 17 isolation, sections and visit tests passed. D3 is separately pushed as PR 78.
 2. `shared/Visits.tsx` is an empty page with a title. Build: week strip, visits of the day, Mine or Everyone, "say how it went" from `waiting`, move, cancel, and visiting hours for owner and manager.
 3. `shared/LeadVisits.tsx` and `shared/SendVisit.tsx` return nothing. Build the lead card and the chat panel (`chat_buyer` finds the chat's lead, `send_visit` sends the details). Use `VisitTime`.
 4. Hindi in `shared/hindi-visits.ts` and `shared/hindi-visit-lead.ts`, both empty.
