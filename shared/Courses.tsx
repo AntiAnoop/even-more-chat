@@ -33,7 +33,7 @@ export default function Courses({client,workspace,role,denied}:Session & {denied
 function OneBatch({batch:b,today,edit}:{batch:Batch,today:string,edit?:()=>void}){
  const d=b.details,over=closed(b,today)
  return <><Row between><Body raw>{b.name}</Body><Pill label={over?'Closed for joining':'Open for joining'} tone={over?'bad':'good'}/></Row>
- <Muted raw>{[d.starts_on&&fill('Starts *',dayOf(d.starts_on)),d.timing,d.seats&&fill('* seats',String(d.seats)),d.last_on&&fill('Apply by *',dayOf(d.last_on))].filter(Boolean).join(' · ')||say('No dates yet')}</Muted>
+ <Muted raw>{[d.starts_on&&fill('Starts *',dayOf(d.starts_on)),d.timing,d.seats&&fill('Seats left: * of *',String(Math.max(0,d.seats-b.taken)),String(d.seats)),d.last_on&&fill('Apply by *',dayOf(d.last_on))].filter(Boolean).join(' · ')||say('No dates yet')}</Muted>
  {edit&&<Row><Tap tone="quiet" label="Edit batch" hint={'Edit batch '+b.name} press={edit}/></Row>}</>
 }
 function Remove({client,workspace,denied,item,done,what}:Scope & {item:{id:string,version:number},done:()=>void,what:'course'|'batch'}){

@@ -142,4 +142,6 @@ C2 own sections · PR 84, migration 082. Definitions and values are JSON checked
 
 C2 own-section automations · PR 85, migration 083, trigger `own` in `shared/automation.ts`. An event is kept per step; the sender checks again that the entry is still on it.
 
-C3 courses · Migration 084, `shared/Courses.tsx`, `shared/SendCourse.tsx`. Courses and batches reuse the catalogue table of properties. A sent course leaves out batches that closed.
+C3 courses · PR 86, migration 084, `shared/Courses.tsx`, `shared/SendCourse.tsx`. Courses and batches reuse the catalogue table of properties. A sent course leaves out batches that closed.
+
+C3 applications · Migration 085, `shared/Applications.tsx`. The last seat is given once, also when two people press at the same moment. Erasing a lead deletes its applications, joining moves them, the export names them.

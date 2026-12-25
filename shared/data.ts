@@ -37,6 +37,9 @@ export function useAction(denied:()=>void){
        code==='23505'?words.same??'Two items have the same name. Use different names.':
        code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
        code==='IT001'?'Something here is on hold, booked or sold. Open it again first.':
+       code==='AP001'?'This batch is full. Choose another batch, or add seats to it.':
+       code==='AP002'?'Students have applied here, so it cannot be deleted.':
+       code==='AP003'?'This student already has an application for this course.':
        code==='CS001'?'Another section already has this name.':
        code==='CS002'?'There are still entries in this section. Hide it instead.':
        code==='SC001'?'This section is hidden. The owner can add it again under Sections in More.':
