@@ -17,6 +17,7 @@ import Reports from './Reports'
 import ApiKeys from './ApiKeys'
 import Ads from './Ads'
 import Products from './Products'
+import Properties from './Properties'
 import Orders from './Orders'
 import Assistant from './Assistant'
 import Webhooks from './Webhooks'
@@ -34,7 +35,7 @@ import NoticesPage,{useNotices} from './Notices'
 import {Avatar,Badge,Empty,Heading,Item,Muted,color} from './ui'
 
 type Props=Session & {name:string,paused:boolean,without:string[],layout:Layout,relayout:(next:Layout)=>void,page:string,go:(page:string)=>void,busy:boolean,refresh:()=>void,invites:React.ReactNode,account:React.ReactNode}
-const extras:Record<string,string[]>={owner:['Sections','Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Meta ads','AI assistant','Products','Orders','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','AI assistant','Products','Orders','Import and export'],agent:['Home','Notifications','Reports','Products','Orders','Import and export'],analyst:['Home','Notifications','Reports']}
+const extras:Record<string,string[]>={owner:['Sections','Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','Meta ads','AI assistant','Properties','Products','Orders','Team','Pipeline and fields','Duplicate leads','Import and export','API keys','Webhooks','Usage','History','Data and closing'],manager:['Home','Notifications','Reports','Campaigns','Templates','Saved replies','Automations','AI assistant','Properties','Products','Orders','Import and export'],agent:['Home','Notifications','Reports','Properties','Products','Orders','Import and export'],analyst:['Home','Notifications','Reports']}
 // The menu in groups. The sections of the business come first, in the owner's order. A role sees only its own pages, and empty groups disappear.
 const groups:[string,string[]][]=[['',['Home','Notifications','Reports']],['Messages',['Campaigns','Templates','Saved replies','Automations']],['Leads',['Pipeline and fields','Duplicate leads','Import and export']],['Workspace',['Team','Usage','History','Data and closing']],['Connections',['API keys','Webhooks']]]
 export default function Access({client,workspace,role,name,paused,without,layout,relayout,page,go,busy,refresh,invites,account}:Props){
@@ -61,6 +62,7 @@ export default function Access({client,workspace,role,name,paused,without,layout
  current==='API keys'?<ApiKeys {...session} denied={refresh}/>:
  current==='AI assistant'?<Assistant {...session} denied={refresh}/>:
  current==='Products'?<Products {...session} denied={refresh}/>:
+ current==='Properties'?<Properties {...session} denied={refresh}/>:
  current==='Orders'?<Orders {...session} denied={refresh}/>:
  current==='Meta ads'?<Ads {...session} denied={refresh}/>:
  current==='Webhooks'?<Webhooks {...session} denied={refresh}/>:

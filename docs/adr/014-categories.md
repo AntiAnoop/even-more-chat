@@ -86,6 +86,16 @@ Done when a new real-estate workspace shows no Products or Orders on web and And
 - `start_business` runs before a new owner has two-step sign-in, so it must not call anything that asks for it, such as `save_fields`. The demo always counts as two-step and hides this. `tests/sections.test.ts` checks it.
 - Orders need Products. Meta ads and AI assistant can leave the menu, but their settings and incoming leads are not touched.
 
+### Built in step 1: the catalogue (migration 074)
+
+- `crm_fake.items` holds unique things: project, tower, unit. A course, doctor or room becomes another `kind` with its own `section_open` rule. Common columns are name, price in paise and position; what only one kind has is in `details`, checked by the functions.
+- `crm_fake.item_claims` says who has a thing. The row without `ended_at` is its state (hold, booked, sold), and none means available. A unique index allows one such row for each thing. A hold past `until` counts as available at once; `crm_fake.end_holds`, called by `tidy`, closes it and writes to the lead.
+- `mark_unit` is the only way to change a state. It locks leads, then the item, then the claim. Agents hold and book for leads they may see; owners and managers also sell and open again.
+- Another team's lead is never named: `crm_fake.unit_row` asks `visible_lead`. Erasing a person opens a hold and takes the name off a booked or sold flat. Merging moves both.
+- `add_units` leaves a flat that is already there alone, so a retry and adding floors later are the same call.
+- New sections are hidden for a workspace without a category, so an old app gets nothing by surprise.
+- Known gaps: brochures are links, not files; projects without a lead are not in the workspace download, as with products; no price change for many flats at once.
+
 ## Alternatives and tradeoffs
 
 - **Separate product per category:** deepest freedom, but every fix is made many times. Rejected.

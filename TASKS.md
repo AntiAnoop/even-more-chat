@@ -17,8 +17,9 @@ Through [PR 66](https://github.com/AntiAnoop/whatsapp-crm/pull/66), practice acc
 | 5 | D3 · Practice onboarding and integrations (K-003, K-045) | Ready | Exercise fake connection, permission denial, revocation, reconnection, ad and shop replay with duplicate IDs. No external traffic |
 | 6 | D4 · Improve practice assistant (K-042 to K-044) | Ready | Compare against recorded question sets, test urgent handoff, bound PDF processing and check no unsafe auto-replies |
 | 7 | D5 · Finish practice UX (K-018, K-023, K-030, K-031) | Ready | Exercise interrupted edits, version compatibility and scheduling limits. Document Hindi review needs and remaining device checks |
-| Now | C0 · Categories and sections | Claude · feature/c0-sections. Built and tested local, waiting for GitHub checks and the owner's look. See [CATEGORIES](docs/CATEGORIES.md) and [ADR 014](docs/adr/014-categories.md) | Category saved, menu follows it, + page, existing workspaces keep everything, hidden sections refuse new records on the server |
-| After C0 | C1 to C6 · Real estate, own sections, education, D2C, clinics and salon, the rest | Not started. One at a time, in this order | Each category works end to end with made-up data and is shown to the owner |
+| Now | C0 · Categories and sections | Passed PR 74. See [CATEGORIES](docs/CATEGORIES.md) and [ADR 014](docs/adr/014-categories.md) | Category saved, menu follows it, + page, existing workspaces keep everything, hidden sections refuse new records on the server |
+| Now | C1 · Real estate | Claude · feature/c1-properties. Properties (projects, towers, flats, holds) built and tested local. Next: site visits, bookings, payments in practice, offers, brochure files and the visit-to-booking report | Works end to end with made-up data on phone and computer, in both languages, and is shown to the owner piece by piece |
+| After C1 | C2 to C6 · Own sections, education, D2C, clinics and salon, the rest | Not started. One at a time, in this order | Each category works end to end with made-up data and is shown to the owner |
 
 ## External gates
 
