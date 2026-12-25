@@ -126,7 +126,7 @@ Still to do, in this order:
 3. `shared/LeadVisits.tsx` and `shared/SendVisit.tsx` return nothing. Build the lead card and the chat panel (`chat_buyer` finds the chat's lead, `send_visit` sends the details). Use `VisitTime`.
 4. Hindi in `shared/hindi-visits.ts` and `shared/hindi-visit-lead.ts`, both empty.
 5. Tests: attack tests for all four roles and another workspace, merge, erase, export, closing, time zones with daylight saving; reminders once and only in time; a moved visit stops the old message; race tests in `tests/at-once.mjs`; browser tests `demo-visits.mjs` and `demo-visit-booking.mjs`; then `demo-sections`, `demo-hindi-words` and the rest.
-6. Update CHANGELOG, SECURITY, PROGRESS, ROADMAP and BUILD_LOG (it has no rows yet for PR 73 to 76). Show the owner, then start flat bookings, then payments (docs/adr/015-payments.md, practice mode only).
+6. Update CHANGELOG, SECURITY, PROGRESS, ROADMAP and BUILD_LOG. Show the owner, then start flat bookings, then payments (docs/adr/015-payments.md, practice mode only).
 
 Migrations 077 to 094 are free. 071 belongs to PR 69. Later tasks besides C1: D3, D4, D5 in TASKS.
 

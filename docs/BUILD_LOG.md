@@ -91,6 +91,7 @@ The source database survives in these tests. Its accepted attempt IDs, erasure r
 | 73 | Practice volume | A simulator on the Usage page and a separate measurement of the queue with five workspaces |
 | 74 | Kinds of business and sections (C0) | Migration 073. 12 kinds and Start blank are data in `shared/packs.ts`. The menu follows the saved sections, and a hidden section refuses new records in the database |
 | 75 | Properties for real estate (C1, first part) | Migration 074. Unique things are `items`, who has them is `item_claims`, and an index allows one buyer for each flat. Holds end by themselves |
+| 76 | Name, logo and shared notes | Even more Chat everywhere through `shared/brand.ts`, bright green logo from `brand/`, SECURITY.md, this log, and rules for two tools working at once (ADR 016) |
 
 GitHub's sign-up test caught that a new owner could not create a first workspace in 74, fixed before merging. Screenshots caught plots without a price shown as ₹1,000 Cr in 75.
 
