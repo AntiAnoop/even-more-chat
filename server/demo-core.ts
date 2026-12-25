@@ -202,6 +202,10 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
        await call(owner,'save_pay_setup($1,null,$2,$3,true)',[w,name,'greenpark@practice']);await call(owner,'add_dues($1,$2,null,$3)',[w,lead,JSON.stringify(plan)])
        for(const [n,amount,ref] of [[0,91000000,'512345678901'],[1,40000000,'512345678902']] as const)await call(owner,"record_payment($1,$2,$3,$4,'upi',$5,$6,false)",[w,randomUUID(),plan[n].id,amount,ref,day(-3)])
      }
+     if(pack.starts.includes('offers')){
+       const day=(n:number)=>addDays(dayIn('Asia/Kolkata'),n)
+       for(const [title,details,from,to,at] of [['New Year offer','No floor rise charge on 2 BHK flats.\nModular kitchen included.',0,14,project],['Launch offer: Phase 2','Special price for the first 20 bookings.',20,50,null]] as const)await call(owner,'save_offer($1,$2,null,$3,$4,$5,$6,$7)',[w,randomUUID(),title,details,day(from),day(to),at])
+     }
      // Tomorrow or later, at times that are free.
      if(pack.starts.includes('visits'))for(const [days,n,name,at,place,note] of [[1,2,'Arjun Example',project,null,'Wants to see a 2 BHK'],[2,6,'Neha Example',null,'Our office',''],[4,0,'Arjun Example',null,'Sample flat, Baner','']] as const){
        const lead=await who(name),host=(await call<{id:string}[]>(owner,'visit_hosts($1,$2)',[w,lead]))[0].id,times=await call<(string|Date)[]>(owner,'visit_slots($1,$2,$3,$4,null)',[w,lead,host,addDays(dayIn('Asia/Kolkata'),days)])

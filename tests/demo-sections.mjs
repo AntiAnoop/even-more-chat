@@ -9,7 +9,7 @@ await withDemo(async({demo,people,open,enter,shot})=>{
  // Properties come first here, so the new order shows in which button comes first on the page.
  const above=(a,b)=>page.waitForFunction(([a,b])=>{const at=n=>[...document.querySelectorAll('button,[role=button]')].findIndex(e=>e.getAttribute('aria-label')===`Move ${n} up`);return at(a)>=0&&at(a)<at(b)},[a,b])
  // Real estate has no shop.
- await make('Green Homes','Real estate','Builder');await see('Inquiry → Qualified → Visit planned → Visited → Negotiation → Booked → Lost');await see('Starts with: Properties, Site visits, Payments');await page.getByText('Still being built: Offers',{exact:false}).waitFor();await fits();await shot(page,'sections-1-create')
+ await make('Green Homes','Real estate','Builder');await see('Inquiry → Qualified → Visit planned → Visited → Negotiation → Booked → Lost');await see('Starts with: Properties, Site visits, Payments, Offers');await fits();await shot(page,'sections-1-create')
  await click('Create demo workspace');await page.getByText('No conversations yet').waitFor();await click('More');await button('Sections').waitFor();await button('Properties').waitFor();await button('Site visits').waitFor()
  assert.equal(await button('Products').count(),0);assert.equal(await button('Orders').count(),0);await fits();await shot(page,'sections-2-menu')
  await click('Templates');await button('Start from Site visit invite').waitFor();assert.equal(await button('Start from Cart reminder').count(),0);await click('More examples');await button('Start from Cart reminder').waitFor();await click('Back to More')
