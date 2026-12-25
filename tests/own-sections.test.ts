@@ -64,6 +64,9 @@ test('erasing a lead takes its entries, joining passes them on, and the export n
   await put(owner,randomUUID(),null,mira,'Mixer claim',{[cost.id]:100});await put(owner,randomUUID(),null,arjun,'Fan claim')
   const file=(await call<{lead:{id:string},own_sections:{section:string,title:string,step:string,details:object}[]}[]>(owner,'export_workspace($1,null)',[w])).find(f=>f.lead.id===mira)!.own_sections[0]
   assert.deepEqual([file.section,file.title,file.step,file.details],['Warranty claims','Mixer claim','New',{Cost:100}])
+  const [keep,copy]=[randomUUID(),randomUUID()];for(const [id,name] of [[keep,'Tara Example'],[copy,'Tara Copy']])await call(owner,'capture_lead($1,$2,$3,$4,null,null)',[w,id,name,'+919811110099'])
+  await put(owner,randomUUID(),null,copy,'Iron claim');await call(owner,'merge_leads($1,$2,$3)',[w,keep,JSON.stringify({[keep]:await version(keep),[copy]:await version(copy)})])
+  assert.deepEqual((await call<Row[]>(owner,'lead_records($1,$2)',[w,keep])).map(r=>r.title),['Iron claim']);await call(owner,'erase_lead($1,$2,$3)',[w,keep,await version(keep)])
   await call(owner,'erase_lead($1,$2,$3)',[w,mira,await version(mira)]);assert.deepEqual((await list(owner)).records.map(r=>r.title),['Fan claim'])
  }finally{await db.close()}
 })

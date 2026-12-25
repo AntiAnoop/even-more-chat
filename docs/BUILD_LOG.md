@@ -136,4 +136,6 @@ C1 payment reminders · PR 81, migration 079. Events `soon`, `today`, `overdue`,
 
 C1 offers · PR 82, migration 080, `shared/offer.ts`, `shared/Offers.tsx`, `shared/SendOffer.tsx`. The database checks the dates again when an offer is sent.
 
-C1 visit-to-booking report · Migration 081, `shared/VisitReport.tsx`. Each person counts once; a booking counts only after the visit, in the same project, while it stands.
+C1 visit-to-booking report · PR 83, migration 081, `shared/VisitReport.tsx`. Each person counts once; a booking counts only after the visit, in the same project, while it stands.
+
+C2 own sections · Migration 082. Definitions and values are JSON checked by the database on every save. Erasing a lead deletes its entries, joining moves them, the export names them.

@@ -29,7 +29,9 @@ import WorkspaceData from './WorkspaceData'
 import Home from './Home'
 import Team,{History} from './Team'
 import Usage from './Usage'
-import {about} from './pages'
+import {about as pages} from './pages'
+import OwnPage from './OwnPage'
+import {iconOf,ownPage} from './own'
 import Sections from './Sections'
 import {LayoutProvider,type Layout} from './layout'
 import {keyOf,sections} from './packs'
@@ -45,8 +47,10 @@ export default function Access({client,workspace,role,name,paused,without,layout
  const [open,choose]=useState(''),[lead,view]=useState(''),[chat,talk]=useState(''),[unread,tell]=useState(0),[solo,full]=useState(false)
  const show=useCallback((id:string)=>{choose(id);talk('')},[])
  const shown=layout.sections.filter(s=>s.shown).map(s=>sections[s.key].page)
- const extra=(extras[role]??[]).filter(e=>!without.includes(e)&&(!keyOf(e)||shown.includes(e)))
- const business=layout.sections.map(s=>sections[s.key].page),named=(e:string)=>layout.sections.find(s=>s.key===keyOf(e))?.name
+ const own=role==='analyst'?[]:layout.own.filter(s=>s.shown),ownOf=(e:string)=>own.find(s=>ownPage(s.id)===e)
+ const about:typeof pages={...pages,...Object.fromEntries(own.map(s=>[ownPage(s.id),[iconOf(s.icon),'Your own section']]))}
+ const extra=[...own.map(s=>ownPage(s.id)),...extras[role]??[]].filter(e=>!without.includes(e)&&(!keyOf(e)||shown.includes(e)))
+ const business=[...layout.sections.map(s=>sections[s.key].page),...own.map(s=>ownPage(s.id))],named=(e:string)=>ownOf(e)?.name??layout.sections.find(s=>s.key===keyOf(e))?.name
  const tabs=role==='analyst'?['Leads','Tasks','More']:['Chats','Leads','Tasks','More']
  const allowed=[...tabs,...extra]
  const current=allowed.includes(page)?page:tabs[0],inner=extra.includes(current)
@@ -54,7 +58,8 @@ export default function Access({client,workspace,role,name,paused,without,layout
  const title=(e:string)=>named(e)??(e==='Import and export'&&role!=='owner'?'Export':e)
  const move=(tab:string)=>leaving(()=>{show('');view('');go(tab)}),place=useRef(0),wide=useWide()
  useBack(current!==tabs[0]&&(()=>move(tabs[0])),true)
- const body=current==='Sections'?<Sections {...session} denied={refresh} layout={layout} change={relayout}/>:current==='Home'?<Home {...session} go={move}/>:current==='Notifications'?<NoticesPage {...news} go={move} lead={id=>{view(id);go('Leads')}}/>:current==='Pipeline and fields'?<Setup {...session} denied={refresh}/>:
+ const mine=ownOf(current)
+ const body=mine?<OwnPage key={mine.id} {...session} denied={refresh} section={mine}/>:current==='Sections'?<Sections {...session} denied={refresh} layout={layout} change={relayout}/>:current==='Home'?<Home {...session} go={move}/>:current==='Notifications'?<NoticesPage {...news} go={move} lead={id=>{view(id);go('Leads')}}/>:current==='Pipeline and fields'?<Setup {...session} denied={refresh}/>:
  current==='Team'?<Team {...session} denied={refresh} invites={invites}/>:
  current==='Import and export'?<Transfer {...session} denied={refresh}/>:
  current==='Templates'?<Templates {...session} denied={refresh}/>:

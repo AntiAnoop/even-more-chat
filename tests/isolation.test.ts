@@ -27,6 +27,7 @@ async function setup(){
  await call(owner,'save_sections($1,$2,$3)',[w,(await call<{version:number}>(owner,'workspace_setup($1)',[w])).version,JSON.stringify([{key:'properties',shown:true},{key:'payments',shown:true},{key:'offers',shown:true}])])
  await call(owner,"save_project($1,$2,null,'Private project','Private area',null,null,'https://example.com/private.pdf',null)",[w,project]);await call(owner,"add_units($1,$2,'A',1,2,'[{\"type\":\"2 BHK\",\"price\":100}]',0)",[w,project])
  const unit=await one('select '+flat+' v');await call(agent,"mark_unit($1,$2,0,'hold',$3,5)",[w,unit,lead])
+ const section=randomUUID(),record=randomUUID();await call(owner,"save_own_section($1,$2,null,'Private section','note','[]','[]',false)",[w,section]);await call(owner,"save_record($1,$2,$3,null,$4,'Private entry',null,'{}')",[w,section,record,lead])
  const owed=randomUUID(),got=randomUUID();await call(owner,"save_pay_setup($1,null,'Private payee','private@practice',true)",[w]);await call(owner,'add_dues($1,$2,null,$3)',[w,lead,JSON.stringify([{id:owed,title:'Private due',amount:100000,due_on:'2099-01-05'}])])
  await call(owner,"record_payment($1,$2,$3,50000,'upi','PRIVATEREF','2026-01-05',false)",[w,got,owed]);const {id:asking}=await call<{id:string}>(owner,'ask_payment($1,$2)',[w,owed])
  const deal=randomUUID();await call(owner,"save_offer($1,$2,null,'Private offer','Private terms','2026-01-01','2099-01-05',$3)",[w,deal,project])
@@ -44,6 +45,8 @@ async function setup(){
   from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.prorettype<>'trigger'::regtype and has_function_privilege('authenticated',p.oid,'execute') order by 1`)).rows.filter(f=>!own.includes(f.name))
  // The same argument name means something else in these.
  const special:Record<string,unknown>={
+  ...Object.fromEntries(['save_own_section','show_own_section','delete_own_section','own_records','save_record'].map(f=>[f+'.section',section])),...Object.fromEntries(['save_record','delete_record'].map(f=>[f+'.record',record])),
+  'save_own_section.icon':'note','save_own_section.steps':[],'save_own_section.private':false,'save_record.details':{},'save_record.title':'Taken over','own_records.skip':0,
   ...Object.fromEntries(['change_due','cancel_due','record_payment','add_refund','ask_payment','claim_payment'].map(f=>[f+'.due',owed])),'record_payment.entry':randomUUID(),'undo_payment.entry':got,'record_payment.amount':100,'add_refund.amount':100,'change_due.amount':100000,
   'add_dues.deal':null,'add_dues.plan':[{id:randomUUID(),title:'Taken over',amount:100,due_on:'2099-01-05'}],
   'save_visit_setup.days':[1,2,3,4,5],'save_visit_setup.opens':540,'save_visit_setup.closes':1020,'save_visit_setup.minutes':60,'save_visit_setup.remind_hours':2,
@@ -139,7 +142,7 @@ test('the same calls do change things for the owner, so the refusals above mean 
 test('broken and hostile input is refused in a clean way',async()=>{
  const {db,ids,as,w,fns,real,special,print}=await setup()
  // Refusals a person can get. 23514 is a rule on the table itself. Anything else is a mistake inside a function.
- const clean=['42501','22023','23514','P0001','55000','55006','IT001','PY001','PY002','PY003'],odd:Record<string,unknown[]>={
+ const clean=['42501','22023','23514','P0001','55000','55006','IT001','PY001','PY002','PY003','CS001','CS002'],odd:Record<string,unknown[]>={
   text:[null,'',' ',"' or 1=1; select 1; --",'%_\\','x'.repeat(20000),'\u202e\u0007','{{name}} {{other}}'],uuid:[null,randomUUID()],integer:[null,-1,0,2147483647],bigint:[null,-1,'9223372036854775807'],boolean:[null],
   jsonb:[null,'null','[]','{}','"text"','7','[null]','[[]]','[7]','{"a":null}','{"trigger":null,"steps":{}}','{"steps":[null]}','{"name":7}','{"name":{"from":7}}','[{"label":null,"text":{}}]','[{"name":{},"phone":[]}]'],
   'integer[]':[null,[],[null],[0],[8],[1,1],[-1,2147483647],[[1],[2]]],

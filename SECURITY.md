@@ -54,3 +54,5 @@ During final deletion only, release_claims and release_places let delete_closed 
 Migration 078 · Practice payments. No money moves and no real UPI ID can be saved: the database accepts only `@practice`. Entries are append-only and a bank reference counts once. Recording needs owner, manager or an agent with the right; refunds need owner or manager; every read asks `visible_lead`. Erasing a person also erases their payments. Whether records must be kept longer needs legal advice before launch.
 
 Migration 079 and 080 · Reminders and offers send only through the existing template and reply paths, so consent, STOP, the 24-hour window and limits apply. Only owners and managers write offers; analysts and other workspaces are refused. The repository is public since 25 December 2026: treat every push as published.
+
+Migration 082 · Own sections: only the owner defines them, analysts have no access, a private section is refused to agents on the server and leaves nothing in the lead's history. No formulas and no code from users.
