@@ -10,6 +10,8 @@ export const visitRow=z.object({id:z.uuid(),version:z.number(),lead_id:z.uuid(),
  service:z.string().nullish(),service_id:z.uuid().nullish(),fee:z.number().nullish(),again:z.boolean().default(false),
  // The day they should come back (101_come_back.sql).
  back_on:z.string().nullish(),
+ // Instead of the map (122_before.sql).
+ video:z.string().nullish(),
  // Its payment, and whether one can be asked for (103_care_money.sql).
  due:dueRow.nullish(),can_ask:z.boolean().default(false)})
 export type Visit=z.infer<typeof visitRow>

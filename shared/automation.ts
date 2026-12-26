@@ -34,12 +34,14 @@ export const stepNames:Record<Step['type'],string>={message:'Send message',templ
 export const endings:Record<string,string>={ready:'Starting',waiting:'Waiting',asking:'Waiting for an answer',done:'Finished',handed_off:'Handed to a person',stopped:'Stopped'}
 export const reasons:Record<string,string>={human_replied:'A person replied',turned_off:'The automation was turned off',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',no_times:'No free time to offer',access_changed:'The author lost access',workspace_closed:'Workspace was closed',workspace_restricted:'Sending was paused for this workspace',
  no_lead:'Not linked to a lead',no_phone:'No phone number',no_consent:'No marketing permission recorded',template_unavailable:'Template is no longer approved',template_changed:'Template changed after publishing',
- missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat',bought:'The customer bought',cart_emptied:'The cart was emptied',order_cancelled:'The order was cancelled',order_returned:'The order was returned',return_changed:'The return moved on',coupon_over:'The coupon ended or does not fit this cart',visit_changed:'The visit was changed',payment_changed:'The payment was made or changed',entry_changed:'The entry was moved or changed',application_changed:'The application moved on or changed',came_back:'The customer came back, or returned the goods',membership_changed:'The membership was renewed or changed'}
+ missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat',bought:'The customer bought',cart_emptied:'The cart was emptied',order_cancelled:'The order was cancelled',order_returned:'The order was returned',return_changed:'The return moved on',coupon_over:'The coupon ended or does not fit this cart',visit_changed:'The visit was changed',payment_changed:'The payment was made or changed',entry_changed:'The entry was moved or changed',application_changed:'The application moved on or changed',came_back:'The customer came back, or returned the goods',membership_changed:'The membership was renewed or changed',booking_changed:'The booking was changed or cancelled'}
 export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='template'?{id,type,template:'',mapping:{}}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
  type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:type==='assign'?{id,type,agent:'least',free:true}:type==='booking'?{id,type,lang:'en'}:{id,type}
 // IDs are kept when steps move, so jumps keep pointing at the same step.
 export const stepId=(steps:Step[])=>{let n=steps.length+1;while(steps.some(s=>s.id==='s'+n))n++;return 's'+n}
 const targets=(s:Step)=>s.type==='ask'?s.options.map(o=>o.go):s.type==='condition'?[s.yes,s.no]:s.type==='handoff'?[]:[s.go??'next']
+// Which words a message can use. Of the timed starts only this one speaks of a booking.
+export const startOf=(t:Graph['trigger']):string=>t.type==='later'&&t.status==='before'?'before':t.type
 export function problems(g:Graph,approved:Template[]=[]){
  const found:string[]=[],seen=reached(g.steps)
  if(!g.steps.length)found.push('Add at least one step.')
@@ -47,9 +49,9 @@ export function problems(g:Graph,approved:Template[]=[]){
  if(g.trigger.type==='tag'&&!g.trigger.tag?.trim())found.push('Write the tag that starts this.')
  if(g.trigger.type==='own'&&!g.trigger.section)found.push('Choose the section that starts this.')
  if(g.trigger.type==='later'){
-   const {status,wait=-1,field}=g.trigger
+   const {status,wait=-1,field}=g.trigger,early=status==='date'||status==='before'
    if(status==='date'&&!field)found.push('Choose the date that starts this.')
-   if(!(wait>=(status==='date'?0:1)&&wait<=(status==='date'?60:730)))found.push(status==='date'?'Write a number of days from 0 to 60.':'Write a number of days from 1 to 730.')
+   if(!(wait>=(early?0:1)&&wait<=(early?60:730)))found.push(early?'Write a number of days from 0 to 60.':'Write a number of days from 1 to 730.')
  }
  if(g.trigger.type==='schedule'&&!g.trigger.days?.length)found.push('Choose at least one day.')
  g.steps.forEach((s,i)=>{
@@ -59,7 +61,7 @@ export function problems(g:Graph,approved:Template[]=[]){
    if(s.type==='template'){
      const t=approved.find(x=>x.id===s.template)
      if(!t)say('choose an approved template.')
-     else if(t.variables.some(v=>{const r=s.mapping[v];return !r||r.from==='text'&&!r.text.trim()||r.from==='order'&&!orderParts[g.trigger.type]?.some(p=>p[0]===r.part)&&!(g.trigger.type==='cart'&&/^coupon:[0-9a-f-]{36}$/.test(r.part))&&!(g.trigger.type==='own'&&/^[0-9a-f-]{36}$/.test(r.part))}))say('choose what fills each part of the template.')
+     else if(t.variables.some(v=>{const r=s.mapping[v];return !r||r.from==='text'&&!r.text.trim()||r.from==='order'&&!orderParts[startOf(g.trigger)]?.some(p=>p[0]===r.part)&&!(g.trigger.type==='cart'&&/^coupon:[0-9a-f-]{36}$/.test(r.part))&&!(g.trigger.type==='own'&&/^[0-9a-f-]{36}$/.test(r.part))}))say('choose what fills each part of the template.')
    }
    if(s.type==='ask'){
      const labels=s.options.map(o=>o.label.trim().toLowerCase())
@@ -109,8 +111,9 @@ export const shopRecipes:typeof recipes={
  'Tell when the refund is sent':{name:'Refund sent',graph:{trigger:{type:'order',status:'return_refunded'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 // The section is filled in when it is opened.
 export const ownRecipes:typeof recipes={'Tell the customer about a new step':{name:'Step update',graph:{trigger:{type:'own'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
-export const laterStarts=[['after','After a purchase or visit'],['quiet','They have not come back'],['date','Every year on a date']] as const
+export const laterStarts=[['before','Before a booking'],['after','After a purchase or visit'],['quiet','They have not come back'],['date','Every year on a date']] as const
 export const laterRecipes:typeof recipes={
+ 'Booking reminder':{name:'Booking reminder',graph:{trigger:{type:'later',status:'before',wait:1},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'Ask for a review':{name:'Review request',graph:{trigger:{type:'later',status:'after',wait:3},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'Buy again':{name:'Buy again',graph:{trigger:{type:'later',status:'quiet',wait:30},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'We miss you':{name:'We miss you',graph:{trigger:{type:'later',status:'quiet',wait:60},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},

@@ -218,4 +218,6 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + waiting list, queue number and running late · PR 122, migration 120. Numbers are given with the doctor's row locked. Also fixed: a closed workspace with an appointment for a service was never deleted after 30 days, because clearing the link counted as a change.
 
-+ class timetable with seats · Migration 121. Weekly classes in Memberships. A change that would take booked people away is refused (CL001), a full class too (CL002).
++ class timetable with seats · PR 123, migration 121. Weekly classes in Memberships. A change that would take booked people away is refused (CL001), a full class too (CL002).
+
++ reminders before a booking, and video visits · Migration 122. A fourth timed start, read from one view of everything planned; the message can name what, day, time and place. A video link takes the place of the map.
