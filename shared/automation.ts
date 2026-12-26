@@ -105,6 +105,7 @@ export const shopRecipes:typeof recipes={
 // The section is filled in when it is opened.
 export const ownRecipes:typeof recipes={'Tell the customer about a new step':{name:'Step update',graph:{trigger:{type:'own'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 export const membershipRecipes:typeof recipes={
+ 'Remind before a policy ends':{name:'Policy reminder',graph:{trigger:{type:'membership',status:'month'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'Remind before a membership ends':{name:'Membership reminder',graph:{trigger:{type:'membership',status:'soon'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 export const applicationRecipes:typeof recipes={
  'Remind about missing papers':{name:'Missing papers',graph:{trigger:{type:'application',status:'papers'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},

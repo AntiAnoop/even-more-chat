@@ -526,3 +526,9 @@ test('the last table goes to one party, also when the owner takes a table away',
  const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(won.length*2,i=>i%2?db.call(owner,"move_table_booking($1,$2,0,'cancelled')",[w,ids[won[i>>1]]]):save(won[i>>1],1-won[i>>1]%2,0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','TB001'].includes(x.code)),[],JSON.stringify(moved))
  for(const kind of kinds)assert.ok(await db.one("select coalesce(sum(count),0)::int v from crm_fake.table_bookings where kind_id=$1 and state='planned'",[kind])<=3)
 })
+test('applications get one number each, and one change wins when several people press at once',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),ids=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'filings',shown:true}])])
+ for(let n=0;n<4;n++)who.push(await lead(db,'Borrower '+n,'+9198446000'+(10+n),agent))
+ const all=await together(12,n=>db.call(owner,"save_filing($1,$2,null,$3,'Loan',100,'[\"Slips\"]','')",[w,ids[n],who[n%4]]));assert.equal(wins(all),12,JSON.stringify(all));assert.deepEqual((await db.query('select number::int from crm_fake.filings order by number')).rows.map(r=>r.number),ids.map((_,n)=>n+1))
+ const one=await together(9,n=>n%3?n%3===1?db.call(owner,"tick_filing($1,$2,0,'Slips',true)",[w,ids[0]]):db.call(owner,"move_filing($1,$2,0,'closed')",[w,ids[0]]):db.call(owner,"save_try($1,$2,0,$3,'Bank',null,'sent',null)",[w,ids[0],randomUUID()]));assert.equal(wins(one),1,JSON.stringify(one));assert.deepEqual([...new Set(one.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(one))
+})

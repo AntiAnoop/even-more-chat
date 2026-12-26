@@ -18,5 +18,5 @@ const Here=createContext<Layout|null>(null)
 export const LayoutProvider=Here.Provider
 export function useLayout(){
  const layout=useContext(Here)
- return {pack:packOf(layout?.category),calls:layout?.category==='education',care:layout?.category==='clinic'||layout?.category==='salon',food:layout?.category==='food',own:layout?.own??[],on:(key:SectionKey)=>layout?.sections.find(s=>s.key===key)?.shown??true}
+ return {pack:packOf(layout?.category),calls:layout?.category==='education',care:layout?.category==='clinic'||layout?.category==='salon',food:layout?.category==='food',finance:layout?.category==='finance',own:layout?.own??[],on:(key:SectionKey)=>layout?.sections.find(s=>s.key===key)?.shown??true}
 }
