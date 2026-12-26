@@ -156,7 +156,7 @@ test('a cart reminder carries a coupon only while it works for that cart and cus
  }finally{await db.close()}
 })
 test('the shop examples need a template first, and their words fit it',()=>{
- for(const [name,example] of [['Remind about a left cart','Cart reminder'],['Order updates','Order update'],['Confirm each order','Order confirmed'],['Send the tracking link','Order shipped'],['Ask after delivery','Order delivered'],['Remind about a left cart','Cart reminder with a coupon']] as const){
+ for(const [name,example] of [['Remind about a left cart','Cart reminder'],['Order updates','Order update'],['Confirm each order','Order confirmed'],['Send the tracking link','Order shipped'],['Ask after delivery','Order delivered'],['Tell about an approved return','Return approved'],['Tell the refund date','Refund on its way'],['Tell when the refund is sent','Refund sent'],['Remind about a left cart','Cart reminder with a coupon']] as const){
    const g:Graph=structuredClone(shopRecipes[name].graph);assert.deepEqual(problems(g),['Step 1: choose an approved template.']);assert.equal(reached(g.steps).size,g.steps.length);assert.ok(placed(tidy(g)))
    const s=starters[example],id=randomUUID(),variables=Object.keys(s.samples),t=templates.parse([{...s,id,language:'en',state:'approved',reason:null,version:0,variables}])
    g.steps[0]={id:'s1',type:'template',template:id,mapping:Object.fromEntries(variables.map(v=>[v,v==='name'?{from:'name' as const}:{from:'order' as const,part:v==='coupon'?'coupon:'+randomUUID():v}]))};assert.deepEqual(problems(g,t),[])

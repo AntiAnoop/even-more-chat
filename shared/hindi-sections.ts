@@ -7,7 +7,7 @@ export const sections:Record<string,string>={
  'Skill training':'स्किल ट्रेनिंग','Courses':'कोर्स','Applications':'आवेदन',
  'D2C, boutique and retail':'D2C, बुटीक और दुकान','Online brand':'ऑनलाइन ब्रांड','Boutique':'बुटीक',
  'Jewellery':'ज्वेलरी','Beauty':'ब्यूटी','Electronics':'इलेक्ट्रॉनिक्स','Home decor':'घर की सजावट',
- 'Grocery':'किराना','Returns and refunds':'वापसी और रिफ़ंड','Doctors and clinics':'डॉक्टर और क्लिनिक',
+ 'Grocery':'किराना','Doctors and clinics':'डॉक्टर और क्लिनिक',
  'Single doctor':'एक डॉक्टर','Clinic':'क्लिनिक','Dental':'दाँतों का क्लिनिक','Skin and hair':'त्वचा और बाल',
  'Eye care':'आँखों की देखभाल','Physiotherapy':'फ़िज़ियोथेरेपी','Diagnostic lab':'जाँच लैब','Vet':'पशु चिकित्सक',
  'Doctors':'डॉक्टर','Appointments':'अपॉइंटमेंट','Services and fees':'सेवाएँ और फ़ीस','Follow-up visits':'दोबारा विज़िट',

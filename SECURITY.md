@@ -78,3 +78,5 @@ Migration 091 · Fees follow the payment rules of 078: who may change the lead m
 Migration 092 · A parent gets automatic messages only with permission recorded on their own lead. A linked application shows on the other person's page only to somebody who may open both. Erasing the parent removes their name and number from the application.
 
 Migration 095 · An order asked by UPI becomes paid only through recorded money, so the right to record payments decides, not the order screen. Practice UPI IDs only.
+
+Migration 097 · Only owners and managers approve a return, promise a refund or record one by hand. A refund is limited to what the customer paid and did not get back. The app sends no money.
