@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Branches with their own staff, leads and numbers. Home shows money and today's work, by role.
 - Dealers: own prices for a company, sent as a price list in a chat, and a credit limit that warns in an order. Products: extras such as cheese or gift wrap.
 - Products: collections that can be sent in a chat, a switch for sold out today, and a list of customers who asked for something out of stock, told by hand or by an automation.
 - Automations: a reminder some days before a trip, stay, job, table, test drive, vehicle service or class. Appointments and visits can be video calls with a link.

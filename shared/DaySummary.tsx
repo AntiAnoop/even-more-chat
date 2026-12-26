@@ -1,5 +1,4 @@
 import React from 'react'
-import {View} from 'react-native'
 import {z} from 'zod'
 import {dayOf} from './DueLine'
 import {useLoad,type Session} from './data'
@@ -13,6 +12,5 @@ export default function DaySummary({client,workspace,round}:Pick<Session,'client
  if(!s)return null
  const lines:[string,string][]=[['New leads',String(s.leads)],['Customers who wrote',String(s.wrote)],['Replies from your team',String(s.replies)],...s.money===null?[]:[['Money recorded',money(s.money)] as [string,string]]]
  return <Card><Row between><Heading>Yesterday</Heading><Muted raw>{dayOf(s.day)}</Muted></Row>
- {lines.map(([label,n])=><Row key={label} between><Body>{label}</Body><Body strong raw>{n}</Body></Row>)}
- {!!s.visits&&<View style={{paddingTop:6}}><Row between><Body>Visits and appointments today</Body><Body strong raw>{String(s.visits)}</Body></Row></View>}</Card>
+ {lines.map(([label,n])=><Row key={label} between><Body>{label}</Body><Body strong raw>{n}</Body></Row>)}</Card>
 }

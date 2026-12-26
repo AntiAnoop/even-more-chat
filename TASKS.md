@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | + features, step P7 part 2: dealer price list, credit limit, extras, on `feature/c7-dealer-prices`. Then P8 (125): branches and role home pages. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `Order`, `Products`, `Extras`, `Dealers`, `DealerPrices` | 124, replaces `order_items`, `price_order`, `save_order`, `dealer_row`, `shelf`, `product_knowledge` | none |
+| Claude | + features, step P8, the last one: branches and a home page for each role, on `feature/c7-branches`. Then fixes from the owner's phone test. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `Branches`, `HomeDay`, `Home`, `Team`, `Lead`, `Reports` | 125, replaces `lead_file` | none |
 
 ## Work that can proceed without accounts
 

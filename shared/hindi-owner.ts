@@ -4,7 +4,7 @@ export const boss:Record<string,string>={
  'What to tell you':'आपको क्या बताएँ','Warn when nobody has replied':'जवाब न मिलने पर चेतावनी','After 15 minutes':'15 मिनट बाद','After 30 minutes':'30 मिनट बाद','After 1 hour':'1 घंटे बाद','After 3 hours':'3 घंटे बाद','After 1 day':'1 दिन बाद',
  'The person who has the chat is warned, and so are you and your managers. A reply from the bot does not count.':'जिसके पास चैट है उसे, आपको और आपके मैनेजरों को चेतावनी मिलती है। बॉट का जवाब नहीं गिना जाता।',
  'Daily summary at 9 am':'रोज़ सुबह 9 बजे हिसाब',"A notification with a link to yesterday's numbers on Home. Your managers get it too.":'एक सूचना, जो होम पर कल के आँकड़े खोलती है। आपके मैनेजरों को भी मिलती है।',
- 'Customers who wrote':'जिन ग्राहकों ने लिखा','Replies from your team':'आपकी टीम के जवाब','Money recorded':'दर्ज पैसा','Visits and appointments today':'आज की विज़िट और अपॉइंटमेंट',
+ 'Customers who wrote':'जिन ग्राहकों ने लिखा','Replies from your team':'आपकी टीम के जवाब','Money recorded':'दर्ज पैसा',
  'Chat link':'चैट लिंक','A link and QR code that open a chat with you':'लिंक और QR कोड, जिनसे आपके साथ चैट खुलती है',
  'Put a link or QR code on your shop, poster or Instagram. It opens WhatsApp with the first message already written.':'दुकान, पोस्टर या इंस्टाग्राम पर लिंक या QR कोड लगाएँ। इससे WhatsApp खुलता है और पहला मैसेज पहले से लिखा होता है।',
  'Practice only: WhatsApp is not connected yet, so messages from these links do not arrive in this app.':'सिर्फ़ अभ्यास: WhatsApp अभी जुड़ा नहीं है, इसलिए इन लिंक के मैसेज इस ऐप में नहीं आते।',

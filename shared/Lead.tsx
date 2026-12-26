@@ -18,6 +18,7 @@ import {LeadBookings} from './Bookings'
 import {LeadDrives} from './Drives'
 import {LeadTables} from './Tables'
 import {LeadFilings} from './Filings'
+import {LeadBranch} from './Branches'
 import {LeadDealer} from './Dealers'
 import LeadRecords from './LeadRecords'
 import {LeadApplications} from './Applications'
@@ -60,6 +61,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  <LeadVisits client={client} workspace={workspace} lead={id} name={lead.name} writer={writer} denied={denied} changed={item.reload}/>
  <LeadQuotes {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
  <LeadDrives {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
+ <LeadBranch key={'branch'+id+paid} {...{client,workspace,role,denied,writer}} lead={id} changed={item.reload}/>
  <LeadDealer {...{client,workspace,role,denied}} lead={id} changed={item.reload}/>
  <LeadFilings {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={item.reload}/>
  <LeadTables {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={item.reload}/>

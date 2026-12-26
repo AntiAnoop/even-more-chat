@@ -224,4 +224,8 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + collections, sold out for today, back in stock · PR 125, migration 123. Sold out counts for one day only, so nothing has to switch it back. Those who asked are told by hand in an open chat, or by a fifth timed start with a template.
 
-+ dealer price list, credit limit, extras · Migration 124. A company price is used by the server when an order is added up, never above the usual or bulk price. The credit limit only warns. Extras are kept on the order line with their price of that day.
++ dealer price list, credit limit, extras · PR 126, migration 124. A company price is used by the server when an order is added up, never above the usual or bulk price. The credit limit only warns. Extras are kept on the order line with their price of that day.
+
++ branches, a home page for each role · Migration 125. The owner sets up branches with their areas and staff. A lead gets its branch by hand or by area words, and an agent there gets it. Reports count by branch. Home shows money first to owners and managers and today's work first to staff.
+
+GitHub now has five checks: the unit tests run as `verify` and `verify-2`, half of the files each, because together they passed the 10-minute limit. The same tests run, and a merge needs all five.

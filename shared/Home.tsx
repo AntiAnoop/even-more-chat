@@ -4,6 +4,7 @@ import {z} from 'zod'
 import Icon from './Icon'
 import {Bar,meter} from './Usage'
 import {useLoad,type Session} from './data'
+import HomeDay from './HomeDay'
 import DaySummary from './DaySummary'
 import {useBar} from './Shell'
 import {Body,Card,Heading,Item,Muted,Notice,Row,Tap,color} from './ui'
@@ -24,7 +25,7 @@ export default function Home({client,workspace,role,go}:Session & {go:(page:stri
  if(!h)return <Muted>Loading…</Muted>
  const today:[string,number|null,string][]=[['Chats waiting for a reply',h.waiting,'Chats'],['Overdue follow-ups',h.overdue,'Tasks'],['Follow-ups due today',h.due,'Tasks'],['New leads today',h.fresh,'Leads']]
  const setup=h.setup,done=setup?steps.filter(s=>setup[s]).length:0
- return <><Card style={list}><View style={inset}><Heading>Today</Heading></View>
+ return <><HomeDay client={client} workspace={workspace} round={h.fresh+' '+h.waiting+' '+h.due} go={go}/><Card style={list}><View style={inset}><Heading>Chats and leads</Heading></View>
  {today.map(([label,n,to])=>n!==null&&<Item key={label} title={label} label={`${label}: ${n}`} press={()=>go(to)} end={<Text style={{fontSize:22,lineHeight:28,fontWeight:'600',color:!n?color.muted:label.startsWith('Overdue')?color.red:color.ink}}>{n}</Text>}/>)}</Card>
  {(role==='owner'||role==='manager')&&<DaySummary client={client} workspace={workspace} round={h.fresh+' '+h.waiting}/>}
  {h.sending&&<Card><Row between><Heading>Messages today</Heading><Body strong>{h.sending.left+' left'}</Body></Row>
