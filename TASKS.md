@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C4 D2C and boutique on `feature/c6-jobs` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 107 to 111 | 107: `section_list`, `section_use`, `lead_file` |
+| Claude | C4 D2C and boutique on `feature/c6-packages` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 108 to 112 | 108: `section_list`, `section_use` |
 
 ## Work that can proceed without accounts
 
