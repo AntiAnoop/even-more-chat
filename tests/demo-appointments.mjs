@@ -13,5 +13,9 @@ await withDemo(async({demo,people,enter,shot})=>{
  await click('Move appointment');await click('Appointment with Dr. Rohan Example');await page.getByRole('button',{name:/^Visit time: /}).first().click();await click('Move appointment');await see('With: Dr. Rohan Example')
  await click('Cancel appointment');await click('Yes, cancel it');await see('Cancelled')
  if((await db.query("select count(*)::int n from crm_fake.visits where kind='appointment' and state='cancelled'")).rows[0].n!==1)throw Error('not cancelled once')
- console.log('PASS an appointment is booked, moved to another doctor and cancelled')
+ // After the visit, the day to come back is chosen.
+ await db.query("update crm_fake.visits set state='planned',starts=starts-interval '9 days',ends=ends-interval '9 days' where kind='appointment'")
+ await click('Back to Leads');await page.getByText('Mira Example',{exact:true}).first().click();await click('Mark as came');await click('Set follow-up day');await click('30 days');await page.getByText(/^Should come back: /).waitFor();await fits();await shot(page,'appointments-3-back');await click('Save follow-up day');await click('Change follow-up day');await click('Close')
+ if((await db.query("select count(*)::int n from crm_fake.visits where back_on is not null and state='done'")).rows[0].n!==1)throw Error('no day to come back')
+ console.log('PASS an appointment is booked, moved to another doctor and cancelled, and a follow-up day is set')
 })

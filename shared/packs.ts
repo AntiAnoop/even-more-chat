@@ -30,7 +30,7 @@ export const packs:Pack[]=[
  {id:'clinic',name:'Doctors and clinics',icon:'person',types:['Single doctor','Clinic','Dental','Skin and hair','Eye care','Physiotherapy','Diagnostic lab','Vet'],
   stages:[['Enquiry','open'],['Appointment requested','open'],['Appointment booked','open'],['Visited','won'],['Cancelled','lost']],
   fields:[text('Doctor'),text('Service'),pick('Visit type','First visit','Follow-up visit')],
-  starts:['people','services','visits','payments'],coming:['Follow-up visits'],templates:['Appointment confirmed','Your appointment is near','Follow-up visit reminder'],recipes:['Clinic menu']},
+  starts:['people','services','visits','payments'],coming:[],templates:['Appointment confirmed','Your appointment is near','Follow-up visit reminder'],recipes:['Clinic menu']},
  {id:'salon',name:'Salon, spa and fitness',icon:'spark',types:['Salon','Spa','Gym','Yoga','Tattoo studio','Make-up artist'],
   stages:[['Enquiry','open'],['Trial or first visit','open'],['Member','won'],['Lost','lost']],fields:[text('Service'),text('Preferred staff'),day('Birthday')],
   ...usual,starts:['people','services','visits','payments'],coming:['Memberships'],templates:['Appointment confirmed','Your appointment is near']},

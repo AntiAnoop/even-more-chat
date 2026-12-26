@@ -10,6 +10,7 @@ export async function runAutomations(db:Db,limit=50){
  await db.query('select crm_fake.schedule_events()')
  await db.query('select crm_fake.cart_events()')
  await db.query('select crm_fake.visit_reminders()')
+ await db.query('select crm_fake.comeback_reminders()')
  await db.query('select crm_fake.payment_reminders()')
  await db.query('select crm_fake.paper_reminders()')
  await db.query('select crm_fake.give_leads()')

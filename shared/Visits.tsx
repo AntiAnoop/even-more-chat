@@ -15,12 +15,14 @@ import {useUnsaved} from './leave'
 type Scope={client:SupabaseClient,workspace:string,denied:()=>void}
 export function VisitLine({item:v,zone,writer,changed,...scope}:Scope & {item:Visit,zone:string,writer:boolean,changed:()=>void}){
  const {busy,problem,act}=useAction(scope.denied)
- const [mode,set]=useState<'view'|'move'|'cancel'>('view')
+ const [mode,set]=useState<'view'|'move'|'cancel'|'back'>('view'),[after,count]=useState('')
  const finish=async(next_state:string)=>{
    if(await act(async()=>{await scope.client.rpc('end_visit',{workspace:scope.workspace,visit:v.id,expected:v.version,next_state}).throwOnError()})){
      set('view');changed()
    }
  }
+ const days=Number(after),soonest=addDays(dayIn(zone,v.starts),days)<=dayIn(zone)
+ const comeBack=async(days_after:number|null)=>{if(await act(async()=>{await scope.client.rpc('come_back',{workspace:scope.workspace,visit:v.id,expected:v.version,days_after}).throwOnError()})){set('view');changed()}}
  const [,word,key]=visitStates.find(([s])=>s===v.state)!
  const call=v.kind==='call',care=v.kind==='appointment',started=Date.parse(v.starts)<=Date.now()
  return <Card>
@@ -31,10 +33,17 @@ export function VisitLine({item:v,zone,writer,changed,...scope}:Scope & {item:Vi
  {care?<Body raw>{fill('With: *',v.host_name)}</Body>:<Muted raw>{hostWord(v.host_name,v.mine)}</Muted>}
  {!v.host_active&&v.state==='planned'&&<Notice>Choose another person for this.</Notice>}
  {!!v.note&&<Muted raw>{v.note}</Muted>}
+ {care&&v.state==='done'&&!!v.back_on&&<Body raw>{fill('Should come back: *',dayWord(v.back_on,dayIn(zone)))}</Body>}
  {!!problem&&<Notice>{problem}</Notice>}
  {writer&&v.state!=='cancelled'&&(mode==='move'?<BookTime {...scope} lead={v.lead_id} visit={v} close={()=>set('view')} done={()=>{set('view');changed()}}/>:
  mode==='cancel'?<><Notice>{call?'Cancel this call?':care?'Cancel this appointment?':'Cancel this visit?'}</Notice><Row><Tap label={call?'Yes, cancel call':care?'Yes, cancel it':'Yes, cancel visit'} tone="danger" disabled={busy} press={()=>void finish('cancelled')}/><Tap label={call?'Keep call':care?'Keep it':'Keep visit'} disabled={busy} press={()=>set('view')}/></Row></>:
+ mode==='back'?<><Body strong>Come back after</Body><Row>{[7,15,30,90,180].map(n=><Tap key={n} raw label={fill('* days',String(n))} selected={days===n} disabled={busy} press={()=>count(String(n))}/>)}</Row>
+ <Field label="Days after this appointment" keyboardType="number-pad" maxLength={3} editable={!busy} value={after} onChangeText={t=>count(t.replace(/\D/g,''))}/>
+ {days>0&&days<=730&&(soonest?<Notice>This day has passed already. Choose more days.</Notice>:<Muted raw>{fill('Should come back: *',dayWord(addDays(dayIn(zone,v.starts),days),dayIn(zone)))}</Muted>)}
+ <Muted>An automation can remind them on this day.</Muted>
+ <Row><Tap label="Save follow-up day" tone="primary" disabled={busy||!days||days>730||soonest} press={()=>void comeBack(days)}/>{!!v.back_on&&<Tap label="No follow-up needed" disabled={busy} press={()=>void comeBack(null)}/>}<Tap label="Close" disabled={busy} press={()=>set('view')}/></Row></>:
  <Row>
+ {care&&v.state==='done'&&<Tap label={v.back_on?'Change follow-up day':'Set follow-up day'} disabled={busy} press={()=>set('back')}/>}
  {started&&v.state!=='done'&&<Tap label={call?'Mark call done':care?'Mark as came':'Mark visited'} disabled={busy} press={()=>void finish('done')}/>}
  {started&&v.state!=='missed'&&<Tap label={call?'Nobody answered':care?'Did not come':'Mark missed'} disabled={busy} press={()=>void finish('missed')}/>}
  {v.state==='planned'&&<><Tap label={call?'Move call':care?'Move appointment':'Move visit'} disabled={busy} press={()=>set('move')}/><Tap label={call?'Cancel call':care?'Cancel appointment':'Cancel visit'} disabled={busy} press={()=>set('cancel')}/></>}

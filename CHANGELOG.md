@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- After an appointment, choose in how many days the customer should come back. An automation can remind them on that day.
+- Fixed: automatic appointment messages can include the doctor, service, fee and what to bring.
 - Appointments: free times from each person's timings, moving and cancelling, a message with place, map, fee and what to bring, and automatic reminders.
 - Clinics and salons: doctors or staff with weekly timings and leave, and services with fees.
 - A sales report by product and coupon, with refunds and return reasons.

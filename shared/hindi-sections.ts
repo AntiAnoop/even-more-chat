@@ -10,7 +10,7 @@ export const sections:Record<string,string>={
  'Grocery':'किराना','Doctors and clinics':'डॉक्टर और क्लिनिक',
  'Single doctor':'एक डॉक्टर','Clinic':'क्लिनिक','Dental':'दाँतों का क्लिनिक','Skin and hair':'त्वचा और बाल',
  'Eye care':'आँखों की देखभाल','Physiotherapy':'फ़िज़ियोथेरेपी','Diagnostic lab':'जाँच लैब','Vet':'पशु चिकित्सक',
- 'Doctors':'डॉक्टर','Appointments':'अपॉइंटमेंट','Follow-up visits':'दोबारा विज़िट',
+ 'Doctors':'डॉक्टर','Appointments':'अपॉइंटमेंट',
  'Salon, spa and fitness':'सैलून, स्पा और फ़िटनेस','Salon':'सैलून','Spa':'स्पा','Gym':'जिम',
  'Yoga':'योग','Tattoo studio':'टैटू स्टूडियो','Make-up artist':'मेकअप आर्टिस्ट',
  'Memberships':'मेंबरशिप','Travel and hotels':'यात्रा और होटल','Tour operator':'टूर ऑपरेटर','Hotel or homestay':'होटल या होमस्टे',
