@@ -23,4 +23,6 @@ export const paymentEvents:[string,string,string][]=[['soon','3 days before','So
 export const upiLink=(a:Pick<Ask,'vpa'|'payee'|'amount'|'code'>)=>`upi://pay?pa=${a.vpa}&pn=${brief(a.payee)}&am=${(a.amount/100).toFixed(2)}&cu=INR&tn=${a.code}`
 // A plan by share of the price. The last row takes what rounding leaves over, so the rows always add up.
 export const stages:[string,number][]=[['Booking amount',10],['Agreement',10],['Foundation done',20],['Structure done',30],['Finishing done',20],['Possession',10]]
+// The same day in later months, or the last day of a shorter month.
+export const inMonths=(day:string,n:number)=>{const [y,m,d]=day.split('-').map(Number),last=new Date(Date.UTC(y,m-1+n+1,0));return new Date(Date.UTC(last.getUTCFullYear(),last.getUTCMonth(),Math.min(d,last.getUTCDate()))).toISOString().slice(0,10)}
 export const shares=(total:number,percents:number[])=>{const rows=percents.map(p=>Math.round(total*p/1e4)*100);if(rows.length)rows[rows.length-1]=total-rows.slice(0,-1).reduce((a,b)=>a+b,0);return rows}

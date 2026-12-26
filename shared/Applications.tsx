@@ -6,6 +6,8 @@ import {closed,courseList} from './course'
 import {requestId} from './crm'
 import {useTyped} from './Order'
 import {useAction,useLoad,type Session} from './data'
+import Fees from './Fees'
+import {money} from './shop'
 import {useLayout} from './layout'
 import {useUnsaved} from './leave'
 import {fill,say,sayAs} from './say'
@@ -15,7 +17,7 @@ import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Search,Tap} from './
 
 type Scope=Pick<Session,'client'|'workspace'> & {denied:()=>void}
 function Line({client,workspace,denied,item:a,lead,edit,changed}:Scope & {item:Application,lead?:boolean,edit:()=>void,changed:()=>void}){
- const {busy,problem,act}=useAction(denied),[moving,move]=useState(false),[,word,key,tone]=states.find(s=>s[0]===a.state)!
+ const {busy,problem,act}=useAction(denied),[moving,move]=useState(false),[asking,ask]=useState(false),{on}=useLayout(),fees=on('payments')?a.fees:null,over=a.state==='refused'||a.state==='withdrawn',[,word,key,tone]=states.find(s=>s[0]===a.state)!
  const go=async(to_state:State)=>{if(await act(async()=>{await client.rpc('move_application',{workspace,application:a.id,expected:a.version,to_state}).throwOnError()}))move(false);changed()}
  const tick=async(paper:string,got:boolean)=>{await act(async()=>{await client.rpc('mark_paper',{workspace,application:a.id,expected:a.version,paper,got}).throwOnError()});changed()}
  return <Card><Row between><View style={{flex:1,minWidth:0}}><Body strong raw>{a.student}</Body></View><Pill raw label={sayAs(word,key)} tone={tone}/></Row>
@@ -23,8 +25,9 @@ function Line({client,workspace,denied,item:a,lead,edit,changed}:Scope & {item:A
  {(a.parent||a.parent_phone)&&<Muted raw>{fill('Parent: *',[a.parent,a.parent_phone].filter(Boolean).join(' · '))}</Muted>}
  {!!problem&&<Notice>{problem}</Notice>}
  {!!a.papers.length&&<><Muted raw>{fill('Papers received: * of *',String(a.papers.filter(p=>p.got).length),String(a.papers.length))}</Muted><Row>{a.papers.map(p=><Tap raw key={p.name} label={(p.got?'✓ ':'')+p.name} hint={fill(p.got?'Not received: *':'Received: *',p.name)} selected={p.got} disabled={busy} press={()=>void tick(p.name,!p.got)}/>)}</Row></>}
- {moving?<Row>{states.filter(s=>s[0]!==a.state).map(([id,label,as])=><Tap raw key={id} label={sayAs(label,as)} hint={fill('Move * to *',a.student,sayAs(label,as))} disabled={busy} press={()=>void go(id)}/>)}<Tap tone="quiet" label="Keep it" disabled={busy} press={()=>move(false)}/></Row>
- :<Row><Tap label="Change step" hint={fill('Change step of *',a.student)} press={()=>move(true)}/><Tap tone="quiet" label="Edit" hint={fill('Edit application of *',a.student)} press={edit}/></Row>}</Card>
+ {!!fees&&fees.asked>0&&<><Muted raw>{fill('Fees: * paid of *',money(fees.paid),money(fees.asked))}</Muted>{over?fees.left>0&&<Notice tone="warn">Fees are still open. No reminders go out. Cancel them under Payments.</Notice>:fees.late&&<Notice tone="warn">A fee is overdue.</Notice>}</>}
+ {asking&&!!fees?<Fees {...{client,workspace,denied}} item={a} fees={fees} close={()=>ask(false)} done={()=>{ask(false);changed()}}/>:moving?<Row>{states.filter(s=>s[0]!==a.state).map(([id,label,as])=><Tap raw key={id} label={sayAs(label,as)} hint={fill('Move * to *',a.student,sayAs(label,as))} disabled={busy} press={()=>void go(id)}/>)}<Tap tone="quiet" label="Keep it" disabled={busy} press={()=>move(false)}/></Row>
+ :<Row><Tap label="Change step" hint={fill('Change step of *',a.student)} press={()=>move(true)}/><Tap tone="quiet" label="Edit" hint={fill('Edit application of *',a.student)} press={edit}/>{!!fees&&!over&&<Tap tone="quiet" label="Add fees" hint={fill('Add fees for *',a.student)} press={()=>ask(true)}/>}</Row>}</Card>
 }
 export default function Applications({client,workspace,denied}:Session & {denied:()=>void}){
  const {text,type,search}=useTyped(),[state,pick]=useState<State|null>(null),[offset,skip]=useState(0),[editing,edit]=useState<Application|'new'|null>(null),scope={client,workspace,denied}
@@ -41,11 +44,11 @@ export default function Applications({client,workspace,denied}:Session & {denied
  {(offset>0||d.applications.length>20)&&<Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-20)}/>:<View/>}{d.applications.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row>}</>}</>
 }
 // The applications of one lead, on the lead page.
-export function LeadApplications({client,workspace,lead,name,role,denied,changed}:Scope & {lead:string,name:string,role:string,changed:()=>void}){
- const {on}=useLayout();return on('applications')&&role!=='analyst'?<OfLead key={workspace+lead} {...{client,workspace,lead,name,denied,changed}}/>:null
+export function LeadApplications({client,workspace,lead,name,role,round,denied,changed}:Scope & {lead:string,name:string,role:string,round:number,changed:()=>void}){
+ const {on}=useLayout();return on('applications')&&role!=='analyst'?<OfLead key={workspace+lead} {...{client,workspace,lead,name,round,denied,changed}}/>:null
 }
-function OfLead({lead,name,changed,...scope}:Scope & {lead:string,name:string,changed:()=>void}){
- const {client,workspace}=scope,list=useLoad(async()=>z.array(application).parse((await client.rpc('lead_applications',{workspace,lead}).throwOnError()).data),workspace+lead),[editing,edit]=useState<Application|'new'|null>(null)
+function OfLead({lead,name,round,changed,...scope}:Scope & {lead:string,name:string,round:number,changed:()=>void}){
+ const {client,workspace}=scope,list=useLoad(async()=>z.array(application).parse((await client.rpc('lead_applications',{workspace,lead}).throwOnError()).data),[workspace,lead,round].join(' ')),[editing,edit]=useState<Application|'new'|null>(null)
  const again=()=>{list.reload();changed()}
  if(editing)return <Edit {...scope} buyer={{id:lead,name}} start={editing==='new'?null:editing} close={()=>edit(null)} done={()=>{edit(null);again()}}/>
  return <><Card><Heading>Applications</Heading>{list.failed?<Notice>Could not load applications.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length&&<Muted>No applications yet</Muted>}<Row><Tap label="New application" press={()=>edit('new')}/></Row></Card>

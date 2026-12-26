@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Ask the application fee and the course fee of a student, at once or in up to 12 monthly instalments, and see on the application what was paid.
 - Reports show how many enquiries applied, have a seat and got admission, by course, source and team member.
 - New leads can go to the right agent by themselves, by course, city, language or any other detail. The owner sets it under Team.
 - Phone calls in the calendar beside visits, with "Anyone free", a usual place, and their own reminder. Education starts with it as "Calls and visits".

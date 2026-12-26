@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C3 education on `feature/c3-admission-report` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 090 to 093 | 090: none replaced |
+| Claude | C3 education on `feature/c3-fees` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 091 to 094 | 091: `due_row`, `application_row`, `payment_over`, `payment_reminders` |
 
 ## Work that can proceed without accounts
 

@@ -33,4 +33,8 @@ export const courses:Record<string,string>={
  'Enquiry to admission':'पूछताछ से दाखिले तक','Could not load the admission report.':'दाखिले की रिपोर्ट लोड नहीं हुई।','New enquiries':'नई पूछताछ','Applied for a course':'कोर्स के लिए आवेदन किया','Have a seat':'सीट मिली','Got admission':'दाखिला हुआ','By course':'कोर्स के हिसाब से',
  '* applied, * admitted':'* आवेदन, * दाखिले','* came, * applied, * admitted':'* आए, * आवेदन, * दाखिले',
  'Counts people who first came in this time, and where they are now. New enquiries may still apply.':'इस समय में पहली बार आए लोग और वे अब कहाँ तक पहुँचे। नई पूछताछ वाले अभी आवेदन कर सकते हैं।',
+ // Fees of an application (Fees.tsx).
+ 'Fees: * paid of *':'फ़ीस: * मिली, कुल *','Fees are still open. No reminders go out. Cancel them under Payments.':'फ़ीस अभी बाकी है। रिमाइंडर नहीं जाएँगे। इसे पेमेंट में रद्द करें।','A fee is overdue.':'एक फ़ीस की तारीख निकल गई है।','Add fees':'फ़ीस जोड़ें','Add fees for *':'* की फ़ीस जोड़ें','Fees of *':'* की फ़ीस',
+ 'Application fee, to pay today':'आवेदन फ़ीस, आज देनी है','Application fee':'आवेदन फ़ीस','Course fee':'कोर्स फ़ीस','Course fee * of *':'कोर्स फ़ीस * / *','Pay the course fee in':'कोर्स फ़ीस कितने में देनी है','One payment':'एक बार में','* instalments':'* किस्तें','Course fee due on':'कोर्स फ़ीस की तारीख','First instalment due on':'पहली किस्त की तारीख',
+ 'You can change each one later and send its UPI code in the chat, under Payments.':'बाद में पेमेंट में हर एक को बदल सकते हैं और उसका UPI कोड चैट में भेज सकते हैं।','Save fees':'फ़ीस सेव करें','Close fees':'फ़ीस बंद करें',
 }
