@@ -43,6 +43,8 @@ export function useAction(denied:()=>void){
        code==='BK001'?'That date is already taken. Choose another date.':
        code==='BK002'?'The customer has not accepted this quote. Mark it accepted first, or only hold the date.':
        code==='BK003'?'This quote already has a booking.':
+       code==='DR001'?'No test car is free at this time. Choose another time.':
+       code==='DR002'?'This person is busy at this time. Choose another time or person.':
        code==='IT001'?'Something here is on hold, booked or sold. Open it again first.':
        code==='AP001'?'This batch is full. Choose another batch, or add seats to it.':
        code==='AP002'?'Students have applied here, so it cannot be deleted.':

@@ -208,7 +208,7 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
    }
  }
  // The list is in order of names, and Demo Academy stays the first: the tests and new visitors open that one.
- for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]],['salon','Gym','Glow Fitness and Spa',[['Riya Example','Member'],['Aman Example','Member'],['Zoya Example','Trial or first visit']]],['travel','Tour operator','Happy Trails Travel',[['Ishan Example','Quote sent'],['Meher Example','Booked']]],['events','Event planner','Shubh Weddings',[['Anita Example','Date held'],['Rohan Example','Booked']]],['services','Repair','QuickFix Home Services',[['Ritu Example','Site check'],['Kabir Example','Work started']]]] as const){
+ for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]],['salon','Gym','Glow Fitness and Spa',[['Riya Example','Member'],['Aman Example','Member'],['Zoya Example','Trial or first visit']]],['travel','Tour operator','Happy Trails Travel',[['Ishan Example','Quote sent'],['Meher Example','Booked']]],['events','Event planner','Shubh Weddings',[['Anita Example','Date held'],['Rohan Example','Booked']]],['auto','Car dealer','Speedway Motors',[['Vikram Example','Quote sent'],['Pooja Example','Enquiry']]],['services','Repair','QuickFix Home Services',[['Ritu Example','Site check'],['Kabir Example','Work started']]]] as const){
    const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
    for(const [i,[who,stage]] of leads.entries()){
      await call(owner,'capture_lead($1,$2,$3,$4,$5,null)',[w,randomUUID(),who,'+91981110000'+(i+1),'Website'])
@@ -284,6 +284,16 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
        await call(owner,"decide_quote($1,$2,0,'sent',null)",[w,quote]);if(to==='accepted')await call(owner,"decide_quote($1,$2,1,'accepted',null)",[w,quote])
        await call(owner,'save_booking($1,$2,null,$3,$4,$5,$6,$6,$7,$8,$9,null)',[w,randomUUID(),lead,title,place,addDays(now,n),300,quote,to==='accepted'?null:72])
      }
+   }
+   if(id==='auto'){
+     // Two cars, one accepted quote after a test drive, a test drive today and a service tomorrow.
+     const now=dayIn('Asia/Kolkata'),who=(name:string)=>call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,name]),vikram=await who('Vikram Example'),pooja=await who('Pooja Example'),cars:string[]=[]
+     const parts=(show:number,tax:number,cover:number)=>[{name:'Ex-showroom price',quantity:1,price:show},{name:'Road tax',quantity:1,price:tax},{name:'Insurance cover',quantity:1,price:cover}]
+     for(const [name,variant,colours,price] of [['City Hatch','VX petrol','Red, white, blue',parts(72000000,7200000,3500000)],['Family SUV','Diesel automatic','Black, silver',parts(145000000,17400000,6200000)]] as const){const car=randomUUID();cars.push(car);await call(owner,'save_vehicle($1,$2,null,$3,$4,$5,1)',[w,car,name,JSON.stringify({variant,colours}),JSON.stringify(price)])}
+     for(const [lead,kind,car,day,from,till,address] of [[vikram,'drive',cars[0],now,'11:00','12:00',null],[pooja,'drive',cars[1],now,'16:00','17:00',null],[pooja,'service',null,addDays(now,1),'10:00','12:00','Flat 4, Example Heights']] as const){
+       const drive=randomUUID();await call(owner,'save_drive($1,$2,null,$3,$4,$5,$6,(select user_id from memberships where tenant_id=$1 and role=$7 limit 1),$8,$9,$10,$11,$12,null)',[w,drive,lead,kind,car,car?null:'Old hatchback, MH 12 EX 0000','owner',day,from,till,!!address,address]);if(lead===vikram)await call(owner,"move_drive($1,$2,0,'done')",[w,drive])
+     }
+     const quote=randomUUID();await call(owner,"save_quote($1,$2,null,$3,'City Hatch VX petrol',$4,0,'Delivery in 3 weeks.','[]',$5,82700000)",[w,quote,vikram,JSON.stringify(parts(72000000,7200000,3500000)),addDays(now,7)]);await call(owner,"decide_quote($1,$2,0,'sent',null)",[w,quote]);await call(owner,"decide_quote($1,$2,1,'accepted',null)",[w,quote])
    }
    if(id==='services'){
      // A first look today, work from an accepted quote tomorrow, and one that is late.

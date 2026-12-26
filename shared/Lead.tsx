@@ -15,6 +15,7 @@ import {LeadQuotes} from './Quotes'
 import {LeadJobs} from './Jobs'
 import {LeadStays} from './Stays'
 import {LeadBookings} from './Bookings'
+import {LeadDrives} from './Drives'
 import LeadRecords from './LeadRecords'
 import {LeadApplications} from './Applications'
 import FieldInputs,{cleanValues,startOf,wrongField} from './FieldInputs'
@@ -53,6 +54,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  <LeadDues key={'dues'+id+properties+'-'+fees} client={client} workspace={workspace} lead={id} role={role} denied={denied} changed={()=>{came(n=>n+1);item.reload()}}/>
  <LeadVisits client={client} workspace={workspace} lead={id} name={lead.name} writer={writer} denied={denied} changed={item.reload}/>
  <LeadQuotes {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
+ <LeadDrives {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
  <LeadBookings {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
  <LeadStays {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
  <LeadJobs {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>

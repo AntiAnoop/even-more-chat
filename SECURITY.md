@@ -98,3 +98,5 @@ Migration 107 · Jobs hold a customer's address. Only people who may see the lea
 Migration 109 · Only owners and managers change rooms and prices. Everyone on the team sees how many rooms are free, but only guests whose lead they may see. Stays are exported and erased with the lead, which also frees the room.
 
 Migration 110 · Everyone on the team sees how many bookings a day has, but names only of leads they may see. Only owners and managers change the limit for a day, and only they see results by team member. Bookings are exported and erased with the lead.
+
+Migration 111 · Only owners and managers change vehicles and prices. Everyone on the team sees which times are taken and by which team member, but never for which customer unless they may see that lead. Results by team member are only for owners and managers. Test drives and addresses are exported and erased with the lead.

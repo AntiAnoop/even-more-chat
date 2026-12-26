@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Vehicles with the on-road price in parts, test drives and service times without double booking, pick-up and drop, quotes that start from a vehicle, and a test drive to sale report.
 - Bookings for trips and events: hold a date that opens again by itself, a month view, a limit for each day, from quote to finished, sent in the chat, with a report by place, month and team member.
 - Hotel rooms: kinds of room, prices by season, free rooms for any days, holds that end by themselves, arrival and leaving, sent in the chat, and paid by UPI (practice).
 - Packages for travel and events: place, days, price, what is included and a plan of each day, sent in the chat or used to start a quote.

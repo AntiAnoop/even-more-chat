@@ -194,4 +194,6 @@ C6 packages · PR 109, migration 108. One list for travel and events. A quote co
 
 C6 rooms · PR 110, migration 109. Rooms are counted per night, so a guest who leaves in the morning frees that night. Holds end by the clock, without a worker. The price is counted by the database and must equal what the person saw.
 
-C6 bookings · Migration 110. One table for trips and events. A date is confirmed only on an accepted quote, or without a quote. Quotes got a place, so the report can say which one sells.
+C6 bookings · PR 111, migration 110. One table for trips and events. A date is confirmed only on an accepted quote, or without a quote. Quotes got a place, so the report can say which one sells.
+
+C6 vehicles · Migration 111. A model says how many cars it has for test drives. The fullest half hour decides if one is free, and the phone uses the same rule to grey out times. Test drives and services share one table, because both need a person, a day and a time.
