@@ -20,7 +20,9 @@ export const iconOf=(name:string):IconName=>Object.hasOwn(icons,name)?name as Ic
 // Its place in the menu. The same prefix can never be a page of the app.
 export const ownPage=(id:string)=>'own:'+id
 export const leadKinds:readonly string[]=kinds
-type Start={name:string,icon:typeof ownIcons[number],fields:[string,OwnKind,string[]?][],steps:string[]}
+export type Start={name:string,icon:typeof ownIcons[number],private?:boolean,ends?:number,fields:[string,OwnKind,string[]?][],steps:string[]}
+// A copy of an example in the owner's language. The last step finishes the work, or the last few when `ends` says so.
+export const madeFrom=(s:Start,id:()=>string,say:(text:string)=>string)=>({name:say(s.name),icon:s.icon as string,private:!!s.private,fields:s.fields.map(([label,kind,options])=>({id:id(),label:say(label),kind,options:(options??[]).map(o=>say(o))})),steps:s.steps.map((name,i)=>({id:id(),name:say(name),done:i>=s.steps.length-(s.ends??1)}))})
 // Starting points in plain words. The owner gets a copy and changes it freely.
 export const starts:Start[]=[
  {name:'Service requests',icon:'tasks',fields:[['What is wrong?','text'],['Address','text'],['Visit date','date'],['Charge','money']],steps:['New','Planned','In progress','Finished']},

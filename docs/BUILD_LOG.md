@@ -202,4 +202,6 @@ C6 food · PR 113, migration 112. The menu and food orders are the products and 
 
 C6 finance · PR 114, migration 113. Policies are the memberships of 104 with a company, a policy number and their own price, so renewals, UPI and automations are shared. Reminders now also come 30 and 15 days before the end, for gyms too. New are applications that go to several companies, with a paper checklist.
 
-C6 wholesale · Migration 114. Products get a pack, a smallest order and up to five prices by quantity, worked out in `order_items`. An accepted quote becomes one order at the quoted price. An order can leave in parts; the last part ships it. New are dealer companies with several contacts, and sales and overdue money by dealer and area.
+C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and up to five prices by quantity, worked out in `order_items`. An accepted quote becomes one order at the quoted price. An order can leave in parts; the last part ships it. New are dealer companies with several contacts, and sales and overdue money by dealer and area.
+
++ ready-made sections · No migration. Examples for each business in `shared/ready.ts` are copied into a section of the company's own (082), so access, automations and the lead page work as before. A test adds every one in English and in Hindi.

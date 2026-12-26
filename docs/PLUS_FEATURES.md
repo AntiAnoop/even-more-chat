@@ -1,0 +1,18 @@
+# The + features: what is shared and in which order
+
+Every + line of [FEATURE_OPTIONS](FEATURE_OPTIONS.md) belongs to one group below. Each group is one shared part that many businesses use, so it is built once. Before building a line, check what the app already does, because some are partly there.
+
+| Step | Group | What it covers | State |
+|---|---|---|---|
+| P1 | Ready-made sections | Lists with fields and steps: visa steps, stitching, measurements, claims, vendors, samples, handover, commission notes and about 45 more | On `feature/c7-ready-sections` |
+| P2 | Messages some time after something | Review request, buy again, service due, birthday, "we miss you", yearly check, trip reminders | Next |
+| P3 | Money | Receipt message, instalment plans, who may mark money received, collection report | |
+| P4 | For the owner | Daily summary, warning when nobody replied, reply outside hours, chat link and QR code | |
+| P5 | Rewards | Loyalty points, gift cards, refer a friend, dealer schemes | |
+| P6 | Calendar | Waiting list that fills free times, class timetable, queue number, doctor is late, video visits | |
+| P7 | Catalogue | Collections, sold out for today, extras, own price list for a dealer, credit limit, back in stock | |
+| P8 | Company set-up | Branches, a home page for each role | Last, because it touches every screen |
+
+Limits of P1, on purpose: it is a list with steps. It sends no reminder by itself (the owner can add an automation to it), adds up no money, has no photos and never asks for ID numbers, medical results or uploaded documents. A line that needs more than a list stays open in its own group.
+
+Waiting for a Meta account (C7): forms inside chat, payment inside WhatsApp.
