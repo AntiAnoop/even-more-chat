@@ -76,3 +76,5 @@ Migration 090 · The admissions report counts only leads the reader may open. Nu
 Migration 091 · Fees follow the payment rules of 078: who may change the lead may ask, and only people with the payments right record money. Practice UPI only.
 
 Migration 092 · A parent gets automatic messages only with permission recorded on their own lead. A linked application shows on the other person's page only to somebody who may open both. Erasing the parent removes their name and number from the application.
+
+Migration 095 · An order asked by UPI becomes paid only through recorded money, so the right to record payments decides, not the order screen. Practice UPI IDs only.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Ask for the payment of an order by UPI, with the exact total. Practice only.
 - Give an offer a coupon code, with limits, and use it on an order.
 - Add sizes and colours to a product, each with its own stock and price.
 - Link a student and a parent, and choose who gets papers and news and who gets fee messages.
