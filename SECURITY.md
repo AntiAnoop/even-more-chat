@@ -90,3 +90,5 @@ Migration 102 · In the chat a customer only sees and changes the appointments o
 Migration 103 · Only somebody who may edit the lead can ask for the fee, and its amount comes from the database, not from the screen. The appointment report counts only leads the reader may see.
 
 Migration 104 · Plans are changed by owners and managers only. Selling, renewing and cancelling need the right to edit that lead, and the price comes from the plan in the database. Lists and the renewal report count only leads the reader may see. Memberships are part of the lead's export and go when the lead is erased.
+
+Migration 105 · Making, sending and deciding a quote need the right to edit that lead. A version that was sent cannot be changed or deleted by staff. Nothing the customer writes accepts a quote by itself: a person records it. Quotes are part of the lead's export and go when the lead is erased.

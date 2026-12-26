@@ -182,4 +182,6 @@ C5 self-booking · PR 104, migration 102. One automation step that asks for serv
 
 C5 fee by UPI and bookings report · PR 105, migration 103. One payment for an appointment, due on its day, cancelled with the appointment unless money was recorded. The report counts appointments whose time has come.
 
-C5 memberships · Migration 104. A sold membership keeps its plan name, price and last day. A renewal points at the one it follows, so it can happen once and starts the day after. Reminders a week before, on the last day and the day after stop when it is renewed or cancelled.
+C5 memberships · PR 106, migration 104. A sold membership keeps its plan name, price and last day. A renewal points at the one it follows, so it can happen once and starts the day after. Reminders a week before, on the last day and the day after stop when it is renewed or cancelled.
+
+C6 quotes · Migration 105. A sent version is frozen by the database, and a change makes the next version. The total is counted on the server and must equal what the person saw. Payment parts of an accepted quote must add up to its total.
