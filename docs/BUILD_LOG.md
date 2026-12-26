@@ -192,4 +192,6 @@ C6 jobs · PR 108, migration 107. One record for a first look and for the work. 
 
 C6 packages · PR 109, migration 108. One list for travel and events. A quote copies the package when it starts, so changing or deleting a package never changes a quote.
 
-C6 rooms · Migration 109. Rooms are counted per night, so a guest who leaves in the morning frees that night. Holds end by the clock, without a worker. The price is counted by the database and must equal what the person saw.
+C6 rooms · PR 110, migration 109. Rooms are counted per night, so a guest who leaves in the morning frees that night. Holds end by the clock, without a worker. The price is counted by the database and must equal what the person saw.
+
+C6 bookings · Migration 110. One table for trips and events. A date is confirmed only on an accepted quote, or without a quote. Quotes got a place, so the report can say which one sells.

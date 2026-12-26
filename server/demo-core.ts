@@ -208,7 +208,7 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
    }
  }
  // The list is in order of names, and Demo Academy stays the first: the tests and new visitors open that one.
- for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]],['salon','Gym','Glow Fitness and Spa',[['Riya Example','Member'],['Aman Example','Member'],['Zoya Example','Trial or first visit']]],['travel','Tour operator','Happy Trails Travel',[['Ishan Example','Quote sent'],['Meher Example','Booked']]],['services','Repair','QuickFix Home Services',[['Ritu Example','Site check'],['Kabir Example','Work started']]]] as const){
+ for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]],['salon','Gym','Glow Fitness and Spa',[['Riya Example','Member'],['Aman Example','Member'],['Zoya Example','Trial or first visit']]],['travel','Tour operator','Happy Trails Travel',[['Ishan Example','Quote sent'],['Meher Example','Booked']]],['events','Event planner','Shubh Weddings',[['Anita Example','Date held'],['Rohan Example','Booked']]],['services','Repair','QuickFix Home Services',[['Ritu Example','Site check'],['Kabir Example','Work started']]]] as const){
    const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
    for(const [i,[who,stage]] of leads.entries()){
      await call(owner,'capture_lead($1,$2,$3,$4,$5,null)',[w,randomUUID(),who,'+91981110000'+(i+1),'Website'])
@@ -270,7 +270,19 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      // One quote that waits for an answer, and one that was accepted.
      for(const [who,title,lines,days,to] of [['Ishan Example','Goa trip, 4 days',[{name:'Hotel, 3 nights',quantity:3,price:400000},{name:'Airport taxi',quantity:2,price:120000}],['Arrive and rest by the beach','Old Goa and river cruise','Free day','Fly home'],'sent'],['Meher Example','Manali family trip',[{name:'Hotel, 4 nights',quantity:4,price:350000},{name:'Private car',quantity:1,price:1200000}],[],'accepted']] as const){
        const quote=randomUUID();await call(owner,"save_quote($1,$2,null,$3,$4,$5,0,'Breakfast included. Flights not included.',$6,$7,$8)",[w,quote,await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,who]),title,JSON.stringify(lines),JSON.stringify(days),addDays(dayIn('Asia/Kolkata'),7),lines.reduce((n,l)=>n+l.quantity*l.price,0)])
+       await call(owner,"decide_quote($1,$2,0,'sent',null)",[w,quote]);if(to==='accepted'){
+         await call(owner,"decide_quote($1,$2,1,'accepted',null)",[w,quote]);const now=dayIn('Asia/Kolkata')
+         await call(owner,"save_booking($1,$2,null,(select id from leads where tenant_id=$1 and name='Meher Example'),$3,'Manali',$4,$5,4,$6,null,'')",[w,randomUUID(),title,addDays(now,12),addDays(now,16),quote])
+       }
+     }
+   }
+   if(id==='events'){
+     // One date on hold while the family thinks, and one that is booked on an accepted quote.
+     const now=dayIn('Asia/Kolkata');await call(owner,"save_package($1,$2,null,'Wedding decor, silver',18000000,'{\"per\":\"group\",\"days\":1,\"included\":\"Stage, flowers, lights\"}','[]')",[w,randomUUID()])
+     for(const [who,title,place,price,n,to] of [['Anita Example','Mehta wedding','Jaipur',45000000,20,'sent'],['Rohan Example','Company annual day','Pune',18000000,9,'accepted']] as const){
+       const lead=await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,who]),quote=randomUUID();await call(owner,"save_quote($1,$2,null,$3,$4,$5,0,'','[]',$6,$7,$8)",[w,quote,lead,title,JSON.stringify([{name:'Planning and decor',quantity:1,price}]),addDays(now,7),price,place])
        await call(owner,"decide_quote($1,$2,0,'sent',null)",[w,quote]);if(to==='accepted')await call(owner,"decide_quote($1,$2,1,'accepted',null)",[w,quote])
+       await call(owner,'save_booking($1,$2,null,$3,$4,$5,$6,$6,$7,$8,$9,null)',[w,randomUUID(),lead,title,place,addDays(now,n),300,quote,to==='accepted'?null:72])
      }
    }
    if(id==='services'){

@@ -96,3 +96,5 @@ Migration 105 · Making, sending and deciding a quote need the right to edit tha
 Migration 107 · Jobs hold a customer's address. Only people who may see the lead see its jobs, only editors change them, and jobs are exported and erased with the lead. The message to the customer never names the staff member.
 
 Migration 109 · Only owners and managers change rooms and prices. Everyone on the team sees how many rooms are free, but only guests whose lead they may see. Stays are exported and erased with the lead, which also frees the room.
+
+Migration 110 · Everyone on the team sees how many bookings a day has, but names only of leads they may see. Only owners and managers change the limit for a day, and only they see results by team member. Bookings are exported and erased with the lead.

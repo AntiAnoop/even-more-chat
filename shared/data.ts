@@ -40,6 +40,9 @@ export function useAction(denied:()=>void){
        code==='RM001'?'Not enough rooms are free on these nights. Choose other days or another room.':
        code==='RM002'?'Guests have this room booked. Move or cancel those bookings first.':
        code==='RM003'?'Too many guests for these rooms. Add a room.':
+       code==='BK001'?'That date is already taken. Choose another date.':
+       code==='BK002'?'The customer has not accepted this quote. Mark it accepted first, or only hold the date.':
+       code==='BK003'?'This quote already has a booking.':
        code==='IT001'?'Something here is on hold, booked or sold. Open it again first.':
        code==='AP001'?'This batch is full. Choose another batch, or add seats to it.':
        code==='AP002'?'Students have applied here, so it cannot be deleted.':
