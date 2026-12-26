@@ -548,3 +548,11 @@ test('several workers looking for later messages at once start each of them once
  // A worker that could not take the phone line leaves the work to the next round.
  await db.query(`select crm_fake.later_events(${noon})`);assert.equal(await db.one("select count(*)::int v from crm_fake.automation_events where kind='later' and lead_id=any($1)",[people]),6)
 })
+test('the same points cannot be used twice at once, and a friend is thanked once',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),who=await lead(db,'Regular','+919844600201',agent),friend=await lead(db,'New friend','+919844600202',agent),due=randomUUID(),day="(now() at time zone 'Asia/Kolkata')::date"
+ await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['payments','offers'].map(key=>({key,shown:true})))]);await db.call(owner,'save_reward_setup($1,0,true,10000,100,0,30)',[w]);await db.call(owner,"change_points($1,$2,$3,100,'Start')",[w,who,randomUUID()])
+ const used=await together(8,()=>db.call(agent,"change_points($1,$2,$3,-60,'Order')",[w,who,randomUUID()]));assert.equal(wins(used),1,JSON.stringify(used));assert.deepEqual([...new Set(used.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(used))
+ assert.equal(await db.call(owner,'set_friend($1,$2,$3)',[w,friend,await db.one('select crm_fake.friend_code($1,$2) v',[w,who])]),'saved');await db.call(owner,'add_dues($1,$2,null,$3)',[w,friend,JSON.stringify([{id:due,title:'Fee',amount:80000,due_on:'2099-01-05'}])])
+ const paid=await together(8,n=>db.call(owner,`record_payment($1,$2,$3,10000,'cash',null,${day},false)`,[w,randomUUID(),due]));assert.equal(wins(paid),8,JSON.stringify(paid))
+ assert.equal(Number(await db.one('select crm_fake.points_of($1,$2) v',[w,who])),70);assert.equal(Number(await db.one('select crm_fake.points_of($1,$2) v',[w,friend])),38)
+})
