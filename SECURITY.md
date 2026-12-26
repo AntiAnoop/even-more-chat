@@ -122,3 +122,5 @@ Migration 120 · Queue numbers, delays and waiting lists follow the access to th
 Migration 121 · Only owners and managers change classes. Agents see how many seats are taken, and names only of leads they may see. Analysts see nothing.
 
 Migration 122 · Reminders before a booking follow the same permission and phone rules as other timed messages, and stop when the booking is changed or cancelled. A video link must start with https and is only typed by the team; the app never opens it by itself. It is part of the export of a lead.
+
+Migration 123 · Only owners and managers change collections. Anyone who takes orders can mark a product sold out for today. The list of customers waiting for stock shows only leads the member may see, moves when leads are merged, goes when a lead is erased, and is in the export. The automatic message needs marketing permission.
