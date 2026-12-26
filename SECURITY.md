@@ -84,3 +84,5 @@ Migration 097 · Only owners and managers approve a return, promise a refund or 
 Migration 099 · Doctors and staff are records, not sign-ins. Owners and managers edit them; agents read them; analysts do not. No medical details are stored.
 
 Migration 100 · The database refuses two appointments of one person at one time, and times outside their timings or on leave. Only somebody who may edit the lead can book, move or cancel. The team note is free text: do not write medical details in it.
+
+Migration 102 · In the chat a customer only sees and changes the appointments of the lead linked to that chat, and never why a time is taken. An answer is only accepted when it was offered, and the time is checked again when it is booked.

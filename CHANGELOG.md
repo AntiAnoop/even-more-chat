@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Customers can book, move and cancel an appointment by themselves in the chat, in English or Hindi. Start from the example "Book in the chat".
 - After an appointment, choose in how many days the customer should come back. An automation can remind them on that day.
 - Fixed: automatic appointment messages can include the doctor, service, fee and what to bring.
 - Appointments: free times from each person's timings, moving and cancelling, a message with place, map, fee and what to bring, and automatic reminders.

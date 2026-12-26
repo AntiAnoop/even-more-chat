@@ -21,6 +21,16 @@ async function setup(){
  const move=(id:string,expected:number,who:string,starts:string)=>call(owner,'move_appointment($1,$2,$3,$4,$5)',[w,id,expected,who,starts]),row=async(id:string)=>visitRow.array().parse(await call(owner,'lead_visits($1,$2)',[w,mira])).find(v=>v.id===id)!
  return {...d,w,show,mira,consult,meera,rao,day,person,free,at,book,move,row}
 }
+export const chatting=async({db,call,w}:Awaited<ReturnType<typeof setup>>,lang='en')=>{
+ const {id,phone,contact}=(await db.query<{id:string,phone:string,contact:string}>("select h.id,h.phone,h.contact from crm_fake.threads h join public.leads l on l.id=h.lead_id where l.name='Mira Example'")).rows[0],f=randomUUID()
+ await call(owner,"save_workflow($1,$2,null,'Chat',$3)",[w,f,JSON.stringify({trigger:{type:'inbound',keyword:'appointment'},steps:[{id:'a',type:'booking',lang}]})]);await call(owner,'publish_workflow($1,$2,0)',[w,f])
+ const all=async()=>(await db.query<{body:string}>('select body from crm_fake.outbound_intents where thread_id=$1 and run_id is not null order by created_at,id',[id])).rows.map(r=>r.body)
+ const say=async(body:string)=>{const before=(await all()).length;await db.query("select crm_fake.ingest($1,$2,$3,'text',$4,clock_timestamp())",[phone,randomUUID(),contact,body]);for(;;){const {rows}=await db.query('select crm_fake.finish(workspace,job,token) from crm_fake.claim_next()');if(!rows.length)break};await runAutomations(db as never);const now=await all();assert.equal(now.length,before+1,JSON.stringify(now.slice(before)));return now.at(-1)!}
+ // The number in front of an answer.
+ const pick=(text:string,label:string)=>{const line=text.split('\n').find(l=>/^\d+\. /.test(l)&&l.includes(label));assert.ok(line,label+' in '+text);return line.split('.')[0]}
+ const run=async()=>(await db.query<{state:string,reason:string|null,talk:unknown}>('select state,reason,talk from crm_fake.runs where workflow_id=$1 order by started_at desc limit 1',[f])).rows[0]
+ return {say,pick,run}
+}
 const using=async(work:(d:Awaited<ReturnType<typeof setup>>)=>Promise<unknown>)=>{const d=await setup();try{await work(d)}finally{await d.db.close()}}
 test('free times follow the timings, and nobody is booked twice',()=>using(async({free,at,book,move,row,meera,rao,consult,call,w})=>{
  assert.deepEqual(at(await free(meera)),['10:00 am','10:30 am','5:00 pm','5:30 pm']);assert.deepEqual((await free(meera)).map(t=>t.place),['Main clinic','Main clinic','City branch','City branch'])
@@ -75,4 +85,32 @@ test('an automatic message can use every detail of an appointment',()=>using(asy
  await call(owner,"save_workflow($1,$2,null,'All',$3)",[w,f,JSON.stringify({trigger:{type:'visit',status:'booked',meeting:'appointment'},steps:[{id:'a',type:'template',template:t,mapping:Object.fromEntries(parts.map(part=>[part,{from:'order',part}]))}]})]);await call(owner,'publish_workflow($1,$2,0)',[w,f])
  const [ten]=await free(meera);await book(randomUUID(),meera,ten.at);await runAutomations(db as never)
  const [{body}]=(await db.query<{body:string}>("select body from crm_fake.outbound_intents where body like 'All: %'")).rows;for(const x of ['10:00 am','Main clinic','https://example.com/map','Dr. Meera','Consultation','₹500','Old reports'])assert.ok(body.includes(x),x+' in '+body)
+}))
+test('a customer books, moves and cancels by answering with numbers',()=>using(async d=>{
+ const {db,call,w,row,mira,meera,rao,consult,free,book}=d,{say,pick,run}=await chatting(d),mine=async()=>(await db.query<{id:string,state:string,host:string,fee:number,version:number}>("select id,state,host,fee::int fee,version from crm_fake.visits where lead_id=$1 order by created_at",[mira])).rows
+ // One service, so the first question is the person. Something unclear is asked once more.
+ let q=await say('I need an appointment');assert.match(q,/^Who would you like to see\?\n1\. Whoever is free\n2\. Dr\. Meera\n3\. Dr\. Rao\n0\. Talk to our team$/);q=await say('hmm');assert.match(q,/^Please reply with one of these numbers\.\nWho/)
+ q=await say('dr. meera');assert.match(q,/^Which day suits you\?\n1\. \w+day, \d+ \w+\n/);assert.equal(q.split('\n').length,12);assert.match(q,/\n10\. More\n/);const second=await say('10');assert.match(second,/^Which day/);assert.notEqual(second,q)
+ q=await say('3');assert.match(q,/^Which time suits you\?\n1\. 10:00 am\n2\. 10:30 am\n3\. 5:00 pm/);q=await say('3')
+ assert.match(q,/^Your appointment is booked\.\nDr\. Meera\nConsultation\n\w+, \d+ \w+, 5:00 pm\nCity branch\nhttps:\/\/example\.com\/map\nFee: ₹500\nPlease bring: Old reports$/)
+ assert.deepEqual((await mine()).map(v=>[v.state,v.host,v.fee]),[['planned',meera,50000]]);assert.deepEqual(await run(),{state:'done',reason:null,talk:null})
+ assert.ok((await db.query("select 1 from public.lead_activity where lead_id=$1 and actor is null and body='Customer booked an appointment: Dr. Meera'",[mira])).rows.length===1)
+ q=await say('change appointment');assert.match(q,/^You already have an appointment\. .*\n1\. Change time: Dr\. Meera, .*\n2\. Cancel: Dr\. Meera, .*\n3\. Book a new appointment\n0\./);await say('1');await say('1');q=await say('1');assert.match(q,/^Your appointment has a new time\.\nDr\. Meera/);assert.equal((await mine())[0].version,1)
+ q=await say('cancel appointment');q=await say('2');assert.match(q,/^Should we cancel/);q=await say('2');assert.equal(q,'Your appointment stays as it is.');await say('appointment');await say('2');q=await say('yes, cancel it');assert.equal(q,'Your appointment is cancelled.');assert.equal((await mine())[0].state,'cancelled');assert.equal((await db.query('select 1 from crm_fake.visit_times')).rows.length,0)
+ // Somebody else takes the time while the customer is choosing.
+ await say('appointment');await say('3');q=await say('1');const other=(await db.query<{id:string}>("select id from public.leads where tenant_id=$1 and name<>'Mira Example' limit 1",[w])).rows[0].id,day=(await db.query<{day:string}>("select talk->>'day' as day from crm_fake.runs where talk is not null")).rows[0].day,[first]=await free(rao,null,day)
+ await call(owner,"book_appointment($1,$2,$3,$4,$5,$6,false,'')",[w,randomUUID(),other,consult,rao,first.at]);q=await say(pick(q,'am'));assert.match(q,/^That time was just taken\. Please choose another one\.\nWhich time/);assert.ok(!q.includes(' 10:00 am')||new Date(first.at).getUTCHours()!==4)
+ // The team changed it meanwhile: the customer starts again with what is true now.
+ q=await say('1');assert.match(q,/^Your appointment is booked/);const v=(await mine()).at(-1)!;await say('appointment');await call(owner,"end_visit($1,$2,$3,'cancelled')",[w,v.id,v.version]);q=await say('2');assert.match(q,/^Who would you like/)
+ q=await say('0');assert.equal(q,'Our team will reply to you soon.');assert.equal((await run()).state,'handed_off');void row;void book
+}))
+test('the bot hands over when it cannot help, and writes Hindi',()=>using(async d=>{
+ const {db,call,w,person,meera,rao,show,consult,mira,free,book}=d,{say,run}=await chatting(d,'hi'),again=()=>db.query('update crm_fake.threads set human_at=null')
+ // After a doctor asked them to come back, the follow-up fee counts.
+ const id=randomUUID(),[ten]=await free(rao);await book(id,rao,ten.at);await db.query("update crm_fake.visits set starts=starts-interval '9 days',ends=ends-interval '9 days' where id=$1",[id]);await call(owner,"end_visit($1,$2,0,'done')",[w,id]);await call(owner,'come_back($1,$2,1,12)',[w,id])
+ let q=await say('appointment');assert.match(q,/^आप किनसे मिलना चाहते हैं\?/);await say('3');await say('1');q=await say('1');assert.match(q,/^आपका अपॉइंटमेंट बुक हो गया है।\nDr\. Rao/);assert.match(q,/फ़ीस: ₹300/)
+ await say('appointment');await say('??');q=await say('??');assert.equal(q,'हमारी टीम जल्द ही आपको जवाब देगी।');assert.equal((await run()).reason,'answer_not_understood');await again()
+ // Everybody on leave, then the page hidden: a person takes over instead of silence.
+ const far={first:addDays(d.day,-10),last:addDays(d.day,60)};await db.query('delete from crm_fake.visit_times');await db.query("update crm_fake.visits set state='cancelled' where state='planned'");await person(meera,0,'Dr. Meera',[[600,660]],[far]);await person(rao,0,'Dr. Rao',[[600,660]],[far])
+ await say('appointment');q=await say('1');assert.match(q,/^अभी यहाँ/);assert.equal((await run()).reason,'no_times');await again();await show(['people'],false);q=await say('appointment');assert.match(q,/^अभी यहाँ/);void consult;void mira
 }))

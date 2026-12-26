@@ -15,6 +15,8 @@ export const step=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('task'),title:z.string(),days:z.number()}),
  // agent: a person, or 'least' for whoever has the fewest open leads. free: only when nobody has the lead yet.
  z.object({...base,type:z.literal('assign'),agent:z.string(),free:z.boolean()}),
+ // The customer books, moves or cancels an appointment by answering with numbers (102_book_in_chat.sql).
+ z.object({...base,type:z.literal('booking'),lang:z.enum(['en','hi'])}),
  z.object({...base,type:z.literal('handoff')})])
 export type Step=z.infer<typeof step>
 export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule','form','cart','order','visit','payment','own','application']),section:z.string().optional(),form:z.string().optional(),status:z.string().optional(),meeting:z.enum(['visit','call','appointment']).optional(),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
@@ -28,13 +30,13 @@ export const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Satur
 export const hourName=(h:number)=>`${h%12||12} ${h<12?'am':'pm'}`
 export type Workflow=z.infer<typeof workflows>[number]
 export const trial=z.object({end:z.string(),trace:z.array(z.object({step:z.number(),type:z.string(),text:z.string().nullable()}))})
-export const stepNames:Record<Step['type'],string>={message:'Send message',template:'Send template',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',assign:'Give to agent',handoff:'Hand to a person'}
+export const stepNames:Record<Step['type'],string>={message:'Send message',template:'Send template',ask:'Ask a question',condition:'Check',wait:'Wait',tag:'Add tag',stage:'Move stage',task:'Add follow-up',assign:'Give to agent',booking:'Appointment by the customer',handoff:'Hand to a person'}
 export const endings:Record<string,string>={ready:'Starting',waiting:'Waiting',asking:'Waiting for an answer',done:'Finished',handed_off:'Handed to a person',stopped:'Stopped'}
-export const reasons:Record<string,string>={human_replied:'A person replied',turned_off:'The automation was turned off',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',access_changed:'The author lost access',workspace_closed:'Workspace was closed',workspace_restricted:'Sending was paused for this workspace',
+export const reasons:Record<string,string>={human_replied:'A person replied',turned_off:'The automation was turned off',opted_out:'Customer opted out',reply_not_allowed:'Reply window closed or customer opted out',limit:'Daily limit reached',no_answer:'No answer',answer_not_understood:'Answer not understood',no_times:'No free time to offer',access_changed:'The author lost access',workspace_closed:'Workspace was closed',workspace_restricted:'Sending was paused for this workspace',
  no_lead:'Not linked to a lead',no_phone:'No phone number',no_consent:'No marketing permission recorded',template_unavailable:'Template is no longer approved',template_changed:'Template changed after publishing',
  missing_data:'Missing information for the message',same_phone:'Already sent to this phone number today',too_long:'Message too long with this lead’s details',number_off:'No WhatsApp number is turned on',chat_busy:'Another automation is active in this chat',bought:'The customer bought',cart_emptied:'The cart was emptied',order_cancelled:'The order was cancelled',order_returned:'The order was returned',return_changed:'The return moved on',coupon_over:'The coupon ended or does not fit this cart',visit_changed:'The visit was changed',payment_changed:'The payment was made or changed',entry_changed:'The entry was moved or changed',application_changed:'The application moved on or changed'}
 export const fresh=(type:Step['type'],id:string):Step=>type==='message'?{id,type,text:''}:type==='template'?{id,type,template:'',mapping:{}}:type==='ask'?{id,type,text:'',options:[{label:'',go:'next'},{label:'',go:'next'}]}:
- type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:type==='assign'?{id,type,agent:'least',free:true}:{id,type}
+ type==='condition'?{id,type,test:'hours',value:'9-18',yes:'next',no:'end'}:type==='wait'?{id,type,minutes:60}:type==='tag'?{id,type,tag:''}:type==='stage'?{id,type,stage:''}:type==='task'?{id,type,title:'',days:1}:type==='assign'?{id,type,agent:'least',free:true}:type==='booking'?{id,type,lang:'en'}:{id,type}
 // IDs are kept when steps move, so jumps keep pointing at the same step.
 export const stepId=(steps:Step[])=>{let n=steps.length+1;while(steps.some(s=>s.id==='s'+n))n++;return 's'+n}
 const targets=(s:Step)=>s.type==='ask'?s.options.map(o=>o.go):s.type==='condition'?[s.yes,s.no]:s.type==='handoff'?[]:[s.go??'next']
@@ -84,7 +86,7 @@ export const recipes:Record<string,{name:string,graph:Graph}>={
  'Clinic menu':{name:'Clinic menu',graph:{trigger:{type:'inbound',keyword:''},steps:[
    {id:'s1',type:'ask',text:'Hello {{name}}, thank you for your message. What do you need?',options:[{label:'Timings and fees',go:'next'},{label:'Book an appointment',go:'s4'},{label:'Talk to a person',go:'s6'}]},
    {id:'s2',type:'message',text:'Our team will share the timings and fees with you shortly.'},{id:'s3',type:'task',title:'Share timings and fees',days:0,go:'s6'},
-   {id:'s4',type:'tag',tag:'appointment'},{id:'s5',type:'message',text:'Please tell us a day that suits you and we will confirm.'},{id:'s6',type:'handoff'}]}},
+   {id:'s4',type:'tag',tag:'appointment'},{id:'s5',type:'booking',lang:'en',go:'end'},{id:'s6',type:'handoff'}]}},
  'Simple welcome menu':{name:'Welcome',graph:{trigger:{type:'inbound',keyword:''},steps:[{id:'s1',type:'message',text:'Hello {{name}}, thank you for your message. Our team will reply to you soon.'},{id:'s2',type:'handoff'}]}},
  'After hours':{name:'After hours reply',graph:{trigger:{type:'inbound',keyword:''},steps:[
    {id:'s1',type:'condition',test:'hours',value:'9-18',yes:'end',no:'next'},{id:'s2',type:'message',text:'Hello {{name}}, our office is closed now. We will reply after 9 am.'},{id:'s3',type:'handoff'}]}},
@@ -113,6 +115,7 @@ export const paymentRecipes:typeof recipes={
 export const callRecipes:typeof recipes={
  'Call reminder':{name:'Call reminder',graph:{trigger:{type:'visit',status:'soon',meeting:'call'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 export const appointmentRecipes:typeof recipes={
+ 'Book in the chat':{name:'Book in the chat',graph:{trigger:{type:'inbound',keyword:'appointment'},steps:[{id:'s1',type:'booking',lang:'en'}]}},
  'Confirm each appointment':{name:'Confirm each appointment',graph:{trigger:{type:'visit',status:'booked',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'Remind before an appointment':{name:'Remind before an appointment',graph:{trigger:{type:'visit',status:'soon',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'Remind about a follow-up visit':{name:'Remind about a follow-up visit',graph:{trigger:{type:'visit',status:'back',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}

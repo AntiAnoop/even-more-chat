@@ -176,4 +176,6 @@ C5 people and services · PR 101, migration 099. Doctors and staff with timings,
 
 C5 appointments · PR 102, migration 100. Booked by the team from a lead or chat, only at free times. Leave shows how many planned appointments need another time.
 
-C5 follow-up days · Migration 101. The reminder starts on the chosen day, not when a newer appointment with the same person exists. Also fixes `valid_template_step`, which refused the appointment parts of 100.
+C5 follow-up days · PR 103, migration 101. The reminder starts on the chosen day, not when a newer appointment with the same person exists. Also fixes `valid_template_step`, which refused the appointment parts of 100.
+
+C5 self-booking · Migration 102. One automation step that asks for service, person, day and time with numbered answers. It offers times at least one hour ahead within 14 days, at most three planned appointments for a lead, and hands over when it cannot help.
