@@ -14,6 +14,8 @@ import {Chips,chipSize,useBar} from './Shell'
 import {money,paiseOf} from './shop'
 import {LeadPicker,type Buyer} from './Units'
 import {addDays,dayIn} from './visit'
+import {usePackages} from './Packages'
+import type {Package} from './package'
 import {Body,Card,Choice,Empty,Field,Heading,Muted,Notice,Pill,Row,Tap} from './ui'
 
 type Scope=Pick<Session,'client'|'workspace'> & {denied:()=>void}
@@ -51,13 +53,15 @@ function Edit({client,workspace,denied,start,buyer,close,done}:Scope & {start:Qu
  const {busy,problem,act}=useAction(denied),id=useRef(start?.id??requestId()),[lead,choose]=useState<Buyer|null>(buyer??(start?{id:start.lead,name:start.lead_name}:null)),today=start?.today??dayIn('Asia/Kolkata')
  const [first]=useState({title:start?.title??'',rows:(start?.lines.map(l=>({name:l.name,quantity:String(l.quantity),price:String(l.price/100)}))??[{name:'',quantity:'1',price:''}]) as Draft[],off:start?.discount?String(start.discount/100):'',note:start?.note??'',days:start?.day_plan.join('\n')??'',until:start?(start.late?'':start.valid_until??''):addDays(today,7)}),[f,set]=useState(first)
  useUnsaved(JSON.stringify(f)!==JSON.stringify(first))
+ const {on}=useLayout(),offers=usePackages(client,workspace,!start&&on('packages'))
+ const take=(p:Package)=>set({...f,title:p.name,rows:[{name:p.name,quantity:'1',price:p.price===null?'':String(p.price/100)}],days:p.day_plan.join('\n'),note:[p.included&&'Included: '+p.included,p.excluded&&'Not included: '+p.excluded].filter(Boolean).join('\n').slice(0,300)})
  const put=(k:'title'|'off'|'note'|'days'|'until')=>(v:string)=>set({...f,[k]:v}),row=(i:number,k:keyof Draft)=>(v:string)=>set({...f,rows:f.rows.map((r,j)=>j===i?{...r,[k]:v}:r)})
  const lines=f.rows.map(r=>({name:r.name.trim(),quantity:/^[1-9]\d{0,4}$/.test(r.quantity.trim())?Number(r.quantity):0,price:paiseOf(r.price)})),good=lines.every(l=>l.name&&l.quantity&&l.price!=null),off=paiseOf(f.off),goods=good?sumOf(lines as {name:string,quantity:number,price:number}[]):0,total=goods-(off??0),plan=f.days.split('\n').map(d=>d.trim()).filter(Boolean),long=plan.length>14||plan.some(d=>d.length>120),until=f.until.trim()
  const ready=!!lead&&!!f.title.trim()&&good&&off!==undefined&&total>=0&&!long&&(!until||goodDate(until))
  const save=async()=>{if(lead&&await act(async()=>{await client.rpc('save_quote',{workspace,quote:id.current,expected:start?.version??null,lead:lead.id,title:f.title.trim(),quote_lines:lines,discount:off??0,note:f.note,day_plan:plan,valid_until:until||null,agreed:total}).throwOnError()},{changed:'This quote just changed. Check it and try again.'}))done()}
  return <Card><Heading>{start?'Change quote':'New quote'}</Heading>{!!problem&&<Notice>{problem}</Notice>}{!!start&&start.state!=='draft'&&<Muted>The customer already has the old one. This becomes a new version.</Muted>}
  {!buyer&&!start&&<><Body strong>Who is it for?</Body>{lead?<Row between><Body raw>{lead.name||say('Another lead')}</Body><Tap tone="quiet" label="Change" hint="Choose another lead" disabled={busy} press={()=>choose(null)}/></Row>:<LeadPicker client={client} workspace={workspace} choose={choose}/>}</>}
- {!!lead&&<><Field label="What is it for?" placeholder="Goa trip, 4 days" maxLength={60} editable={!busy} value={f.title} onChangeText={put('title')}/>
+ {!!lead&&<>{!!offers.data?.length&&<><Body strong>Start from a package</Body><Row>{offers.data.map(p=><Tap raw key={p.id} label={p.name} hint={fill('Start from package *',p.name)} disabled={busy} press={()=>take(p)}/>)}</Row><Muted>This fills the lines, days and note below. You can change everything.</Muted></>}<Field label="What is it for?" placeholder="Goa trip, 4 days" maxLength={60} editable={!busy} value={f.title} onChangeText={put('title')}/>
  {f.rows.map((r,i)=><View key={i} style={{gap:8,paddingTop:8}}><Row between><Body strong raw>{fill('Line *',String(i+1))}</Body>{f.rows.length>1&&<Tap tone="quiet" label="Remove" hint={fill('Remove line *',String(i+1))} disabled={busy} press={()=>set({...f,rows:f.rows.filter((_,j)=>j!==i)})}/>}</Row>
  <Field label={fill('Name of line *',String(i+1))} placeholder="Hotel, 3 nights" maxLength={60} editable={!busy} value={r.name} onChangeText={row(i,'name')}/><View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}><Field label={fill('How many in line *',String(i+1))} keyboardType="number-pad" maxLength={5} editable={!busy} value={r.quantity} onChangeText={row(i,'quantity')}/></View><View style={{flex:2}}><Field label={fill('Price of one in line *',String(i+1))} keyboardType="decimal-pad" maxLength={13} editable={!busy} value={r.price} onChangeText={row(i,'price')}/></View></View></View>)}
  {f.rows.length<15&&<Row><Tap label="Add a line" disabled={busy} press={()=>set({...f,rows:[...f.rows,{name:'',quantity:'1',price:''}]})}/></Row>}

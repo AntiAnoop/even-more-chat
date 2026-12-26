@@ -188,4 +188,6 @@ C6 quotes · PR 107, migration 105. A sent version is frozen by the database, an
 
 Reminder timing · PR 107, migration 106. GitHub's concurrency test caught a paper reminder that survived the paper arriving at that instant. Reminders now take the phone line lock before anything else, as changes do.
 
-C6 jobs · Migration 107. One record for a first look and for the work. The person who goes must be allowed to see the lead. Two jobs of one person at overlapping times are pointed out, not refused, because arrival times are only a window.
+C6 jobs · PR 108, migration 107. One record for a first look and for the work. The person who goes must be allowed to see the lead. Two jobs of one person at overlapping times are pointed out, not refused, because arrival times are only a window.
+
+C6 packages · Migration 108. One list for travel and events. A quote copies the package when it starts, so changing or deleting a package never changes a quote.

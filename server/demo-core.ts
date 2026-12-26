@@ -260,6 +260,8 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      await call(owner,"save_person($1,$2,null,'Priya Example',$3,$4,'[]',$5)",[w,randomUUID(),JSON.stringify({skill:'Hair and spa'}),JSON.stringify(every.map(day=>({day,opens:600,closes:1200}))),[cut]])
      for(const [who,plan,days] of [['Riya Example',three,-87],['Aman Example',three,-100],['Zoya Example',year,0]] as const)await call(owner,'start_pass($1,$2,$3,$4,null,$5)',[w,randomUUID(),await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,who]),plan,addDays(today,days)])
    }
+   if(id==='travel')for(const [title,price,facts,plan] of [['Goa long weekend',1450000,{per:'person',days:4,place:'Goa',included:'Hotel with breakfast, airport taxi',excluded:'Flights, lunch and dinner'},['Arrive and rest by the beach','Old Goa and river cruise','Free day','Fly home']],['Manali family trip',5200000,{per:'group',days:5,place:'Manali',included:'Hotel, private car for 4 people'},[]]] as const)
+     await call(owner,'save_package($1,$2,null,$3,$4,$5,$6)',[w,randomUUID(),title,price,JSON.stringify(facts),JSON.stringify(plan)])
    if(id==='travel'){
      // One quote that waits for an answer, and one that was accepted.
      for(const [who,title,lines,days,to] of [['Ishan Example','Goa trip, 4 days',[{name:'Hotel, 3 nights',quantity:3,price:400000},{name:'Airport taxi',quantity:2,price:120000}],['Arrive and rest by the beach','Old Goa and river cruise','Free day','Fly home'],'sent'],['Meher Example','Manali family trip',[{name:'Hotel, 4 nights',quantity:4,price:350000},{name:'Private car',quantity:1,price:1200000}],[],'accepted']] as const){

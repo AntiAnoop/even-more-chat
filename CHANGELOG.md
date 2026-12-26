@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Packages for travel and events: place, days, price, what is included and a plan of each day, sent in the chat or used to start a quote.
 - Jobs for home and professional services: first look or work, person, area, address, day and arrival time, sent in the chat, marked from the trip to done, and a report of late jobs.
 - Fixed: a reminder written in the same instant as a change (paper received, membership cancelled) could still go out.
 - Quotes for travel, vehicles, services, events and wholesale: lines, versions, day-by-day plan, sent in the chat, accepted or refused, advance and balance by UPI (practice), and a report.
