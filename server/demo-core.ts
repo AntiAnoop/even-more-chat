@@ -184,6 +184,11 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
  await call(owner,'save_sections($1,$2,$3)',[workspace,(await call<{version:number}>(owner,'workspace_setup($1)',[workspace])).version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true},{key:'visits',shown:true},{key:'payments',shown:true}])])
  await call(owner,"save_calendar($1,array[1,2,3,4,5,6],540,1080,30,24,'Main campus')",[workspace])
  await call(owner,"save_pay_setup($1,null,'Demo Academy','demoacademy@practice',true)",[workspace])
+ // New leads who ask for BBA or B.Com go to the agent by themselves.
+ const setup=()=>call<{version:number,fields:{id:string,label:string}[]}>(owner,'crm_config($1)',[workspace]),now=await setup()
+ await call(owner,'save_fields($1,$2,$3)',[workspace,now.version,JSON.stringify([...now.fields,{label:'Course',kind:'text',options:[]}])])
+ const course=(await setup()).fields.find(f=>f.label==='Course')!
+ await call(owner,"save_lead_giving($1,null,true,'nobody',$2)",[workspace,JSON.stringify([{field:course.id,words:['BBA','B.Com'],people:[ids[people.agent]]}])])
  const from=(n:number)=>addDays(dayIn('Asia/Kolkata'),n)
  for(const [who,meeting,ahead,nth,note] of [['Mira Example','call',1,2,'Asked about hostel and fees'],['Arjun Example','visit',2,6,'Comes with a parent']] as const){
    const lead=await call(owner,'(select id from leads where tenant_id=$1 and name=$2)',[workspace,who]);let times:{at:string,host:string}[]=[]
