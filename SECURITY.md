@@ -94,3 +94,5 @@ Migration 104 · Plans are changed by owners and managers only. Selling, renewin
 Migration 105 · Making, sending and deciding a quote need the right to edit that lead. A version that was sent cannot be changed or deleted by staff. Nothing the customer writes accepts a quote by itself: a person records it. Quotes are part of the lead's export and go when the lead is erased.
 
 Migration 107 · Jobs hold a customer's address. Only people who may see the lead see its jobs, only editors change them, and jobs are exported and erased with the lead. The message to the customer never names the staff member.
+
+Migration 109 · Only owners and managers change rooms and prices. Everyone on the team sees how many rooms are free, but only guests whose lead they may see. Stays are exported and erased with the lead, which also frees the room.

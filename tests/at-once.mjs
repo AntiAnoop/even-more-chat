@@ -493,3 +493,12 @@ test('quotes made at the same moment each get their own number, and one decision
  assert.deepEqual((await db.query('select number::int from crm_fake.quotes order by number')).rows.map(r=>r.number),made.map((_,n)=>n+1));await db.call(owner,"decide_quote($1,$2,0,'sent',null)",[w,made[0]])
  const both=await together(8,n=>db.call(owner,'decide_quote($1,$2,1,$3,null)',[w,made[0],n%2?'accepted':'refused']));assert.equal(wins(both),1,JSON.stringify(both));assert.deepEqual([...new Set(both.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(both))
 })
+test('the last room goes to one guest, also when a hold ends and rooms are exchanged',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),rooms=[randomUUID(),randomUUID()],stays=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'rooms',shown:true}])])
+ for(const [n,room] of rooms.entries())await db.call(owner,"save_room($1,$2,null,$3,3,2,1000,'','[]')",[w,room,'Room '+n]);for(let n=0;n<12;n++)who.push(await lead(db,'Guest '+n,'+9198442000'+(10+n),agent))
+ const save=(n,room,expected=null)=>db.call(owner,"save_stay($1,$2,$3,$4,$5,'2099-01-01','2099-01-03',1,1,null,2000,'')",[w,stays[n],expected,who[n],rooms[room]])
+ const all=await together(12,n=>save(n,n%2));assert.equal(wins(all),6,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['RM001'],JSON.stringify(all))
+ // Everybody asks for the other room at once: nothing locks up, and no room is ever taken too often.
+ const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(won.length*2,i=>i%2?db.call(owner,"move_stay($1,$2,0,'cancelled')",[w,stays[won[i>>1]]]):save(won[i>>1],1-won[i>>1]%2,0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','RM001'].includes(x.code)),[],JSON.stringify(moved))
+ for(const room of rooms)assert.ok(await db.one("select coalesce(sum(count),0)::int v from crm_fake.stays where room_id=$1 and state='booked'",[room])<=3)
+})

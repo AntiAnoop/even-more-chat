@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Hotel rooms: kinds of room, prices by season, free rooms for any days, holds that end by themselves, arrival and leaving, sent in the chat, and paid by UPI (practice).
 - Packages for travel and events: place, days, price, what is included and a plan of each day, sent in the chat or used to start a quote.
 - Jobs for home and professional services: first look or work, person, area, address, day and arrival time, sent in the chat, marked from the trip to done, and a report of late jobs.
 - Fixed: a reminder written in the same instant as a change (paper received, membership cancelled) could still go out.

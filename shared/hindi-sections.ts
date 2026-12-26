@@ -14,7 +14,7 @@ export const sections:Record<string,string>={
  'Salon, spa and fitness':'सैलून, स्पा और फ़िटनेस','Salon':'सैलून','Spa':'स्पा','Gym':'जिम',
  'Yoga':'योग','Tattoo studio':'टैटू स्टूडियो','Make-up artist':'मेकअप आर्टिस्ट',
  'Memberships':'मेंबरशिप','Travel and hotels':'यात्रा और होटल','Tour operator':'टूर ऑपरेटर','Hotel or homestay':'होटल या होमस्टे',
- 'Visa help':'वीज़ा सहायता','Taxi and rentals':'टैक्सी और किराया','Hotel rooms':'होटल के कमरे',
+ 'Visa help':'वीज़ा सहायता','Taxi and rentals':'टैक्सी और किराया',
  'Restaurant and food':'रेस्तराँ और खाना','Restaurant':'रेस्तराँ','Cloud kitchen':'क्लाउड किचन','Bakery':'बेकरी',
  'Caterer':'कैटरर','Tiffin service':'टिफ़िन सेवा','Menu':'मेन्यू','Food orders':'खाने के ऑर्डर',
  'Table bookings':'टेबल बुकिंग','Automobile':'गाड़ियाँ और सर्विस','Car dealer':'कार डीलर','Bike dealer':'बाइक डीलर',
