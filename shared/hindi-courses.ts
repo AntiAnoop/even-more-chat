@@ -29,4 +29,8 @@ export const courses:Record<string,string>={
  'The one with the fewest open leads gets the next.':'अगली लीड उसे मिलती है जिसके पास सबसे कम खुली लीड हैं।','Add a rule':'नियम जोड़ें','Add another rule':'एक और नियम जोड़ें','The first rule that fits counts.':'जो नियम पहले मिले, वही माना जाता है।',
  'If no rule fits after one hour':'अगर एक घंटे बाद भी कोई नियम न मिले','I decide':'मैं तय करूँगा/करूँगी','Each rule needs a detail, its words and an agent.':'हर नियम में जानकारी, उसके शब्द और एजेंट चाहिए।','Save rules':'नियम सेव करें',
  'Given by a rule':'नियम से दी गई','Given to whoever has the fewest leads':'सबसे कम लीड वाले को दी गई',
+ // From enquiry to admission (AdmissionReport.tsx).
+ 'Enquiry to admission':'पूछताछ से दाखिले तक','Could not load the admission report.':'दाखिले की रिपोर्ट लोड नहीं हुई।','New enquiries':'नई पूछताछ','Applied for a course':'कोर्स के लिए आवेदन किया','Have a seat':'सीट मिली','Got admission':'दाखिला हुआ','By course':'कोर्स के हिसाब से',
+ '* applied, * admitted':'* आवेदन, * दाखिले','* came, * applied, * admitted':'* आए, * आवेदन, * दाखिले',
+ 'Counts people who first came in this time, and where they are now. New enquiries may still apply.':'इस समय में पहली बार आए लोग और वे अब कहाँ तक पहुँचे। नई पूछताछ वाले अभी आवेदन कर सकते हैं।',
 }

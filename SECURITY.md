@@ -70,3 +70,5 @@ Migration 087 · Paper reminders use approved templates and the same checks as e
 Migration 088 · A planned call shows the lead's phone number to owners, managers and agents who may see that lead, not to analysts in the calendar.
 
 Migration 089 · Only the owner reads or saves the rules that give new leads to agents. A rule can only name active agents of the same workspace, and every lead it gives is written in the access history.
+
+Migration 090 · The admissions report counts only leads the reader may open. Numbers for each teammate are for owners and managers.

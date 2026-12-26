@@ -5,6 +5,7 @@ import {useLoad,type Session} from './data'
 import {endings} from './automation'
 import {DealReport} from './Deals'
 import VisitReport from './VisitReport'
+import AdmissionReport from './AdmissionReport'
 import {useBar} from './Shell'
 import {useLayout} from './layout'
 import {saveFile} from './files'
@@ -63,6 +64,7 @@ export default function Reports({client,workspace,role}:Session){
  <Card><Heading>New leads each day</Heading>{r.added?<Days key={days} rows={r.daily}/>:<Muted>No new leads in this period.</Muted>}</Card>
  <Card><Heading>All leads by stage, now</Heading><Bars rows={r.stages}/></Card>
  {!narrowed&&<DealReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('applications')&&<AdmissionReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('visits')&&on('properties')&&<VisitReport client={client} workspace={workspace} days={days} round={round}/>}
  {!!r.sources.length&&<Card><Heading>New leads by source</Heading><Bars rows={r.sources.map(s=>({name:ours(s.name),n:s.n,note:s.won+' won'}))}/></Card>}
  {!!r.members?.length&&<Card><Heading>Team</Heading>{r.members.map(m=><View key={m.name} style={{gap:2}}><Body strong raw>{ours(m.name)}</Body><Muted>{`${m.leads} leads now · ${m.replies} replies · ${m.won} won from new leads`}</Muted></View>)}</Card>}
