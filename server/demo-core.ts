@@ -248,6 +248,7 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      for(const [n,title,words,lead] of [[0,'Late delivery','Parcel came 4 days late',dev],[1,'Wrong size sent','Ordered M, got L',null],[2,'Bill copy needed','Sent by email',null]] as const)await call(owner,'save_record($1,$2,$3,null,$4,$5,$6,$7)',[w,section,randomUUID(),lead,title,steps[n].id,JSON.stringify({[what]:words,[by]:addDays(dayIn('Asia/Kolkata'),n+1)})])
    }
    if(pack.starts.includes('products'))for(const [item,price] of [['Blue cotton kurta',129900],['Festive saree',349900]] as const){
+     if(price===129900)await call(owner,'save_offer($1,$2,null,$3,$4,$5,$6,null,$7)',[w,randomUUID(),'Festive offer','On every kurta and saree.',dayIn('Asia/Kolkata'),addDays(dayIn('Asia/Kolkata'),14),JSON.stringify({code:'FESTIVE10',percent:10,most:50000,minimum:99900,uses:100,once:true})])
      const made=randomUUID();await call(owner,"save_product($1,$2,null,$3,null,'',$4,null,8,null,true,null,false)",[w,made,item,price])
      if(price===129900)await call(owner,'save_choices($1,$2,0,$3)',[w,made,JSON.stringify([['S',4],['M',6],['L',0],['XL',3]].map(([size,stock])=>({size,stock})))])
    }

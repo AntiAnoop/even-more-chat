@@ -224,6 +224,20 @@ test('merging and erasing never lose or revive what others add at that moment',a
  }
  assert.deepEqual(lost,[])
 })
+test('a coupon is used no more often than allowed, and the last size is sold once',async t=>{
+ const db=await fresh(t),buyers=[],id=randomUUID(),version=()=>db.one('select version v from public.products where id=$1',[id]);for(let n=0;n<12;n++)buyers.push(await lead(db,'Coupon '+n,'+9198224000'+(10+n),agent))
+ await db.call(owner,'save_sections($1,$2,$3)',[w,(await db.call(owner,'workspace_setup($1)',[w])).version,JSON.stringify([{key:'offers',shown:true}])]);await db.call(owner,"save_product($1,$2,null,'Kurta',null,'',1000,null,null,null,true,null,false)",[w,id])
+ for(let i=0;i<5;i++){
+  const today=await db.one('select crm_fake.today($1)::text v',[w]),code='CODE'+i,offer=randomUUID();await db.call(owner,"save_offer($1,$2,null,'Sale','',$3,$3,null,$4)",[w,offer,today,JSON.stringify({code,amount:100,uses:3,once:true})])
+  await db.call(owner,'save_choices($1,$2,$3,$4)',[w,id,await version(),JSON.stringify([{size:'S'+i,stock:5},{size:'M'+i,stock:50}])]);const [a,b]=(await db.call(owner,'list_choices($1,$2)',[w,id])).map(c=>c.id)
+  const order=(n,p,off)=>{const made=randomUUID();return db.call(agent,"save_order($1,$2,$3,null,$4,0,0,'','',$5,$6)",[w,buyers[n],made,JSON.stringify(p.map(product=>({product,quantity:1}))),p.length*1000-off,off?code:null]).then(()=>made)}
+  const r=await together(12,n=>order(n,[b],100));assert.equal(wins(r),3);assert.ok(r.filter(x=>x.code).every(x=>x.why==='refresh_required'),JSON.stringify(r));assert.equal(await db.one('select count(*)::int v from public.orders where offer_id=$1',[offer]),3)
+  // Everyone confirms the same small stock while the main product gets a new price.
+  const made=[];for(let n=0;n<12;n++)made.push(await order(n,n%2?[a,b]:[b,a],0))
+  const sold=await together(13,async n=>n<12?db.call(owner,"move_order($1,$2,0,'confirmed',true)",[w,made[n]]):db.call(owner,"save_product($1,$2,$3,'Kurta '||$4,null,$4,1000,null,null,null,true,null,false)",[w,id,await version(),'Round '+i]))
+  assert.deepEqual(sold.filter(x=>x.code),[]);assert.equal(sold.slice(0,12).filter(x=>!x.v.length).length,5);assert.equal(await db.one('select stock v from public.products where id=$1',[a]),0)
+ }
+})
 test('the last item is sold once, and an outside shop is heard once',async t=>{
  const db=await fresh(t),buyers=[],kinds={},count=(sql,args)=>db.one('select count(*)::int v from '+sql,args)
  const product=async(code,stock)=>{const id=randomUUID();await db.call(owner,"save_product($1,$2,null,$3,$3,'',1000,null,$4,null,true,null,false)",[w,id,code,stock]);return id}

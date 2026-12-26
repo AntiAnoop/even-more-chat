@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Give an offer a coupon code, with limits, and use it on an order.
 - Add sizes and colours to a product, each with its own stock and price.
 - Link a student and a parent, and choose who gets papers and news and who gets fee messages.
 - Ask the application fee and the course fee of a student, at once or in up to 12 monthly instalments, and see on the application what was paid.
