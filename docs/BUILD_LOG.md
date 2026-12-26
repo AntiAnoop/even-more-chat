@@ -204,4 +204,6 @@ C6 finance · PR 114, migration 113. Policies are the memberships of 104 with a 
 
 C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and up to five prices by quantity, worked out in `order_items`. An accepted quote becomes one order at the quoted price. An order can leave in parts; the last part ships it. New are dealer companies with several contacts, and sales and overdue money by dealer and area.
 
-+ ready-made sections · No migration. Examples for each business in `shared/ready.ts` are copied into a section of the company's own (082), so access, automations and the lead page work as before. A test adds every one in English and in Hindi.
++ ready-made sections · PR 116, no migration. Examples for each business in `shared/ready.ts` are copied into a section of the company's own (082), so access, automations and the lead page work as before. A test adds every one in English and in Hindi.
+
++ messages some time later · Migration 115. One new start for automations covers review requests, buy again, "we miss you" and birthdays. The view `crm_fake.finished` says what is over in every kind of business. Checked again when the message is written: a return, a new visit or a new order stops it.
