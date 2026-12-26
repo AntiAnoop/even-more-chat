@@ -8,13 +8,15 @@ import {addDays,dayIn,lengths,visitSetup,visitList,visitStates,weekday,type Visi
 import {dayWord,hostWord,whenWord,timeWord} from './VisitTime'
 import {fill,say,sayAs,when} from './say'
 import {money} from './shop'
+import {deskDay,type Desk} from './desk'
+import {DeskLine,Late,WaitCard} from './FrontDesk'
 import BookTime from './BookTime'
 import VisitFee from './VisitFee'
 import {useLayout} from './layout'
 import {useUnsaved} from './leave'
 
 type Scope={client:SupabaseClient,workspace:string,denied:()=>void}
-export function VisitLine({item:v,zone,writer,changed,...scope}:Scope & {item:Visit,zone:string,writer:boolean,changed:()=>void}){
+export function VisitLine({item:v,zone,writer,changed,desk,...scope}:Scope & {item:Visit,zone:string,writer:boolean,changed:()=>void,desk?:Desk|null}){
  const {busy,problem,act}=useAction(scope.denied)
  const [mode,set]=useState<'view'|'move'|'cancel'|'back'>('view'),[after,count]=useState('')
  const finish=async(next_state:string)=>{
@@ -36,6 +38,7 @@ export function VisitLine({item:v,zone,writer,changed,...scope}:Scope & {item:Vi
  {!!v.note&&<Muted raw>{v.note}</Muted>}
  {care&&v.state==='done'&&!!v.back_on&&<Body raw>{fill('Should come back: *',dayWord(v.back_on,dayIn(zone)))}</Body>}
  {!!problem&&<Notice>{problem}</Notice>}
+ {desk&&writer&&mode==='view'&&<DeskLine {...scope} v={v} desk={desk} changed={changed}/>}
  {care&&mode==='view'&&<VisitFee {...scope} v={v} writer={writer} changed={changed}/>}
  {writer&&v.state!=='cancelled'&&(mode==='move'?<BookTime {...scope} lead={v.lead_id} visit={v} close={()=>set('view')} done={()=>{set('view');changed()}}/>:
  mode==='cancel'?<><Notice>{call?'Cancel this call?':care?'Cancel this appointment?':'Cancel this visit?'}</Notice><Row><Tap label={call?'Yes, cancel call':care?'Yes, cancel it':'Yes, cancel visit'} tone="danger" disabled={busy} press={()=>void finish('cancelled')}/><Tap label={call?'Keep call':care?'Keep it':'Keep visit'} disabled={busy} press={()=>set('view')}/></Row></>:
@@ -55,16 +58,18 @@ export function VisitLine({item:v,zone,writer,changed,...scope}:Scope & {item:Vi
 
 export default function Visits({role,...scope}:Session & {denied:()=>void}){
  const {workspace,client}=scope
- const [picked,pick]=useState(''),[mine,filter]=useState(false),[doctor,only]=useState(''),{care}=useLayout(),[hours,edit]=useState(false)
+ const [picked,pick]=useState(''),[mine,filter]=useState(false),[doctor,only]=useState(''),{care,on}=useLayout(),[hours,edit]=useState(false)
  const setup=useLoad(async()=>visitSetup.parse((await client.rpc('visit_setup',{workspace}).throwOnError()).data),workspace)
  const zone=setup.data?.time_zone??'UTC',today=dayIn(zone),day=picked||today,monday=addDays(day,1-weekday(day))
  const key=[workspace,day,mine,zone].join('|')
  const list=useLoad(async()=>setup.data?visitList.parse((await client.rpc('list_visits',{workspace,first_day:day,day_count:1,only_mine:mine}).throwOnError()).data):null,key+!!setup.data)
- const refresh=()=>{setup.reload();list.reload()}
+ // The desk of a clinic or salon. Without it the calendar still works.
+ const helps=care&&on('people')&&role!=='analyst',desk=useLoad(async()=>helps&&setup.data?deskDay.parse((await client.rpc('day_desk',{workspace,day}).throwOnError()).data):null,key+helps+!!setup.data),table=desk.of===key+helps+!!setup.data?desk.data:null
+ const again=()=>{list.reload();desk.reload()},refresh=()=>{setup.reload();again()}
  useBar({refresh,refreshLabel:'Refresh visits'})
  const data=list.of===key+!!setup.data?list.data:null
  const doctors=[...new Map((data?.visits??[]).filter(v=>v.kind==='appointment').map(v=>[v.host,v.host_name]))],seen=doctors.some(([id])=>id===doctor)?doctor:''
- const line=(v:Visit)=><VisitLine key={v.id+':'+v.version} {...scope} writer={role!=='analyst'} item={v} zone={zone} changed={list.reload}/>
+ const line=(v:Visit)=><VisitLine key={v.id+':'+v.version} {...scope} writer={role!=='analyst'} item={v} zone={zone} desk={dayIn(zone,v.starts)===day?table:null} changed={again}/>
  if(setup.failed||list.failed)return <><Notice>Could not load visits.</Notice><Tap label="Try again" press={refresh}/></>
  if(!setup.data)return <Muted>Loading…</Muted>
  if(hours)return <Hours {...scope} initial={setup.data} close={()=>edit(false)} done={()=>{edit(false);refresh()}}/>
@@ -80,8 +85,11 @@ export default function Visits({role,...scope}:Session & {denied:()=>void}){
  </Card>
  <Heading raw>{dayWord(day,today)}</Heading>
  {doctors.length>1&&<Row><Tap label="Everyone" selected={!seen} press={()=>only('')}/>{doctors.map(([id,name])=><Tap key={id} raw label={name} selected={seen===id} press={()=>only(id)}/>)}</Row>}
+ {helps&&desk.failed&&<Notice>Could not load queue numbers and the waiting list.</Notice>}
+ {table&&day===today&&doctors.length>0&&<Late {...scope} doctors={doctors} visits={data?.visits??[]} desk={table} changed={again}/>}
  {!data?<Muted>Loading…</Muted>:data.visits.length?data.visits.filter(v=>!seen||v.host===seen).map(line):<Muted>{care?'No appointments this day. Book from a lead or chat.':'No visits this day. Book from a lead or chat.'}</Muted>}
  {!!waiting.length&&<><Heading>Waiting for an outcome</Heading>{waiting.map(line)}</>}
+ {table&&<WaitCard waits={table.waits}/>}
  </>
 }
 

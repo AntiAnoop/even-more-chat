@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | + features, step P5 gift cards and dealer schemes, on `feature/c7-gifts`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `GiftCards`, `Schemes`, `Offers`, `Dealers`, `SendOffer` | 119, replaces `lead_file`; 120 to 122 kept for P6 | none |
+| Claude | + features, step P6 calendar: waiting list, queue number, running late, on `feature/c7-calendar`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `FrontDesk`, `desk.ts`, `Visits`, `LeadVisits` | 120, replaces `lead_file` and `refuse_closed`; 121 and 122 kept for the rest of P6 | none |
 
 ## Work that can proceed without accounts
 

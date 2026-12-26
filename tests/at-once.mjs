@@ -562,3 +562,10 @@ test('a gift card used by several people at once never goes below nothing',async
  const same=await together(6,()=>db.call(owner,"use_gift_card($1,$2,$3,500,'Bill')",[w,card,use]));assert.equal(wins(same),6,JSON.stringify(same));const back=await together(6,()=>db.call(owner,'undo_gift_use($1,$2)',[w,use]));assert.equal(wins(back),6,JSON.stringify(back))
  assert.equal(Number(await db.one('select crm_fake.gift_left(c) v from crm_fake.gift_cards c where c.id=$1',[card])),1000)
 })
+test('people arriving at once each get their own number, and one cancelled time is taken once',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),doctor=randomUUID(),service=randomUUID(),visits=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['people','services','visits'].map(key=>({key,shown:true})))])
+ await db.call(owner,"save_service($1,$2,null,'Consultation',50000,'{\"minutes\":15}')",[w,service]);await db.call(owner,"save_person($1,$2,null,'Dr. Meera','{}',$3,'[]',$4)",[w,doctor,JSON.stringify([1,2,3,4,5,6,7].map(day=>({day,opens:600,closes:1200}))),[service]])
+ const today=await db.one('select crm_fake.today($1)::text v',[w]),person=await db.one('select id v from public.leads where tenant_id=$1 order by name limit 1',[w]),at=n=>new Date(Date.parse(today+'T10:00:00+05:30')+3*864e5+n*9e5).toISOString()
+ for(let n=0;n<6;n++){const id=randomUUID();visits.push(id);await db.call(owner,"book_appointment($1,$2,$3,$4,$5,$6,false,'')",[w,id,person,service,doctor,at(n)]);await db.query("update crm_fake.visits set starts=starts-interval '3 days',ends=ends-interval '3 days' where id=$1",[id])}
+ const all=await together(12,n=>db.call(owner,'arrive($1,$2,0,true)',[w,visits[n%6]]));assert.equal(wins(all),12,JSON.stringify(all));assert.equal(await db.one("select string_agg(number::text,',' order by number) v from crm_fake.visit_queue",[]),'1,2,3,4,5,6')
+})

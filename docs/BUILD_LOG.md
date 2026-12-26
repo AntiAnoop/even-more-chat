@@ -214,4 +214,6 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + points and refer a friend · PR 120, migration 118. Points hang on the payment entry, so taking an entry back or refunding it takes the points too, whatever the settings are by then.
 
-+ gift cards and dealer schemes · Migration 119. A card is locked while it is used, so its balance cannot go below nothing. Scheme progress is worked out from the orders of a company's people, so a cancelled order leaves it at once.
++ gift cards and dealer schemes · PR 121, migration 119. A card is locked while it is used, so its balance cannot go below nothing. Scheme progress is worked out from the orders of a company's people, so a cancelled order leaves it at once.
+
++ waiting list, queue number and running late · Migration 120. Numbers are given with the doctor's row locked. Also fixed: a closed workspace with an appointment for a service was never deleted after 30 days, because clearing the link counted as a change.
