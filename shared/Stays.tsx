@@ -10,7 +10,7 @@ import {useLayout} from './layout'
 import {useUnsaved} from './leave'
 import {Parts} from './Quotes'
 import Rooms from './Rooms'
-import {fill,say} from './say'
+import {fill,say,when} from './say'
 import {Chips,chipSize,useBar} from './Shell'
 import {money} from './shop'
 import {freeRooms,stay,stayList,stayStates,type Stay} from './stay'
@@ -27,7 +27,7 @@ function Item({client,workspace,denied,item:s,lead,edit,changed}:Scope & {item:S
  const setup=useLoad(async()=>s.dues.length?paySetup.parse((await client.rpc('pay_setup',{workspace}).throwOnError()).data):null,workspace+s.dues.length,true)
  const run=async(fn:string,args:object)=>{await act(async()=>{await client.rpc(fn,{workspace,stay:s.id,expected:s.version,...args}).throwOnError()},{changed:'This booking just changed. Check it and try again.'});changed()},move=(stay_state:string)=>void run('move_stay',{stay_state})
  return <><Card><Row between><View style={{flex:1,minWidth:0}}><Body strong raw>{lead?s.title:s.lead_name}</Body></View><Pill label={s.hold_over?'Hold is over':word} tone={s.hold_over?'bad':tone}/></Row><Muted raw>{[fill('Stay *','#'+s.number),!lead&&s.title].filter(Boolean).join(' · ')}</Muted><StayFacts item={s}/>
- {!!s.held_until&&!s.hold_over&&<Muted raw>{fill('Held until *',new Date(s.held_until).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</Muted>}{!!s.note&&<Muted raw>{s.note}</Muted>}{!!problem&&<Notice>{problem}</Notice>}
+ {!!s.held_until&&!s.hold_over&&<Muted raw>{fill('Held until *',when(s.held_until,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</Muted>}{!!s.note&&<Muted raw>{s.note}</Muted>}{!!problem&&<Notice>{problem}</Notice>}
  {mode==='stop'?<><Notice tone="warn">Cancel this booking? The room is free for others at once.</Notice><Row><Tap label="Yes, cancel it" tone="danger" disabled={busy} press={()=>move('cancelled')}/><Tap label="Keep it" disabled={busy} press={()=>go('')}/></Row></>
  :mode==='pay'?<Parts item={s} busy={busy} close={()=>go('')} save={due_parts=>void run('stay_dues',{due_parts})}/>
  :on('rooms')&&<Row>{(s.state==='hold'||s.state==='cancelled')&&<Tap label={s.state==='hold'?'Book it':'Book it again'} tone={s.state==='hold'?'primary':'quiet'} disabled={busy} press={()=>move('booked')}/>}{s.state==='booked'&&s.arrives<=s.today&&<Tap label="Guest arrived" tone="primary" disabled={busy} press={()=>move('arrived')}/>}{s.state==='arrived'&&<Tap label="Guest has left" tone="primary" disabled={busy} press={()=>move('left')}/>}

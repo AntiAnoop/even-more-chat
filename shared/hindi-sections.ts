@@ -26,7 +26,7 @@ export const sections:Record<string,string>={
  'Legal':'कानूनी सेवा','Agency':'एजेंसी','Freelancer':'फ़्रीलांसर','Photographer':'फ़ोटोग्राफ़र',
  'Quotes':'कोटेशन','Jobs':'जॉब','Events and weddings':'इवेंट और शादियाँ','Event planner':'इवेंट प्लानर',
  'Venue':'इवेंट की जगह','Decorator':'डेकोरेटर','Wedding caterer':'शादी के कैटरर','Wedding photographer':'शादी के फ़ोटोग्राफ़र',
- 'Ticketed events':'टिकट वाले इवेंट','Packages':'पैकेज','Event dates':'इवेंट की तारीखें','Wholesale and manufacturing':'थोक और निर्माण',
+ 'Ticketed events':'टिकट वाले इवेंट','Packages':'पैकेज','Wholesale and manufacturing':'थोक और निर्माण',
  'Distributor':'डिस्ट्रीब्यूटर','Wholesaler':'थोक विक्रेता','Manufacturer':'निर्माता','Exporter':'निर्यातक',
  'Dealer prices':'डीलर के दाम','Start blank':'खाली शुरू करें','Property enquiry menu':'प्रॉपर्टी पूछताछ मेन्यू','Shop menu':'दुकान मेन्यू',
  'Clinic menu':'क्लिनिक मेन्यू','Simple welcome menu':'सरल स्वागत संदेश','Site visit reminder':'साइट विज़िट की याद','Brochure follow-up':'ब्रोशर के बाद फ़ॉलो-अप',

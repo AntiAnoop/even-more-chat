@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Bookings for trips and events: hold a date that opens again by itself, a month view, a limit for each day, from quote to finished, sent in the chat, with a report by place, month and team member.
 - Hotel rooms: kinds of room, prices by season, free rooms for any days, holds that end by themselves, arrival and leaving, sent in the chat, and paid by UPI (practice).
 - Packages for travel and events: place, days, price, what is included and a plan of each day, sent in the chat or used to start a quote.
 - Jobs for home and professional services: first look or work, person, area, address, day and arrival time, sent in the chat, marked from the trip to done, and a report of late jobs.

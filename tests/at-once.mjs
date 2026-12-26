@@ -502,3 +502,11 @@ test('the last room goes to one guest, also when a hold ends and rooms are excha
  const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(won.length*2,i=>i%2?db.call(owner,"move_stay($1,$2,0,'cancelled')",[w,stays[won[i>>1]]]):save(won[i>>1],1-won[i>>1]%2,0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','RM001'].includes(x.code)),[],JSON.stringify(moved))
  for(const room of rooms)assert.ok(await db.one("select coalesce(sum(count),0)::int v from crm_fake.stays where room_id=$1 and state='booked'",[room])<=3)
 })
+test('one date goes to one customer, also when dates are exchanged at once',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),ids=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'bookings',shown:true}])]);await db.call(owner,'set_day_limit($1,1)',[w])
+ for(let n=0;n<12;n++)who.push(await lead(db,'Family '+n,'+9198443000'+(10+n),agent))
+ const save=(n,day,expected=null)=>db.call(owner,"save_booking($1,$2,$3,$4,'Wedding','',$5,$5,null,null,24,'')",[w,ids[n],expected,who[n],day])
+ const all=await together(12,n=>save(n,n%2?'2099-01-01':'2099-02-01'));assert.equal(wins(all),2,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['BK001'],JSON.stringify(all))
+ const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(8,i=>i%2?db.call(owner,"move_booking($1,$2,0,'booked')",[w,ids[won[(i>>1)%2]]]):save(won[(i>>1)%2],won[(i>>1)%2]%2?'2099-02-01':'2099-01-01',0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','BK001'].includes(x.code)),[],JSON.stringify(moved))
+ for(const day of ['2099-01-01','2099-02-01'])assert.ok(await db.one("select count(*)::int v from crm_fake.bookings where tenant_id=$1 and first_day=$2 and state<>'cancelled'",[w,day])<=1)
+})
