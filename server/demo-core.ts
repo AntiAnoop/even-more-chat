@@ -204,6 +204,7 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      const id=randomUUID(),lead=await call(owner,'(select id from leads where tenant_id=$1 and name=$2)',[workspace,who]);await call(owner,'save_application($1,$2,null,$3,$4,$5,$6,$7,$8)',[workspace,id,lead,course,ids[0],student,parent,phone])
      for(const [n,state] of states.entries())await call(owner,'move_application($1,$2,$3,$4)',[workspace,id,n,state])
      await call(owner,"mark_paper($1,$2,$3,'Photo',true)",[workspace,id,states.length])
+     if(who==='Mira Example')await call(owner,'add_fees($1,$2,$3)',[workspace,id,JSON.stringify([['Application fee',100000,0],['Course fee 1 of 2',9000000,30],['Course fee 2 of 2',9000000,60]].map(([title,amount,ahead])=>({id:randomUUID(),title,amount,due_on:from(Number(ahead))})))])
    }
  }
  for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]]] as const){

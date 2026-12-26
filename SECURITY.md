@@ -72,3 +72,5 @@ Migration 088 · A planned call shows the lead's phone number to owners, manager
 Migration 089 · Only the owner reads or saves the rules that give new leads to agents. A rule can only name active agents of the same workspace, and every lead it gives is written in the access history.
 
 Migration 090 · The admissions report counts only leads the reader may open. Numbers for each teammate are for owners and managers.
+
+Migration 091 · Fees follow the payment rules of 078: who may change the lead may ask, and only people with the payments right record money. Practice UPI only.

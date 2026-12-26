@@ -154,4 +154,6 @@ C3 calls and visits · PR 90, migration 088. A call takes its time in the same t
 
 C3 giving leads · PR 91, migration 089. The worker gives a new lead by the first rule that fits, whole words only, to the agent with the fewest open leads.
 
-C3 admissions report · Migration 090. Counts the people who came in the chosen time once in each group, and the seat they still have.
+C3 admissions report · PR 92, migration 090. Counts the people who came in the chosen time once in each group, and the seat they still have.
+
+C3 fees · Migration 091. A fee is an ordinary payment with a link to its application, so UPI codes, reminders, refunds and the bank check work as they did.

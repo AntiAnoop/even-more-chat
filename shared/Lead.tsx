@@ -24,7 +24,7 @@ type Send=(fn:string,args:Record<string,unknown>,changed?:string)=>Promise<boole
 const terse=(value:string|number|boolean|undefined)=>value===undefined?'Not set':value===true?'Yes':value===false?'No':String(value)
 export default function Lead({client,workspace,role,denied,id,config,members,back,message}:Scope & {id:string,config:Config,members:Member[],back:()=>void,message?:(lead:string)=>void}){
  const {busy,problem,act}=useAction(denied)
- const [editing,edit]=useState(false)
+ const [editing,edit]=useState(false),[fees,asked]=useState(0),[paid,came]=useState(0)
  const item=useLoad(async()=>{
    const [lead,consent]=await Promise.all([client.rpc('lead_detail',{workspace,lead:id}).throwOnError(),client.rpc('lead_consent',{workspace,lead:id}).throwOnError()])
    return {...detail.parse(lead.data),consent:z.enum(['granted','withdrawn','stopped','unknown']).parse(consent.data)}
@@ -44,8 +44,8 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap raw key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||item.loading||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
  <CameFrom client={client} workspace={workspace} lead={id}/>
  <Deals key={workspace+id} buyer={lead.name} client={client} workspace={workspace} lead={id} writer={writer} denied={denied} changed={()=>{item.reload();refreshProperties(n=>n+1)}}/>
- <LeadApplications {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={item.reload}/>
- <LeadDues key={'dues'+id+properties} client={client} workspace={workspace} lead={id} role={role} denied={denied} changed={item.reload}/>
+ <LeadApplications {...{client,workspace,role,denied}} lead={id} name={lead.name} round={paid} changed={()=>{asked(n=>n+1);item.reload()}}/>
+ <LeadDues key={'dues'+id+properties+'-'+fees} client={client} workspace={workspace} lead={id} role={role} denied={denied} changed={()=>{came(n=>n+1);item.reload()}}/>
  <LeadVisits client={client} workspace={workspace} lead={id} name={lead.name} writer={writer} denied={denied} changed={item.reload}/>
  <LeadUnits key={id+properties} client={client} workspace={workspace} lead={id} name={lead.name} details={lead.details} fields={config.fields} writer={writer} denied={denied} changed={item.reload}/>
  <LeadOrders client={client} workspace={workspace} lead={id} writer={writer} denied={denied}/>
