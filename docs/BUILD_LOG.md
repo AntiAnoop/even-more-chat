@@ -152,4 +152,6 @@ C3 paper reminders · PR 89, migration 087. An application starts automations li
 
 C3 calls and visits · PR 90, migration 088. A call takes its time in the same table as a visit, so one person is never booked twice.
 
-C3 giving leads · Migration 089. The worker gives a new lead by the first rule that fits, whole words only, to the agent with the fewest open leads.
+C3 giving leads · PR 91, migration 089. The worker gives a new lead by the first rule that fits, whole words only, to the agent with the fewest open leads.
+
+C3 admissions report · Migration 090. Counts the people who came in the chosen time once in each group, and the seat they still have.
