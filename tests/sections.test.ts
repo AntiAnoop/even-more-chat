@@ -112,7 +112,9 @@ test('the demo has one workspace for each finished kind of business',async()=>{
  const {db,call,on,...d}=await setup()
  try{
  await showcase({db,call,...d});await samples({db,call,...d})
- const list=(await db.query<{id:string,category:string}>('select id,category from public.tenants order by name')).rows,shops:string[]=[]
+ const list=(await db.query<{id:string,category:string,name:string}>('select id,category,name from public.tenants order by name')).rows,shops:string[]=[]
+ // The phone app opens the first one, and its test looks for the people there.
+ assert.equal(list[0].name,'Demo Academy')
  for(const t of list)if((await on(t.id)).includes('products'))shops.push(t.category)
  assert.deepEqual(list.map(t=>t.category).sort(),['auto','clinic','d2c','education','events','finance','food','general','realestate','salon','services','travel','wholesale']);assert.deepEqual(shops.sort(),['d2c','education','food','wholesale'])
  }finally{await db.close()}
