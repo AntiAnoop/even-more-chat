@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Memberships for gyms, salons and spas: plans, renewal without a gap, price by UPI (practice), reminders before the end, and a report of renewals and customers who stopped coming.
 - Ask for the fee of an appointment by UPI (practice).
 - Report of bookings and no-shows by person, service and weekday.
 - Customers can book, move and cancel an appointment by themselves in the chat, in English or Hindi. Start from the example "Book in the chat".

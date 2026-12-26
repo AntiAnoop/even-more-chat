@@ -208,7 +208,7 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
    }
  }
  // The list is in order of names, and Demo Academy stays the first: the tests and new visitors open that one.
- for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]]] as const){
+ for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]],['salon','Gym','Glow Fitness and Spa',[['Riya Example','Member'],['Aman Example','Member'],['Zoya Example','Trial or first visit']]]] as const){
    const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
    for(const [i,[who,stage]] of leads.entries()){
      await call(owner,'capture_lead($1,$2,$3,$4,$5,null)',[w,randomUUID(),who,'+91981110000'+(i+1),'Website'])
@@ -251,6 +251,14 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
        await call(owner,"save_person($1,$2,null,$3,$4,$5,'[]',$6)",[w,person,title,JSON.stringify(facts),JSON.stringify(every.flatMap(day=>hours.map(([opens,closes])=>({day,opens,closes})))),does])
      const lead=await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,'Sana Example'])
      for(const ahead of [1,2]){const [,,slot]=await call<{at:string}[]>(owner,'free_appointments($1,$2,$3,$4,$5,null)',[w,lead,consult,meera,addDays(dayIn('Asia/Kolkata'),ahead)]);if(slot){await call(owner,"book_appointment($1,$2,$3,$4,$5,$6,false,'')",[w,randomUUID(),lead,consult,meera,slot.at]);break}}
+   }
+   if(id==='salon'){
+     // One membership that ends this week, one that ended, and one that just began.
+     const three=randomUUID(),year=randomUUID(),cut=randomUUID(),every=[1,2,3,4,5,6],today=dayIn('Asia/Kolkata')
+     for(const [plan,title,price,months] of [[three,'Gym 3 months',450000,3],[year,'Gym yearly',1500000,12]] as const)await call(owner,"save_plan($1,$2,null,$3,$4,$5,'')",[w,plan,title,price,months])
+     await call(owner,'save_calendar($1,$2,600,1200,30,24,$3)',[w,every,'8 Sample Road, Pune']);await call(owner,"save_service($1,$2,null,'Haircut',60000,$3)",[w,cut,JSON.stringify({minutes:45})])
+     await call(owner,"save_person($1,$2,null,'Priya Example',$3,$4,'[]',$5)",[w,randomUUID(),JSON.stringify({skill:'Hair and spa'}),JSON.stringify(every.map(day=>({day,opens:600,closes:1200}))),[cut]])
+     for(const [who,plan,days] of [['Riya Example',three,-87],['Aman Example',three,-100],['Zoya Example',year,0]] as const)await call(owner,'start_pass($1,$2,$3,$4,null,$5)',[w,randomUUID(),await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,who]),plan,addDays(today,days)])
    }
    if(id==='general'){
      // A section the owner built: one entry on each step.
