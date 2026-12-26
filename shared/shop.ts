@@ -58,8 +58,8 @@ export const orders=z.array(z.object({id:z.uuid(),number:z.number(),lead_id:z.uu
 export type OrderRow=z.infer<typeof orders>[number]
 export const carts=z.array(z.object({id:z.uuid(),lead_id:z.uuid(),lead_name:z.string(),items:z.string(),total:z.number(),link:z.string().nullable(),at:z.string(),reminded:z.boolean()}))
 export type Cart=z.infer<typeof carts>[number]
-export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),delivery:z.number(),discount:z.number(),subtotal:z.number(),total:z.number(),address:z.string(),note:z.string(),courier:z.string(),tracking:z.string().nullable(),external:z.string().nullable(),created_at:z.string(),moves:z.array(z.string()),
+export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),delivery:z.number(),discount:z.number(),coupon:z.string().nullish(),subtotal:z.number(),total:z.number(),address:z.string(),note:z.string(),courier:z.string(),tracking:z.string().nullable(),external:z.string().nullable(),created_at:z.string(),moves:z.array(z.string()),
  lines:z.array(z.object({id:z.uuid(),product_id:z.uuid().nullable(),name:z.string(),code:z.string().nullable(),price:z.number(),quantity:z.number(),sum:z.number(),taken:z.boolean()})),
  events:z.array(z.object({id:z.uuid(),at:z.string(),kind:z.string(),detail:z.string().nullable(),by:z.string().nullable()}))})
 export type Order=z.infer<typeof order>
-export const quote=z.object({subtotal:z.number(),total:z.number(),lines:z.array(z.object({name:z.string(),price:z.number(),quantity:z.number(),sum:z.number()}))})
+export const quote=z.object({subtotal:z.number(),total:z.number(),discount:z.number().default(0),coupon_problem:z.string().nullish(),minimum:z.number().nullish(),lines:z.array(z.object({name:z.string(),price:z.number(),quantity:z.number(),sum:z.number()}))})

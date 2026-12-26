@@ -160,4 +160,6 @@ C3 fees · PR 93, migration 091. A fee is an ordinary payment with a link to its
 
 C3 student and parent · PR 94, migration 092. The other person is a lead of their own, so permission, opt-out and the chat are theirs. Changing who gets messages stops the ones that wait.
 
-C4 sizes and colours · Migration 093. A size is a product row under the main one, so orders, stock, restocking, files and outside shops work as before.
+C4 sizes and colours · PR 95, migration 093. A size is a product row under the main one, so orders, stock, restocking, files and outside shops work as before.
+
+C4 coupon codes · Migration 094. A code is part of an offer. The database works out the discount and counts uses under a lock; a cancelled order gives its use back.

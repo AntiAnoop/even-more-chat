@@ -4,6 +4,7 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import Icon from './Icon'
 import {requestId} from './crm'
+import {couponProblems} from './coupon'
 import {useAction,useLoad} from './data'
 import {useUnsaved} from './leave'
 import {picture} from './marketing'
@@ -54,29 +55,30 @@ const count=(q:string)=>/^[1-9]\d{0,2}$/.test(q.trim())?Number(q):0
 export function OrderForm({client,workspace,lead,name,start,close,saved,denied,look,latest}:Shop & {lead:string,name:string,start?:Order,close:()=>void,saved:(id:string,told?:string)=>void,denied:()=>void,look?:()=>void,latest?:()=>void}){
  const {busy,problem,act}=useAction(denied)
  const [items,set]=useState<Pick[]>(()=>start?.lines.map(l=>({key:l.id,line:l.id,product:l.product_id??undefined,name:l.name,price:l.price,quantity:String(l.quantity)}))??[])
- const [send,deliver]=useState(typed(start?.delivery||null)),[less,reduce]=useState(typed(start?.discount||null)),[address,place]=useState(start?.address??''),[note,write]=useState(start?.note??''),[adding,add]=useState(!start)
+ const [send,deliver]=useState(typed(start?.delivery||null)),[less,reduce]=useState(typed(start?.coupon?null:start?.discount||null)),[address,place]=useState(start?.address??''),[note,write]=useState(start?.note??''),[code,use]=useState(start?.coupon??''),[adding,add]=useState(!start)
  // The same number is used again when the answer to a new order is lost.
  const id=useRef(start?.id??requestId()),version=useRef(start?.version??null).current,stale=!!start&&start.version!==version
- const delivery=paiseOf(send),discount=paiseOf(less),wrong=items.some(i=>!count(i.quantity))||delivery===undefined||discount===undefined
+ const coupon=code.trim().toUpperCase(),live=useLoad(async()=>z.array(z.string()).parse((await client.rpc('live_coupons',{workspace}).throwOnError()).data),workspace)
+ const delivery=paiseOf(send),discount=coupon?0:paiseOf(less),wrong=items.some(i=>!count(i.quantity))||delivery===undefined||discount===undefined
  const sent=items.map(i=>i.line?{line:i.line,quantity:count(i.quantity)}:{product:i.product,quantity:count(i.quantity)}),ready=!wrong&&!!items.length
- const first=useRef(JSON.stringify([sent,delivery,discount,address,note])).current,key=ready?JSON.stringify([sent,delivery,discount]):''
- useUnsaved(JSON.stringify([sent,delivery,discount,address,note])!==first)
- const sum=useLoad(async()=>ready?quote.parse((await client.rpc('price_order',{workspace,purchase:start?.id??null,items:sent,shipping:delivery??0,discount:discount??0}).throwOnError()).data):null,key)
+ const first=useRef(JSON.stringify([sent,delivery,discount,address,note,coupon])).current,key=ready?JSON.stringify([sent,delivery,discount,coupon]):''
+ useUnsaved(JSON.stringify([sent,delivery,discount,address,note,coupon])!==first)
+ const sum=useLoad(async()=>ready?quote.parse((await client.rpc('price_order',{workspace,purchase:start?.id??null,items:sent,shipping:delivery??0,discount:discount??0,...(coupon?{coupon,lead}:{})}).throwOnError()).data):null,key)
  const total=ready&&sum.of===key&&!sum.loading?sum.data:null
  // A price that changed meanwhile is shown at its line too, not only in the total.
  useEffect(()=>{if(total&&total.lines.some((l,n)=>items[n]&&l.price!==items[n].price))set(items.map((i,n)=>({...i,price:total.lines[n]?.price??i.price})))},[total])
  useEffect(()=>{if(sum.failed)look?.()},[sum.failed])
  // The answer to these changes was lost, but they are what is saved now.
  const tried=useRef('')
- useEffect(()=>{if(stale&&tried.current===JSON.stringify([start!.lines.map(l=>[l.name,l.quantity]),start!.delivery,start!.discount,start!.address,start!.note]))saved(start!.id)},[stale])
+ useEffect(()=>{if(stale&&tried.current===JSON.stringify([start!.lines.map(l=>[l.name,l.quantity]),start!.delivery,start!.coupon?0:start!.discount,start!.address,start!.note,start!.coupon??'']))saved(start!.id)},[stale])
  const choose=(p:Product)=>{
    const at=items.findIndex(i=>i.product===p.id)
    set(at<0?[...items,{key:p.id,product:p.id,name:p.name,price:p.sale??p.price,quantity:'1'}]:items.map((i,n)=>n===at?{...i,quantity:String(Math.min(999,count(i.quantity)+1))}:i));add(false)
  }
  const save=async()=>{
-   if(!total)return
-   let exists=false;tried.current=JSON.stringify([items.map(i=>[i.name,count(i.quantity)]),delivery??0,discount??0,address.trim(),note.trim()])
-   const done=await act(async()=>{try{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:version,items:sent,shipping:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total}).throwOnError()}catch(error){exists=error instanceof Object&&'code' in error&&error.code==='23505';if(!exists)throw error}},
+   if(!total||total.coupon_problem)return
+   let exists=false;tried.current=JSON.stringify([items.map(i=>[i.name,count(i.quantity)]),delivery??0,discount??0,address.trim(),note.trim(),coupon])
+   const done=await act(async()=>{try{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:version,items:sent,shipping:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total,...(coupon?{coupon}:{})}).throwOnError()}catch(error){exists=error instanceof Object&&'code' in error&&error.code==='23505';if(!exists)throw error}},
      {changed:'A price, a product or this order changed meanwhile. Check the new total and save again.',lost:'No confirmation received. Save again safely. The same order will not be added twice.'})
    if(done)saved(id.current,exists?'This order was already added, without your last changes. This is what was saved.':undefined);else{sum.reload();look?.()}
  }
@@ -87,13 +89,15 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  {adding&&items.length<50?<View style={{gap:12}}><ProductPicker client={client} workspace={workspace} word="Add" disabled={busy} choose={choose}/></View>:items.length<50&&<Row><Tap label="Add a product" disabled={busy} press={()=>add(true)}/></Row>}
  {!!items.length&&<>
  {items.some(i=>!count(i.quantity))&&<Muted>Write how many, from 1 to 999.</Muted>}
- <View style={{flexDirection:'row',gap:12}}><View style={{flex:1}}><Field label="Delivery charge" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy} value={send} onChangeText={deliver}/></View><View style={{flex:1}}><Field label="Discount" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy} value={less} onChangeText={reduce}/></View></View>
+ <View style={{flexDirection:'row',gap:12}}><View style={{flex:1}}><Field label="Delivery charge" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy} value={send} onChangeText={deliver}/></View><View style={{flex:1}}><Field label="Discount" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy&&!coupon} value={coupon?typed(total?.discount||null):less} onChangeText={reduce}/></View></View>
+ {(!!live.data?.length||!!start?.coupon||!!coupon)&&<><Field label="Coupon code (optional)" autoCapitalize="characters" maxLength={20} editable={!busy} value={code} onChangeText={use}/>
+ {coupon?<>{!!total?.coupon_problem?<Notice>{total.coupon_problem==='minimum'?fill('This code needs an order of * or more.',money(total.minimum??0)):couponProblems[total.coupon_problem]??'This code has ended.'}</Notice>:<Muted>The code sets the discount.</Muted>}</>:<Row>{live.data?.slice(0,6).map(c=><Tap raw key={c} label={c} hint={fill('Use code *',c)} disabled={busy} press={()=>use(c)}/>)}</Row>}</>}
  {(delivery===undefined||discount===undefined)&&<Muted>Enter an amount in rupees, for example 1299 or 1299.50.</Muted>}
  <Field label="Delivery address (optional)" multiline maxLength={500} editable={!busy} value={address} onChangeText={place} style={{minHeight:72,textAlignVertical:'top'}}/>
  <Field label="Note for your team (optional)" multiline maxLength={1000} editable={!busy} value={note} onChangeText={write}/>
  {ready&&!stale&&(sum.failed?<Notice>This order could not be added up. The discount may be too high, or a product was hidden.</Notice>:<Row between><Body strong>Total</Body><Heading raw>{total?money(total.total):'…'}</Heading></Row>)}</>}
  {stale?<><Notice>Somebody else changed this order, so your changes cannot be saved.</Notice><Row><Tap tone="primary" label="Show the latest version" press={latest!}/></Row></>:!!problem&&<Notice>{problem}</Notice>}
- <Row><Tap tone="primary" label={start?'Save changes':'Add order'} disabled={busy||!total||stale} press={()=>void save()}/><Tap label="Cancel" hint="Cancel this order form" disabled={busy} press={close}/></Row></View>
+ <Row><Tap tone="primary" label={start?'Save changes':'Add order'} disabled={busy||!total||!!total.coupon_problem||stale} press={()=>void save()}/><Tap label="Cancel" hint="Cancel this order form" disabled={busy} press={close}/></Row></View>
 }
 const eventWords:Record<string,string>={made:'Order added',edited:'Items changed',delivery:'Delivery details changed'}
 const eventText=(e:Order['events'][number])=>{const s=e.kind==='state'?orderStates.find(x=>x[0]===e.detail):undefined;return s?sayAs(s[1],s[2]):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
@@ -119,7 +123,7 @@ export function OrderView({client,workspace,id,writer,denied,changed,first=''}:S
  return <>{[problem,note].filter(Boolean).map(t=><Notice key={t}>{t}</Notice>)}
  <Card><Row between><Heading raw>{fill('Order *','#'+o.number)}</Heading><StatePill state={o.state}/></Row><Muted raw>{o.lead_name+' · '+day(o.created_at)}</Muted>{!!o.external&&<Muted raw>{fill('Number in your shop: *',o.external)}</Muted>}
  {o.lines.map(l=><View key={l.id} style={{flexDirection:'row',gap:12}}><View style={{flex:1,minWidth:0}}><Body raw>{l.name}</Body><Muted raw>{`${l.quantity} × ${money(l.price)}`}</Muted></View><Body raw>{money(l.sum)}</Body></View>)}
- <View style={{gap:4,borderTopWidth:1,borderColor:color.line,paddingTop:12}}>{o.delivery>0&&line('Delivery charge',money(o.delivery))}{o.discount>0&&line('Discount','− '+money(o.discount))}<Row between><Body strong>Total</Body><Heading raw>{money(o.total)}</Heading></Row></View>
+ <View style={{gap:4,borderTopWidth:1,borderColor:color.line,paddingTop:12}}>{o.delivery>0&&line('Delivery charge',money(o.delivery))}{o.discount>0&&<Row between><Muted raw>{o.coupon?fill('Discount with *',o.coupon):say('Discount')}</Muted><Muted raw>{'− '+money(o.discount)}</Muted></Row>}<Row between><Body strong>Total</Body><Heading raw>{money(o.total)}</Heading></Row></View>
  {writer&&(asking?<View style={{gap:10}}><Body>{asking==='cancelled'?'Cancel this order? This cannot be undone.':'Mark this order as returned? This cannot be undone.'}</Body>{taken&&<Switch label="Put back in stock" on={restock} set={back} disabled={busy}/>}<Row><Tap tone="danger" label={moveWords[asking]} disabled={busy} press={()=>void move(asking)}/><Tap label="Go back" disabled={busy} press={()=>ask('')}/></Row></View>:
  (!!o.moves.length||o.state==='new')&&<Row>{o.moves.map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={moveWords[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
  {writer&&o.state==='new'&&<Muted>Confirming takes the items out of your stock.</Muted>}</Card>

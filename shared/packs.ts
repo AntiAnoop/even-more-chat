@@ -26,7 +26,7 @@ export const packs:Pack[]=[
  {id:'d2c',name:'D2C, boutique and retail',icon:'bag',types:['Online brand','Boutique','Jewellery','Beauty','Electronics','Home decor','Grocery'],
   stages:[['Inquiry','open'],['Interested','open'],['Ordered','won'],['Lost','lost']],
   fields:[text('Size'),text('City'),day('Birthday')],
-  starts:['products','orders'],coming:['Coupons','Returns and refunds'],templates:['Cart reminder','Order update','Coupon offer'],recipes:['Shop menu','Remind about a left cart','Order updates']},
+  starts:['offers','products','orders'],coming:['Returns and refunds'],templates:['Cart reminder','Order update','Coupon offer'],recipes:['Shop menu','Remind about a left cart','Order updates']},
  {id:'clinic',name:'Doctors and clinics',icon:'person',types:['Single doctor','Clinic','Dental','Skin and hair','Eye care','Physiotherapy','Diagnostic lab','Vet'],
   stages:[['Enquiry','open'],['Appointment requested','open'],['Appointment booked','open'],['Visited','won'],['Cancelled','lost']],
   fields:[text('Doctor'),text('Service'),pick('Visit type','First visit','Follow-up visit')],
