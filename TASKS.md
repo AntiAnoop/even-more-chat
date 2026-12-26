@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | + features, step P3 money, on `feature/c7-money`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `SendDue`, `LeadDues`, `CollectionReport`, `DayBars`, `Reports` | 116; 117 to 119 kept for P4 | none |
+| Claude | + features, step P4 for the owner, on `feature/c7-owner`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `Notices`, `AlertSettings`, `Home`, `DaySummary`, `ChatLinks` | 117, replaces `my_notices`; 118 and 119 kept for P5 | none |
 
 ## Work that can proceed without accounts
 
