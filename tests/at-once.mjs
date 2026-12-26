@@ -569,3 +569,8 @@ test('people arriving at once each get their own number, and one cancelled time 
  for(let n=0;n<6;n++){const id=randomUUID();visits.push(id);await db.call(owner,"book_appointment($1,$2,$3,$4,$5,$6,false,'')",[w,id,person,service,doctor,at(n)]);await db.query("update crm_fake.visits set starts=starts-interval '3 days',ends=ends-interval '3 days' where id=$1",[id])}
  const all=await together(12,n=>db.call(owner,'arrive($1,$2,0,true)',[w,visits[n%6]]));assert.equal(wins(all),12,JSON.stringify(all));assert.equal(await db.one("select string_agg(number::text,',' order by number) v from crm_fake.visit_queue",[]),'1,2,3,4,5,6')
 })
+test('the last seats of a class go to as many people as there are seats',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),id=randomUUID(),people=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'memberships',shown:true}])]);await db.call(owner,"save_class($1,$2,null,'Yoga','','{1,2,3,4,5,6,7}',420,60,3)",[w,id])
+ for(let n=0;n<8;n++)people.push(await lead(db,'Person '+n));const day=await db.one('select (crm_fake.today($1)+1)::text v',[w]),all=await together(8,n=>db.call(owner,'book_seat($1,$2,$3,$4)',[w,id,day,people[n]]))
+ assert.equal(wins(all),3,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['CL002']);assert.equal(await db.one('select count(*)::int v from crm_fake.class_seats',[]),3)
+})

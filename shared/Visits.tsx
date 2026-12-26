@@ -4,7 +4,7 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {useAction,useLoad,type Session} from './data'
 import {useBar} from './Shell'
 import {Body,Card,Heading,Muted,Notice,Row,Tap,Choice,Field} from './ui'
-import {addDays,dayIn,lengths,visitSetup,visitList,visitStates,weekday,type Visit,type VisitSetup} from './visit'
+import {addDays,dayIn,lengths,visitSetup,visitList,visitStates,type Visit,type VisitSetup} from './visit'
 import {dayWord,hostWord,whenWord,timeWord} from './VisitTime'
 import {fill,say,sayAs,when} from './say'
 import {money} from './shop'
@@ -12,6 +12,7 @@ import {deskDay,type Desk} from './desk'
 import {DeskLine,Late,WaitCard} from './FrontDesk'
 import BookTime from './BookTime'
 import VisitFee from './VisitFee'
+import Week from './Week'
 import {useLayout} from './layout'
 import {useUnsaved} from './leave'
 
@@ -60,7 +61,7 @@ export default function Visits({role,...scope}:Session & {denied:()=>void}){
  const {workspace,client}=scope
  const [picked,pick]=useState(''),[mine,filter]=useState(false),[doctor,only]=useState(''),{care,on}=useLayout(),[hours,edit]=useState(false)
  const setup=useLoad(async()=>visitSetup.parse((await client.rpc('visit_setup',{workspace}).throwOnError()).data),workspace)
- const zone=setup.data?.time_zone??'UTC',today=dayIn(zone),day=picked||today,monday=addDays(day,1-weekday(day))
+ const zone=setup.data?.time_zone??'UTC',today=dayIn(zone),day=picked||today
  const key=[workspace,day,mine,zone].join('|')
  const list=useLoad(async()=>setup.data?visitList.parse((await client.rpc('list_visits',{workspace,first_day:day,day_count:1,only_mine:mine}).throwOnError()).data):null,key+!!setup.data)
  // The desk of a clinic or salon. Without it the calendar still works.
@@ -79,9 +80,7 @@ export default function Visits({role,...scope}:Session & {denied:()=>void}){
  <Row between><Heading raw>{when(day+'T00:00:00Z',{timeZone:'UTC',month:'long',year:'numeric'})}</Heading>{(role==='owner'||role==='manager')&&<Tap label={care?'Place and reminders':'Visiting hours'} press={()=>edit(true)}/>}</Row>
  <Muted raw>{zone}</Muted>
  {!care&&<Row><Tap label="Everyone" selected={!mine} press={()=>filter(false)}/><Tap label="Mine" selected={mine} press={()=>filter(true)}/></Row>}
- <Row between><Tap raw label="←" hint="Previous week" press={()=>pick(addDays(day,-7))}/><Tap label="Today" press={()=>pick('')}/><Tap raw label="→" hint="Next week" press={()=>pick(addDays(day,7))}/></Row>
- <View style={{flexDirection:'row',gap:3}}>{Array.from({length:7},(_,i)=>addDays(monday,i)).map(d=>
- <Tap key={d} raw style={{flex:1,minHeight:56,paddingHorizontal:0,borderRadius:12}} label={when(d+'T00:00:00Z',{timeZone:'UTC',weekday:'narrow'})+'\n'+Number(d.slice(-2))} hint={when(d+'T00:00:00Z',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'})} selected={day===d} press={()=>pick(d)}/>)}</View>
+ <Week day={day} pick={pick}/>
  </Card>
  <Heading raw>{dayWord(day,today)}</Heading>
  {doctors.length>1&&<Row><Tap label="Everyone" selected={!seen} press={()=>only('')}/>{doctors.map(([id,name])=><Tap key={id} raw label={name} selected={seen===id} press={()=>only(id)}/>)}</Row>}

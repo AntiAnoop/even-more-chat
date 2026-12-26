@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Memberships: weekly classes with seats, who came, days without class, and a message with the seat.
 - Appointments: arrival and queue numbers, a delay for a doctor with a message to everyone waiting, and a waiting list that shows who could take a cancelled time.
 - Fixed: closed workspaces with appointments are now deleted after 30 days.
 - Offers: gift cards with a balance, used in parts and sent in the chat. Dealers: schemes with a target and a reward, with the progress of each company.

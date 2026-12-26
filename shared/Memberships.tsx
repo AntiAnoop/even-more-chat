@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react'
 import {View} from 'react-native'
 import {z} from 'zod'
+import Classes from './Classes'
 import DueLine,{DayField,dayOf as day} from './DueLine'
 import {requestId} from './crm'
 import {useAction,useLoad,type Session} from './data'
@@ -48,15 +49,15 @@ function Start({after,buyer,close,done,...scope}:Scope & {after?:Pass,buyer?:Buy
  {finance&&!!plan&&<><Field label="Premium in rupees" keyboardType="decimal-pad" maxLength={15} editable={!busy} value={cost} onChangeText={charge}/>{price===undefined&&<Notice>Write the fee as a number, like 45000.</Notice>}<Field label="Policy number (optional)" maxLength={40} editable={!busy} value={number} onChangeText={mark}/></>}</>}
  <Row><Tap label={after?'Renew':w('Start membership')} tone="primary" disabled={busy||!lead||!plan||!goodDate(text)||finance&&price===undefined} press={()=>void save()}/><Tap label="Close" disabled={busy} press={close}/></Row></Card>
 }
-const tabs=[['ending','Ending in 30 days'],['running','Running now'],['ended','Ended, not renewed'],['plans','Plans']] as const
+const tabs=[['ending','Ending in 30 days'],['running','Running now'],['ended','Ended, not renewed'],['plans','Plans'],['classes','Classes']] as const
 export default function Memberships({client,workspace,role,denied}:Session & {denied:()=>void}){
- const w=useWords(),scope={client,workspace,denied},[tab,show]=useState<typeof tabs[number][0]>('ending'),[adding,add]=useState(false),shown=tab==='plans'?'ending':tab
+ const w=useWords(),scope={client,workspace,denied},[tab,show]=useState<typeof tabs[number][0]>('ending'),[adding,add]=useState(false),{finance}=useLayout(),shown=tab==='plans'||tab==='classes'?'ending':tab
  const list=useLoad(async()=>passList.parse((await client.rpc('list_passes',{workspace,pass_tab:shown}).throwOnError()).data),workspace+shown),d=list.data
  useBar({refresh:list.reload,refreshLabel:'Refresh memberships'})
  if(adding)return <Start {...scope} close={()=>add(false)} done={()=>{add(false);show('running');list.reload()}}/>
  return <><Row><Tap label={w('New membership')} tone="primary" press={()=>add(true)}/></Row>
- <View style={{marginHorizontal:-16}}><Chips>{tabs.map(([key,label])=><Tap raw key={key} style={chipSize} label={say(label)+(d&&key!=='plans'?' '+(d.counts[key]??0):'')} hint={fill('Show: *',say(label))} selected={tab===key} press={()=>show(key)}/>)}</Chips></View>
- {tab==='plans'?<Plans {...scope} boss={role==='owner'||role==='manager'}/>:list.failed?<><Notice>Could not load memberships.</Notice><Row><Tap label="Try again" hint="Load memberships again" press={list.reload}/></Row></>:!d?<Muted>Loading…</Muted>:
+ <View style={{marginHorizontal:-16}}><Chips>{tabs.filter(([key])=>!finance||key!=='classes').map(([key,label])=><Tap raw key={key} style={chipSize} label={say(label)+(d&&key!=='plans'&&key!=='classes'?' '+(d.counts[key]??0):'')} hint={fill('Show: *',say(label))} selected={tab===key} press={()=>show(key)}/>)}</Chips></View>
+ {tab==='classes'?<Classes {...scope} boss={role==='owner'||role==='manager'}/>:tab==='plans'?<Plans {...scope} boss={role==='owner'||role==='manager'}/>:list.failed?<><Notice>Could not load memberships.</Notice><Row><Tap label="Try again" hint="Load memberships again" press={list.reload}/></Row></>:!d?<Muted>Loading…</Muted>:
  !d.passes.length?<Empty icon="person" title={tab==='ending'?'Nothing ends in the next 30 days':tab==='running'?w('No memberships yet'):'Nobody to win back'} help={w('Add your plans first, then start a membership for a customer.')}/>:d.passes.map(p=><Line key={p.id+':'+p.version+':'+p.due?.version} {...scope} item={p} changed={list.reload}/>)}</>
 }
 function Plans({boss,...scope}:Scope & {boss:boolean}){

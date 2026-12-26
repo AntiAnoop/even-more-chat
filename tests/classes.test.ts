@@ -1,0 +1,30 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {applicants,demoDatabase,people} from '../server/demo.ts'
+import {dispatchReplies} from '../server/fake-provider.ts'
+import {addDays,weekday} from '../shared/visit.ts'
+
+const {owner,manager,agent,analyst}=people,stranger=applicants.sunrise,denied={code:'42501'},stale={code:'P0001'},bad={code:'22023'},booked={code:'CL001'},full={code:'CL002'}
+type Row={id:string,version:number,off:boolean,taken:number,people:{lead:string,name:string,came:boolean|null,member:boolean}[]}
+test('a class gives its seats once, keeps booked people safe and tells them',async()=>{const x=await demoDatabase(),{db,call,workspace:w}=x;try{
+ await call(owner,'save_sections($1,$2,$3)',[w,(await call<{version:number}>(owner,'workspace_setup($1)',[w])).version,JSON.stringify([{key:'memberships',shown:true}])])
+ const today=(await db.query<{d:string}>('select crm_fake.today($1)::text d',[w])).rows[0].d,day=addDays(today,2),wd=weekday(day),id=randomUUID(),leads=(await db.query<{id:string}>('select l.id from public.leads l where l.tenant_id=$1 order by name',[w])).rows.map(l=>l.id),[mira,other]=leads,third=randomUUID();await call(owner,"capture_lead($1,$2,'Third Example','+919811114440',null,null)",[w,third])
+ const save=(who:string,expected:number|null,days:number[]=[wd],seats=2,opens=420,minutes=60)=>call(who,"save_class($1,$2,$3,'Morning yoga','Asha',$4,$5,$6,$7)",[w,id,expected,days,opens,minutes,seats]),row=async(who=owner,on=day)=>(await call<{classes:Row[]}>(who,'list_classes($1,$2)',[w,on])).classes[0]
+ for(const who of [agent,analyst,stranger])await assert.rejects(save(who,null),denied);for(const args of [[[],2],[[wd],2,1425,60]] as [number[],number,number?,number?][])await assert.rejects(save(owner,null,...args),bad);for(const args of [[[9],2],[[wd],0],[[wd],2,421]] as [number[],number,number?][])await assert.rejects(save(owner,null,...args))
+ for(let i=0;i<2;i++)await save(manager,null);await assert.rejects(save(owner,null,[wd],5),stale);await assert.rejects(save(owner,4),stale)
+ const seat=(who:string,lead:string,on=day)=>call(who,'book_seat($1,$2,$3,$4)',[w,id,on,lead]);for(const who of [analyst,stranger])await assert.rejects(seat(who,mira),denied);await assert.rejects(seat(owner,mira,addDays(day,1)),stale);await assert.rejects(seat(owner,mira,addDays(day,-7)),bad)
+ for(let i=0;i<2;i++)await seat(owner,mira);await seat(owner,other);await assert.rejects(seat(owner,third),full);await seat(owner,mira);assert.equal((await row()).taken,2);await seat(owner,third,addDays(day,7));assert.equal((await row(owner,addDays(day,7))).taken,1)
+ // A change that would take booked people away is refused; adding a day or a seat is fine.
+ await assert.rejects(save(owner,0,[wd%7+1]),booked);await assert.rejects(save(owner,0,[wd],1),booked);await assert.rejects(save(owner,0,[wd],2,435),booked);await assert.rejects(call(owner,'remove_class($1,$2,0)',[w,id]),booked);await save(owner,0,[wd,wd%7+1],3);await seat(owner,third);assert.equal((await row()).version,1)
+ // Marked only once the day is there. An agent sees the seat count, and only the names of their own leads.
+ const came=(on:string,value:boolean|null)=>call(owner,'mark_seat($1,$2,$3,$4,$5)',[w,id,on,mira,value]);await assert.rejects(came(day,true),bad);await assert.rejects(came(today,true),stale);await db.query('insert into crm_fake.class_seats(tenant_id,class_id,day,lead_id,created_by) select tenant_id,class_id,$1,lead_id,created_by from crm_fake.class_seats where lead_id=$2',[today,mira]);await came(today,true);assert.equal((await row(owner,today)).people[0].came,true)
+ const seen=await row(agent);assert.equal(seen.taken,3);assert.ok(seen.people.length<3);assert.ok(!seen.people.some(p=>p.lead===third));for(const who of [analyst,stranger])await assert.rejects(row(who),denied)
+ assert.equal((await row()).people.find(p=>p.lead===mira)!.member,false);const plan=randomUUID();await call(owner,"save_plan($1,$2,null,'Gym',150000,1,null)",[w,plan]);await call(owner,'start_pass($1,$2,$3,$4,null,$5)',[w,randomUUID(),mira,plan,today]);assert.equal((await row()).people.find(p=>p.lead===mira)!.member,true)
+ // The message, once, and the other words on a day without class.
+ const tell=(request:string)=>call<string>(owner,'tell_seat($1,$2,$3,$4,$5)',[w,request,id,day,mira]),body=async(r:string)=>(await db.query<{body:string}>('select body from crm_fake.outbound_intents where id=$1',[r])).rows[0].body,one=randomUUID(),two=randomUUID();for(let i=0;i<2;i++)assert.equal(await tell(one),'queued');assert.match(await body(one),/^Your seat: Morning yoga\n.+, 7:00 am\nWith: Asha\nReply here if you cannot come\.$/)
+ const off=(who:string,value:boolean,on=day)=>call(who,'class_break($1,$2,$3,$4)',[w,id,on,value]);await assert.rejects(off(agent,true),denied);await assert.rejects(off(owner,true,addDays(day,3)),stale);for(let i=0;i<2;i++)await off(manager,true);assert.equal((await row()).off,true);await assert.rejects(seat(owner,mira),stale);assert.equal(await tell(one),'conflict');await tell(two);assert.match(await body(two),/^No class: Morning yoga\n/);await off(owner,false);assert.equal((await row()).off,false)
+ for(let i=0;i<2;i++)await call(owner,'leave_seat($1,$2,$3,$4)',[w,id,day,third]);assert.equal((await row()).taken,2)
+ assert.equal((await call<{classes:unknown[]}>(owner,'export_lead($1,$2)',[w,mira])).classes.length,2);await dispatchReplies(db);await call(owner,'erase_lead($1,$2,$3)',[w,mira,(await db.query<{v:number}>('select version v from public.leads where id=$1',[mira])).rows[0].v]);assert.equal((await row()).taken,1)
+ await db.query("update public.tenants set closed_at=now()-interval '31 days' where id=$1",[w]);await db.query('select crm_fake.delete_closed()');for(const t of ['classes','class_seats','class_breaks']){assert.equal((await db.query('select from crm_fake.'+t)).rows.length,0,t);assert.equal((await db.query<{ok:boolean}>("select has_table_privilege('authenticated',$1,'select') ok",['crm_fake.'+t])).rows[0].ok,false)}
+}finally{await x.db.close()}})
