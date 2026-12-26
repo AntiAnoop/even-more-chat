@@ -3,9 +3,11 @@ import {z} from 'zod'
 import type {Place} from './ChatFiles'
 import {Code,dayOf,useAsk} from './DueLine'
 import {New,useLeadDues} from './LeadDues'
+import type {LeadDue} from './due'
 import {requestId} from './crm'
 import {useAction,useLoad} from './data'
-import {fill} from './say'
+import {methods} from './due'
+import {fill,say} from './say'
 import {money} from './shop'
 import {Body,Card,Muted,Notice,Row,Tap} from './ui'
 
@@ -35,6 +37,21 @@ export function useSend({client,workspace,thread,close,changed}:Props,reload:()=
  return {busy:busy||code.busy,problem:problem||code.problem,ask:code.ask,choose:(due:string)=>{request.current=requestId();void code.load(due)},
   view:code.ask&&<>{unconfirmed&&<Notice tone="warn">No answer came back. Press send again. It will not be sent twice.</Notice>}<Code ask={code.ask}/><Row><Tap label="Send request" tone="primary" disabled={busy} press={()=>void send()}/>{!unconfirmed&&<Tap label="Back" hint="Choose another payment" disabled={busy} press={code.hide}/>}</Row></>}
 }
+// Money a person recorded, told to the customer. Entries that were taken back are not offered.
+function Receipts({client,workspace,thread,close,changed,dues,reload}:Props & {dues:LeadDue[],reload:()=>void}){
+ const {busy,problem,act,warn}=useAction(changed),requests=useRef(new Map<string,string>()),[unsure,hold]=useState('')
+ const entries=dues.filter(d=>d.kind==='collect').flatMap(d=>d.entries.filter(e=>!e.undone).map(e=>({...e,title:d.title}))).sort((a,b)=>b.received_on.localeCompare(a.received_on)).slice(0,5)
+ const send=async(entry:string)=>{
+   const request=requests.current.get(entry)??requestId();requests.current.set(entry,request);let gone=false,state=''
+   const ok=await act(async()=>{try{state=z.string().parse((await client.rpc('send_receipt',{workspace,thread,request,entry}).throwOnError()).data)}catch(error){gone=!(error instanceof Object&&'code' in error&&error.code);throw error}},{changed:'This payment just changed. Choose it again.'})
+   hold(gone?entry:'')
+   if(!ok){if(!gone)reload();return}
+   if(refused[state])warn(refused[state]);else{close();changed()}
+ }
+ return !!entries.length&&<><Body strong>Send a receipt</Body>{!!problem&&<Notice>{problem}</Notice>}
+ {entries.map(e=><Row between key={e.id}><Body raw>{e.title+' · '+money(e.amount)+'\n'+[say(methods.find(m=>m[0]===e.method)?.[1]??e.method),dayOf(e.received_on)].join(' · ')}</Body><Tap label="Send receipt" hint={fill('Send the receipt of *',money(e.amount))} disabled={busy||!!unsure&&unsure!==e.id} press={()=>void send(e.id)}/></Row>)}
+ {!!unsure&&<Notice tone="warn">No answer came back. Press send again. It will not be sent twice.</Notice>}</>
+}
 function Ready({lead,...props}:Props & {lead:string}){
  const {client,workspace,changed}=props,list=useLeadDues(client,workspace,lead),[adding,add]=useState(false),code=useSend(props,list.reload)
  if(list.failed)return <Notice>Could not load payments.</Notice>
@@ -46,5 +63,5 @@ function Ready({lead,...props}:Props & {lead:string}){
  {code.view||<>
  {!open.length&&<Muted>Nothing to pay yet.</Muted>}
  {open.map(d=><Row between key={d.id}><Body raw>{d.title+' · '+money(d.amount-d.paid)+'\n'+fill('Due on *',dayOf(d.due_on))}</Body><Tap label="Choose" hint={fill('Ask for *',d.title)} disabled={code.busy} press={()=>code.choose(d.id)}/></Row>)}
- <Row><Tap label="Add a payment" press={()=>add(true)}/></Row></>}</Card>
+ <Row><Tap label="Add a payment" press={()=>add(true)}/></Row><Receipts {...props} dues={list.data.dues} reload={list.reload}/></>}</Card>
 }

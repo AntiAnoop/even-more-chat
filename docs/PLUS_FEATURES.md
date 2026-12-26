@@ -5,9 +5,9 @@ Every + line of [FEATURE_OPTIONS](FEATURE_OPTIONS.md) belongs to one group below
 | Step | Group | What it covers | State |
 |---|---|---|---|
 | P1 | Ready-made sections | Lists with fields and steps: visa steps, stitching, measurements, claims, vendors, samples, handover, commission notes and about 45 more | Merged, PR 116 |
-| P2 | Messages some time after something | Review request, buy again, service due, birthday, "we miss you", yearly check, trip reminders | On `feature/c7-later`, migration 115. Still open: reminders before a trip, a job or a table |
-| P3 | Money | Receipt message, instalment plans, who may mark money received, collection report | Next |
-| P4 | For the owner | Daily summary, warning when nobody replied, reply outside hours, chat link and QR code | |
+| P2 | Messages some time after something | Review request, buy again, service due, birthday, "we miss you", yearly check, trip reminders | Merged, PR 117, migration 115. Still open: reminders before a trip, a job or a table |
+| P3 | Money | Receipt message, instalment plans, who may mark money received, collection report | On `feature/c7-money`, migration 116. Who may mark money received was there already (Team, permissions). Commission is only a ready-made section |
+| P4 | For the owner | Daily summary, warning when nobody replied, reply outside hours, chat link and QR code | Next |
 | P5 | Rewards | Loyalty points, gift cards, refer a friend, dealer schemes | |
 | P6 | Calendar | Waiting list that fills free times, class timetable, queue number, doctor is late, video visits | |
 | P7 | Catalogue | Collections, sold out for today, extras, own price list for a dealer, credit limit, back in stock | |

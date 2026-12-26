@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import {View,Text,Pressable} from 'react-native'
+import {View,Text} from 'react-native'
 import {z} from 'zod'
 import {useLoad,type Session} from './data'
 import {endings} from './automation'
@@ -11,6 +11,8 @@ import BookingReport from './BookingReport'
 import DriveReport from './DriveReport'
 import FoodReport from './FoodReport'
 import DealerReport from './DealerReport'
+import CollectionReport from './CollectionReport'
+import Days from './DayBars'
 import FilingReport,{RenewalsAhead} from './FilingReport'
 import JobReport from './JobReport'
 import AppointmentReport from './AppointmentReport'
@@ -31,7 +33,6 @@ const sends:Record<string,string>={pending:'Waiting',sending:'Sending',sent:'Acc
 const span=(m:number)=>m<1?'Under 1 min':m<60?Math.round(m)+' min':m<1440?(m/60).toFixed(1)+' h':(m/1440).toFixed(1)+' days'
 // Two names come from the database when it has none. Everything else there is somebody's own word.
 const ours=(name:string)=>['Not set','Former teammate'].includes(name)?say(name):name
-const day=(d:string)=>when(d.slice(0,10)+'T00:00:00',{day:'numeric',month:'short'})
 function Stat({label,value,help}:{label:string,value:string|number,help?:string}){
  return <View style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:16,backgroundColor:color.card}}><Muted>{label}</Muted><Text style={{fontSize:26,fontWeight:'500',color:color.ink}}>{say(value)}</Text>{!!help&&<Muted>{help}</Muted>}</View>
 }
@@ -41,15 +42,6 @@ function Bars({rows}:{rows:{name:string,n:number,note?:string}[]}){
  return <View style={{gap:10}}>{rows.map(r=><View key={r.name} accessible accessibilityLabel={`${r.name}: ${r.n}${r.note?', '+say(r.note):''}`} style={{gap:4}}>
  <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{flex:1,fontSize:15,color:color.ink}}>{r.name}</Text><Text style={{fontSize:15,fontWeight:'600',color:color.ink}}>{r.n+(r.note?' · '+say(r.note):'')}</Text></View>
  <View style={{height:10,width:`${r.n/top*100}%`,minWidth:r.n?4:0,backgroundColor:color.accent,borderTopRightRadius:4,borderBottomRightRadius:4}}/></View>)}</View>
-}
-function Days({rows}:{rows:{day:string,n:number}[]}){
- const [picked,pick]=useState<number|null>(null)
- const top=Math.max(1,...rows.map(r=>r.n)),at=picked===null?null:rows[picked]
- return <View style={{gap:6}}><Body>{at?`${day(at.day)}: ${at.n}`:`Busiest day: ${Math.max(...rows.map(r=>r.n))}`}</Body>
- <View style={{height:120,flexDirection:'row',alignItems:'flex-end',gap:rows.length>31?1:2,borderBottomWidth:1,borderColor:color.line}}>
- {rows.map((r,i)=><Pressable key={r.day} accessibilityRole="button" accessibilityLabel={`${day(r.day)}: ${r.n}`} onPress={()=>pick(i)} onHoverIn={()=>pick(i)} onHoverOut={()=>pick(null)} style={{flex:1,height:'100%',justifyContent:'flex-end',alignItems:'center'}}>
- <View style={{width:'100%',maxWidth:24,height:`${r.n/top*100}%`,minHeight:r.n?3:0,backgroundColor:color.accent,opacity:picked===null||picked===i?1:.45,borderTopLeftRadius:4,borderTopRightRadius:4}}/></Pressable>)}</View>
- <Row between><Muted>{day(rows[0].day)}</Muted><Muted>{day(rows[rows.length-1].day)}</Muted></Row></View>
 }
 export default function Reports({client,workspace,role}:Session){
  const [days,choose]=useState(30),[round,again]=useState(0),[person,whose]=useState(''),[origin,from]=useState(''),[lost,fail]=useState(false)
@@ -82,6 +74,7 @@ export default function Reports({client,workspace,role}:Session){
  {!narrowed&&on('drives')&&<DriveReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('bookings')&&on('quotes')&&<BookingReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('jobs')&&<JobReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('payments')&&<CollectionReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('dealers')&&<DealerReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('filings')&&<FilingReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&finance&&on('memberships')&&<RenewalsAhead client={client} workspace={workspace} round={round}/>}

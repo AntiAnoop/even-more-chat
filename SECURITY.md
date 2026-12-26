@@ -108,3 +108,5 @@ Migration 113 · Applications keep only ticks, states and the number a company g
 Migration 114 · An agent sees a dealer company only through contacts they may see, or when it has none yet. Hidden contacts are shown as a number, and their orders and dues are not in the agent's sums. Sent goods are locked with the order, so two people cannot send more than was ordered. An order with sent goods cannot be cancelled.
 
 Migration 115 · Later messages: nobody who said STOP or withdrew marketing permission is chosen, whatever category the template has. The author of the automation must be allowed to see the lead. No new public functions; the view and helpers are closed to signed-in users.
+
+Migration 116 · A receipt needs the right to write in that chat, and the payment must belong to its lead or to the other person of the application. The money report counts only leads the person may see; names of who recorded money are for owners and managers.

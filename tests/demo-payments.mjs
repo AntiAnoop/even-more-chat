@@ -22,6 +22,8 @@ await withDemo(async({demo,people,enter,shot})=>{
  await click('Show payments: Check bank');await see('The customer says this is paid. Check your bank before you record it.');await click('Record payment');await fill('Amount received','2 lakh');assert.ok(await button('Save payment').isDisabled())
  await fill('Bank or UPI reference number','4123 4567 8901');await fits();await shot(page,'payments-6-record');await click('Save payment');await see('No payments here')
  await click('Show payments: To collect');await see('₹2,00,000 of ₹6,50,000');await see('Part paid')
+ // A receipt for the recorded money, in the chat.
+ await click('Back to More');await click('Chats');await click('Open conversation with Mira Example');await click('Attach and more');await click('Ask for payment');await see('Send a receipt');await button('Send the receipt of ₹2,00,000').scrollIntoViewIfNeeded();await fits();await shot(page,'payments-5b-receipt');await click('Send the receipt of ₹2,00,000');await page.getByText(/Payment received: ₹2,00,000/).first().waitFor();await click('Back to Chats');await click('More');await click('Payments')
  // The same bank reference cannot count twice, and more than is left needs a second yes.
  await button('Record payment').first().click();await fill('Bank or UPI reference number','412345678901');await click('Save payment');await see('This bank reference is already recorded in this workspace. Check the number.')
  await fill('Bank or UPI reference number','500000000001');await fill('Amount received','5 lakh');await see('This is ₹50,000 more than what is left.');assert.ok(await button('Save payment').isDisabled());await click('Yes, extra was paid');await click('Save payment')
@@ -29,6 +31,10 @@ await withDemo(async({demo,people,enter,shot})=>{
  await click('Show payments: Refunds');await see('Refund: Booking amount');await see('Refund due');await fits();await shot(page,'payments-7-refund')
  // A wrong entry is taken back on the lead page, and both stay.
  await click('Back to More');await click('Leads');await click('Open lead Mira Example');await click('Take back the entry of ₹2,00,000');await click('Yes, take it back');await page.getByText(/₹2,00,000 · UPI · 412345678901 .*Taken back/).waitFor()
+ // Six equal monthly parts, without percentages.
+ await click('Payment plan');await click('6 monthly parts');await fill('Full price','1 lakh');await see('₹16,667');await see('₹16,665');assert.equal(await page.getByLabel('Share of stage 1 in %',{exact:true}).count(),0);await see('Every part is the same. The last one takes what rounding leaves over.');await fits();await shot(page,'payments-7b-monthly');await click('Save plan');assert.equal(Number((await db.query("select sum(amount)::text n from crm_fake.dues where title like 'Part % of 6'")).rows[0].n),10000000)
+ // What came in and what is late, in Reports.
+ await click('Back to Leads');await click('More');await click('Reports');await see('Money received and still to come');await page.getByText('Who recorded it',{exact:true}).scrollIntoViewIfNeeded();await fits();await shot(page,'payments-7c-report')
  // An agent asks for money but records it only when the owner allows it. An analyst only looks.
  const agent=await enter(people.agent,1280),a=agent.page;await agent.click('More');await agent.click('Payments');await see('Still to collect',a);await button('Show QR',a).first().waitFor();assert.equal(await button('Record payment',a).count(),0);assert.equal(await button('UPI settings',a).count(),0);await agent.fits();await shot(a,'payments-8-agent')
  const member=(await db.query('select user_id from public.memberships m join auth.users u on u.id=m.user_id where m.tenant_id=$1 and u.email=$2',[w,people.agent])).rows[0].user_id;await call(people.owner,"set_right($1,$2,'payments',true)",[w,member]);await agent.click('Refresh payments');await button('Record payment',a).first().waitFor()
