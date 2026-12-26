@@ -178,4 +178,6 @@ C5 appointments · PR 102, migration 100. Booked by the team from a lead or chat
 
 C5 follow-up days · PR 103, migration 101. The reminder starts on the chosen day, not when a newer appointment with the same person exists. Also fixes `valid_template_step`, which refused the appointment parts of 100.
 
-C5 self-booking · Migration 102. One automation step that asks for service, person, day and time with numbered answers. It offers times at least one hour ahead within 14 days, at most three planned appointments for a lead, and hands over when it cannot help.
+C5 self-booking · PR 104, migration 102. One automation step that asks for service, person, day and time with numbered answers. It offers times at least one hour ahead within 14 days, at most three planned appointments for a lead, and hands over when it cannot help.
+
+C5 fee by UPI and bookings report · Migration 103. One payment for an appointment, due on its day, cancelled with the appointment unless money was recorded. The report counts appointments whose time has come.

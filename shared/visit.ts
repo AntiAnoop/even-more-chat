@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {dueRow} from './due.ts'
 // The shared calendar (076_visits.sql). Error codes besides the usual ones: VS001 the time was just taken, VS002 the project still has planned visits, SC001 the section is hidden.
 export const visitRow=z.object({id:z.uuid(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),project:z.uuid().nullable(),place:z.string(),map:z.string().nullable(),host:z.uuid(),mine:z.boolean(),
  // An address for owners and managers, otherwise a role word such as "agent" or "former member".
@@ -8,7 +9,9 @@ export const visitRow=z.object({id:z.uuid(),version:z.number(),lead_id:z.uuid(),
  // An appointment (100_appointments.sql): the host is a doctor or staff member of person.ts.
  service:z.string().nullish(),service_id:z.uuid().nullish(),fee:z.number().nullish(),again:z.boolean().default(false),
  // The day they should come back (101_come_back.sql).
- back_on:z.string().nullish()})
+ back_on:z.string().nullish(),
+ // Its payment, and whether one can be asked for (103_care_money.sql).
+ due:dueRow.nullish(),can_ask:z.boolean().default(false)})
 export type Visit=z.infer<typeof visitRow>
 export const visitList=z.object({time_zone:z.string(),visits:z.array(visitRow),waiting:z.array(visitRow)})
 // days: Monday is 1. opens and closes: minutes after midnight, in quarters. minutes: how long one visit takes.

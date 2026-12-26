@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Ask for the fee of an appointment by UPI (practice).
+- Report of bookings and no-shows by person, service and weekday.
 - Customers can book, move and cancel an appointment by themselves in the chat, in English or Hindi. Start from the example "Book in the chat".
 - After an appointment, choose in how many days the customer should come back. An automation can remind them on that day.
 - Fixed: automatic appointment messages can include the doctor, service, fee and what to bring.

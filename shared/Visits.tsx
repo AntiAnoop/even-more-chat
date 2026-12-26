@@ -9,6 +9,7 @@ import {dayWord,hostWord,whenWord,timeWord} from './VisitTime'
 import {fill,say,sayAs,when} from './say'
 import {money} from './shop'
 import BookTime from './BookTime'
+import VisitFee from './VisitFee'
 import {useLayout} from './layout'
 import {useUnsaved} from './leave'
 
@@ -35,6 +36,7 @@ export function VisitLine({item:v,zone,writer,changed,...scope}:Scope & {item:Vi
  {!!v.note&&<Muted raw>{v.note}</Muted>}
  {care&&v.state==='done'&&!!v.back_on&&<Body raw>{fill('Should come back: *',dayWord(v.back_on,dayIn(zone)))}</Body>}
  {!!problem&&<Notice>{problem}</Notice>}
+ {care&&mode==='view'&&<VisitFee {...scope} v={v} writer={writer} changed={changed}/>}
  {writer&&v.state!=='cancelled'&&(mode==='move'?<BookTime {...scope} lead={v.lead_id} visit={v} close={()=>set('view')} done={()=>{set('view');changed()}}/>:
  mode==='cancel'?<><Notice>{call?'Cancel this call?':care?'Cancel this appointment?':'Cancel this visit?'}</Notice><Row><Tap label={call?'Yes, cancel call':care?'Yes, cancel it':'Yes, cancel visit'} tone="danger" disabled={busy} press={()=>void finish('cancelled')}/><Tap label={call?'Keep call':care?'Keep it':'Keep visit'} disabled={busy} press={()=>set('view')}/></Row></>:
  mode==='back'?<><Body strong>Come back after</Body><Row>{[7,15,30,90,180].map(n=><Tap key={n} raw label={fill('* days',String(n))} selected={days===n} disabled={busy} press={()=>count(String(n))}/>)}</Row>

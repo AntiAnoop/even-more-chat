@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C4 D2C and boutique on `feature/c5-self-booking` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 102 to 105 | 102: `advance_run`, `end_run`, `valid_graph`, `free_appointments`, `book_appointment`, `move_appointment` |
+| Claude | C4 D2C and boutique on `feature/c5-care-money` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 103 to 106 | 103: `visit_row` |
 
 ## Work that can proceed without accounts
 
