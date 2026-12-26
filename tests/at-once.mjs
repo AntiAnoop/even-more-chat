@@ -556,3 +556,9 @@ test('the same points cannot be used twice at once, and a friend is thanked once
  const paid=await together(8,n=>db.call(owner,`record_payment($1,$2,$3,10000,'cash',null,${day},false)`,[w,randomUUID(),due]));assert.equal(wins(paid),8,JSON.stringify(paid))
  assert.equal(Number(await db.one('select crm_fake.points_of($1,$2) v',[w,who])),70);assert.equal(Number(await db.one('select crm_fake.points_of($1,$2) v',[w,friend])),38)
 })
+test('a gift card used by several people at once never goes below nothing',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),card=randomUUID(),use=randomUUID();await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'offers',shown:true}])]);await db.call(owner,"add_gift_card($1,$2,10000,'','2099-01-05',null)",[w,card])
+ const all=await together(8,()=>db.call(owner,"use_gift_card($1,$2,$3,3000,'Bill')",[w,card,randomUUID()]));assert.equal(wins(all),3,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(all))
+ const same=await together(6,()=>db.call(owner,"use_gift_card($1,$2,$3,500,'Bill')",[w,card,use]));assert.equal(wins(same),6,JSON.stringify(same));const back=await together(6,()=>db.call(owner,'undo_gift_use($1,$2)',[w,use]));assert.equal(wins(back),6,JSON.stringify(back))
+ assert.equal(Number(await db.one('select crm_fake.gift_left(c) v from crm_fake.gift_cards c where c.id=$1',[card])),1000)
+})

@@ -212,4 +212,6 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + for the owner · PR 119, migration 117. A chat nobody answered is worked out from the messages when the list is asked for, so an answer ends the warning by itself. Chat links are plain wa.me addresses made on the device.
 
-+ points and refer a friend · Migration 118. Points hang on the payment entry, so taking an entry back or refunding it takes the points too, whatever the settings are by then.
++ points and refer a friend · PR 120, migration 118. Points hang on the payment entry, so taking an entry back or refunding it takes the points too, whatever the settings are by then.
+
++ gift cards and dealer schemes · Migration 119. A card is locked while it is used, so its balance cannot go below nothing. Scheme progress is worked out from the orders of a company's people, so a cancelled order leaves it at once.
