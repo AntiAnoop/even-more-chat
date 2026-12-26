@@ -42,20 +42,20 @@ export function useTyped(first=''){
  return {text,type,search}
 }
 // Shown products only: hidden ones are not for customers. whole: a product with sizes and colours is taken as it is; otherwise one of them is asked for.
-export function ProductPicker({client,workspace,word,choose,disabled=false,whole=false}:Shop & {word:string,choose:(p:Product)=>void,disabled?:boolean,whole?:boolean}){
+export function ProductPicker({client,workspace,word,choose,disabled=false,whole=false}:Shop & {word:string,choose:(p:Product,extras:{name:string,price:number}[])=>void,disabled?:boolean,whole?:boolean}){
  const {text,type,search}=useTyped()
  const list=useLoad(async()=>products.parse((await client.rpc('list_products',{workspace,search,kind:'shown',skip:0}).throwOnError()).data),workspace+search)
- const shelf=useLoad(async()=>shelfOf.parse((await client.rpc('shelf',{workspace}).throwOnError()).data),workspace+'shelf',true),gone=(p:Product)=>!!shelf.data?.sold_out.includes(p.id)
+ const shelf=useLoad(async()=>shelfOf.parse((await client.rpc('shelf',{workspace}).throwOnError()).data),workspace+'shelf',true),more=(p:Product)=>shelf.data?.extras[p.id]?.list??[],gone=(p:Product)=>!!shelf.data?.sold_out.includes(p.id)
  const [open,look]=useState<Product|null>(null),kinds=useLoad(async()=>open?products.parse((await client.rpc('list_choices',{workspace,product:open.id}).throwOnError()).data):[],workspace+(open?.id??''),true)
  if(open)return <><Row between><View style={{flexShrink:1}}><Body strong raw>{fill('Which *?',open.name)}</Body></View><Tap tone="quiet" label="All products" press={()=>look(null)}/></Row>
- {kinds.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={kinds.reload}/></Row></>:!kinds.data||kinds.loading?<Muted>Loading…</Muted>:kinds.data.map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p}><Tap label={word} hint={word+' '+p.name} disabled={disabled} press={()=>{look(null);choose(p)}}/></ProductLine>)}</>
+ {kinds.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={kinds.reload}/></Row></>:!kinds.data||kinds.loading?<Muted>Loading…</Muted>:kinds.data.map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p}><Tap label={word} hint={word+' '+p.name} disabled={disabled} press={()=>{const extras=more(open);look(null);choose(p,extras)}}/></ProductLine>)}</>
  return <><Search label="Search products" placeholder="Name or code" maxLength={60} value={text} onChangeText={type}/>
  {list.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length&&<Muted>{search?'No matching products':'No shown products yet. An owner or manager adds them in More, Products.'}</Muted>}
- {list.data.slice(0,20).map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p} gone={gone(p)}><Tap label={word} hint={word+' '+p.name} disabled={disabled||gone(p)&&!whole} press={()=>p.choices&&!whole?look(p):choose(p)}/></ProductLine>)}
+ {list.data.slice(0,20).map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p} gone={gone(p)}><Tap label={word} hint={word+' '+p.name} disabled={disabled||gone(p)&&!whole} press={()=>p.choices&&!whole?look(p):choose(p,more(p))}/></ProductLine>)}
  {list.data.length>20&&<Muted>There are more. Search to find the others.</Muted>}</>}</>
 }
-type Pick={key:string,line?:string,product?:string,name:string,price:number,quantity:string,least?:number|null}
+type Pick={key:string,line?:string,product?:string,name:string,price:number,quantity:string,least?:number|null,offers?:{name:string,price:number}[],extras?:string[]}
 const count=(q:string)=>/^[1-9]\d{0,4}$/.test(q.trim())?Number(q):0
 // A new order, or changes to one that is not confirmed yet. The server adds it up; this page only shows the sum.
 // look: loads the order again, because somebody may have changed it. latest: starts over from what is saved now.
@@ -67,10 +67,10 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  const id=useRef(start?.id??requestId()),version=useRef(start?.version??null).current,stale=!!start&&start.version!==version
  const coupon=code.trim().toUpperCase(),live=useLoad(async()=>z.array(z.string()).parse((await client.rpc('live_coupons',{workspace}).throwOnError()).data),workspace)
  const delivery=paiseOf(send),discount=coupon?0:paiseOf(less),wrong=items.some(i=>!count(i.quantity))||delivery===undefined||discount===undefined
- const sent=items.map(i=>i.line?{line:i.line,quantity:count(i.quantity)}:{product:i.product,quantity:count(i.quantity)}),ready=!wrong&&!!items.length
+ const sent=items.map(i=>i.line?{line:i.line,quantity:count(i.quantity)}:{product:i.product,quantity:count(i.quantity),...(i.extras?.length?{extras:i.extras}:{})}),ready=!wrong&&!!items.length
  const first=useRef(JSON.stringify([sent,delivery,discount,address,note,coupon,pickup])).current,key=ready?JSON.stringify([sent,delivery,discount,coupon]):''
  useUnsaved(JSON.stringify([sent,delivery,discount,address,note,coupon,pickup])!==first)
- const sum=useLoad(async()=>ready?quote.parse((await client.rpc('price_order',{workspace,purchase:start?.id??null,items:sent,shipping:delivery??0,discount:discount??0,...(coupon?{coupon,lead}:{})}).throwOnError()).data):null,key)
+ const sum=useLoad(async()=>ready?quote.parse((await client.rpc('price_order',{workspace,purchase:start?.id??null,items:sent,shipping:delivery??0,discount:discount??0,lead,...(coupon?{coupon}:{})}).throwOnError()).data):null,key)
  const total=ready&&sum.of===key&&!sum.loading?sum.data:null
  // A price that changed meanwhile is shown at its line too, not only in the total.
  useEffect(()=>{if(total&&total.lines.some((l,n)=>items[n]&&l.price!==items[n].price))set(items.map((i,n)=>({...i,price:total.lines[n]?.price??i.price})))},[total])
@@ -78,21 +78,24 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  // The answer to these changes was lost, but they are what is saved now.
  const tried=useRef('')
  useEffect(()=>{if(stale&&tried.current===JSON.stringify([start!.lines.map(l=>[l.name,l.quantity]),start!.delivery,start!.coupon?0:start!.discount,start!.address,start!.note,start!.coupon??'',start!.pickup]))saved(start!.id)},[stale])
- const choose=(p:Product)=>{
-   const at=items.findIndex(i=>i.product===p.id)
-   set(at<0?[...items,{key:p.id,product:p.id,name:p.name,price:p.sale??p.price,quantity:String(p.minimum??1),least:p.minimum}]:items.map((i,n)=>n===at?{...i,quantity:String(Math.min(99999,count(i.quantity)+1))}:i));add(false)
+ const nameOf=(i:Pick)=>i.extras?.length?`${i.name} (${i.extras.join(', ')})`:i.name
+ const choose=(p:Product,offers:{name:string,price:number}[])=>{
+   // With extras each one is its own line, because the next guest may want it another way.
+   const at=offers.length?-1:items.findIndex(i=>i.product===p.id)
+   set(at<0?[...items,{key:p.id+(offers.length?requestId():''),offers,product:p.id,name:p.name,price:p.sale??p.price,quantity:String(p.minimum??1),least:p.minimum}]:items.map((i,n)=>n===at?{...i,quantity:String(Math.min(99999,count(i.quantity)+1))}:i));add(false)
  }
  const save=async()=>{
    if(!total||total.coupon_problem)return
-   let exists=false;tried.current=JSON.stringify([items.map(i=>[i.name,count(i.quantity)]),delivery??0,discount??0,address.trim(),note.trim(),coupon,pickup])
+   let exists=false;tried.current=JSON.stringify([items.map(i=>[nameOf(i),count(i.quantity)]),delivery??0,discount??0,address.trim(),note.trim(),coupon,pickup])
    const done=await act(async()=>{try{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:version,items:sent,shipping:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total,...(coupon?{coupon}:{}),...(food?{pickup}:{})}).throwOnError()}catch(error){exists=error instanceof Object&&'code' in error&&error.code==='23505';if(!exists)throw error}},
      {changed:'A price, a product or this order changed meanwhile. Check the new total and save again.',lost:'No confirmation received. Save again safely. The same order will not be added twice.'})
    if(done)saved(id.current,exists?'This order was already added, without your last changes. This is what was saved.':undefined);else{sum.reload();look?.()}
  }
  return <View style={{gap:12}}><Muted>{fill('For *',name)}</Muted>
- {items.map((i,n)=><View key={i.key} style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{flex:1,minWidth:0}}><Body strong raw>{i.name}</Body><Muted raw>{money(i.price)}</Muted></View>
+ {items.map((i,n)=><React.Fragment key={i.key}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{flex:1,minWidth:0}}><Body strong raw>{i.name}</Body><Muted raw>{money(i.price)}</Muted></View>
  <View style={{width:76}}><Field bare label={fill('How many *',i.name)} keyboardType="numeric" maxLength={5} editable={!busy} value={i.quantity} onChangeText={quantity=>set(items.map((x,m)=>m===n?{...x,quantity}:x))} style={{textAlign:'center'}}/></View>
- <IconTap icon="close" label={'Take out '+i.name} tint={color.muted} disabled={busy} press={()=>set(items.filter((_,m)=>m!==n))}/></View>)}
+ <IconTap icon="close" label={'Take out '+i.name} tint={color.muted} disabled={busy} press={()=>set(items.filter((_,m)=>m!==n))}/></View>
+ {!!i.offers?.length&&!i.line&&<Row>{i.offers.map(e=>{const on=!!i.extras?.includes(e.name);return <Tap raw key={e.name} label={e.price?`${e.name} +${money(e.price)}`:e.name} hint={fill('Add * to *',e.name,i.name)} selected={on} disabled={busy||!on&&(i.extras?.length??0)>=6} press={()=>set(items.map((x,m)=>m===n?{...x,extras:i.offers!.map(o=>o.name).filter(o=>o===e.name?!on:x.extras?.includes(o))}:x))}/>})}</Row>}</React.Fragment>)}
  {items.filter(i=>i.least&&count(i.quantity)&&count(i.quantity)<i.least).map(i=><Notice tone="warn" key={i.key}>{fill('* is below the smallest order of *. You can still save.',i.name,String(i.least))}</Notice>)}
  {adding&&items.length<50?<View style={{gap:12}}><ProductPicker client={client} workspace={workspace} word="Add" disabled={busy} choose={choose}/></View>:items.length<50&&<Row><Tap label={food?'Add a dish':'Add a product'} disabled={busy} press={()=>add(true)}/></Row>}
  {!!items.length&&<>
@@ -104,6 +107,7 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  {(delivery===undefined||discount===undefined)&&<Muted>Enter an amount in rupees, for example 1299 or 1299.50.</Muted>}
  {!(food&&pickup)&&<Field label="Delivery address (optional)" multiline maxLength={500} editable={!busy} value={address} onChangeText={place} style={{minHeight:72,textAlignVertical:'top'}}/>}
  <Field label="Note for your team (optional)" multiline maxLength={1000} editable={!busy} value={note} onChangeText={write}/>
+ {!!total?.credit?.over&&<Notice tone="warn">{[fill('This order takes the company over its credit limit of *. You can still save.',money(total.credit.limit)),total.credit.used?fill('They still have to pay * for earlier orders.',money(total.credit.used)):''].filter(Boolean).join(' ')}</Notice>}
  {ready&&!stale&&(sum.failed?<Notice>This order could not be added up. The discount may be too high, or a product was hidden.</Notice>:<Row between><Body strong>Total</Body><Heading raw>{total?money(total.total):'…'}</Heading></Row>)}</>}
  {stale?<><Notice>Somebody else changed this order, so your changes cannot be saved.</Notice><Row><Tap tone="primary" label="Show the latest version" press={latest!}/></Row></>:!!problem&&<Notice>{problem}</Notice>}
  <Row><Tap tone="primary" label={start?'Save changes':'Add order'} disabled={busy||!total||!!total.coupon_problem||stale} press={()=>void save()}/><Tap label="Cancel" hint="Cancel this order form" disabled={busy} press={close}/></Row></View>

@@ -222,4 +222,6 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + reminders before a booking, and video visits · PR 124, migration 122. A fourth timed start, read from one view of everything planned; the message can name what, day, time and place. A video link takes the place of the map.
 
-+ collections, sold out for today, back in stock · Migration 123. Sold out counts for one day only, so nothing has to switch it back. Those who asked are told by hand in an open chat, or by a fifth timed start with a template.
++ collections, sold out for today, back in stock · PR 125, migration 123. Sold out counts for one day only, so nothing has to switch it back. Those who asked are told by hand in an open chat, or by a fifth timed start with a template.
+
++ dealer price list, credit limit, extras · Migration 124. A company price is used by the server when an order is added up, never above the usual or bulk price. The credit limit only warns. Extras are kept on the order line with their price of that day.

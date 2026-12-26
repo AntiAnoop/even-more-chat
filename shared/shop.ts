@@ -74,4 +74,4 @@ export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),le
  parts:z.array(z.object({id:z.uuid(),n:z.number(),goods:z.string(),carrier:z.string().nullable(),reference:z.string().nullable(),left_on:z.string(),undone:z.boolean()})).default([]),returns:z.array(returned).default([]),can_return:z.boolean().default(false),
  events:z.array(z.object({id:z.uuid(),at:z.string(),kind:z.string(),detail:z.string().nullable(),by:z.string().nullable()}))})
 export type Order=z.infer<typeof order>
-export const quote=z.object({subtotal:z.number(),total:z.number(),discount:z.number().default(0),coupon_problem:z.string().nullish(),minimum:z.number().nullish(),lines:z.array(z.object({name:z.string(),price:z.number(),quantity:z.number(),sum:z.number()}))})
+export const quote=z.object({credit:z.object({limit:z.number(),used:z.number().nullable(),over:z.boolean()}).nullish(),subtotal:z.number(),total:z.number(),discount:z.number().default(0),coupon_problem:z.string().nullish(),minimum:z.number().nullish(),lines:z.array(z.object({name:z.string(),price:z.number(),quantity:z.number(),sum:z.number()}))})
