@@ -1,5 +1,6 @@
 import React,{useRef,useState} from 'react'
 import {DayField,dayOf} from './DueLine'
+import Rewards from './Rewards'
 import {useBar} from './Shell'
 import {requestId} from './crm'
 import {useAction,useLoad,type Session} from './data'
@@ -21,7 +22,7 @@ export default function Offers({client,workspace,role,denied}:Session & {denied:
  const {today,offers,projects}=list.data,boss=role==='owner'||role==='manager'
  if(editing)return <Edit {...{client,workspace,denied,today,projects}} start={editing==='new'?null:editing} close={()=>edit(null)} done={()=>{edit(null);list.reload()}}/>
  return <>{boss&&<Row><Tap label="New offer" tone="primary" press={()=>edit('new')}/></Row>}
- {!offers.length?<Empty icon="tag" title="No offers yet" help="Add a festival or launch offer. Your team can send it in a chat until its last date."/>:offers.map(o=><One key={o.id+':'+o.version+':'+o.state} {...{client,workspace,denied,boss}} offer={o} edit={()=>edit(o)} changed={list.reload}/>)}</>
+ {!offers.length?<Empty icon="tag" title="No offers yet" help="Add a festival or launch offer. Your team can send it in a chat until its last date."/>:offers.map(o=><One key={o.id+':'+o.version+':'+o.state} {...{client,workspace,denied,boss}} offer={o} edit={()=>edit(o)} changed={list.reload}/>)}<Rewards {...{client,workspace,boss,denied}}/></>
 }
 function One({client,workspace,denied,boss,offer:o,edit,changed}:Scope & {boss:boolean,offer:Offer,edit:()=>void,changed:()=>void}){
  const {busy,problem,act}=useAction(denied),[sure,ask]=useState(false),[word,tone]=offerStates[o.state],gone=o.state==='over'||o.state==='stopped'

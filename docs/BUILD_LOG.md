@@ -210,4 +210,6 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + money · PR 118, migration 116. A receipt is written from the recorded entry while the payment is locked, so an entry that is being taken back gets none. The report counts what is left of each payment, and skips entries that were taken back.
 
-+ for the owner · Migration 117. A chat nobody answered is worked out from the messages when the list is asked for, so an answer ends the warning by itself. Chat links are plain wa.me addresses made on the device.
++ for the owner · PR 119, migration 117. A chat nobody answered is worked out from the messages when the list is asked for, so an answer ends the warning by itself. Chat links are plain wa.me addresses made on the device.
+
++ points and refer a friend · Migration 118. Points hang on the payment entry, so taking an entry back or refunding it takes the points too, whatever the settings are by then.
