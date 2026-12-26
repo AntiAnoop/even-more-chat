@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | + features, step P2 messages some time later, on `feature/c7-later`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `automation.ts`, `StepForm`, `Automations`, `marketing.ts`, `server/automation.ts` | 115; 116 to 119 kept for P3 and P4 | 115: `valid_graph`, `queue_template` |
+| Claude | + features, step P3 money, on `feature/c7-money`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `SendDue`, `LeadDues`, `CollectionReport`, `DayBars`, `Reports` | 116; 117 to 119 kept for P4 | none |
 
 ## Work that can proceed without accounts
 
