@@ -10,6 +10,7 @@ import QuoteReport from './QuoteReport'
 import BookingReport from './BookingReport'
 import DriveReport from './DriveReport'
 import FoodReport from './FoodReport'
+import FilingReport,{RenewalsAhead} from './FilingReport'
 import JobReport from './JobReport'
 import AppointmentReport from './AppointmentReport'
 import AdmissionReport from './AdmissionReport'
@@ -51,7 +52,7 @@ function Days({rows}:{rows:{day:string,n:number}[]}){
 }
 export default function Reports({client,workspace,role}:Session){
  const [days,choose]=useState(30),[round,again]=useState(0),[person,whose]=useState(''),[origin,from]=useState(''),[lost,fail]=useState(false)
- const {on,food}=useLayout(),list=useLoad(async()=>report.parse((await client.rpc('lead_report',{workspace,days,person:person||null,origin:origin||null}).throwOnError()).data),[workspace,days,person,origin].join('|'))
+ const {on,food,finance}=useLayout(),list=useLoad(async()=>report.parse((await client.rpc('lead_report',{workspace,days,person:person||null,origin:origin||null}).throwOnError()).data),[workspace,days,person,origin].join('|'))
  const r=list.data,narrowed=!!person||!!origin
  const save=async(r:z.infer<typeof report>)=>{
    fail(false)
@@ -80,7 +81,9 @@ export default function Reports({client,workspace,role}:Session){
  {!narrowed&&on('drives')&&<DriveReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('bookings')&&on('quotes')&&<BookingReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('jobs')&&<JobReport client={client} workspace={workspace} days={days} round={round}/>}
- {!narrowed&&on('memberships')&&<RenewalReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('filings')&&<FilingReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&finance&&on('memberships')&&<RenewalsAhead client={client} workspace={workspace} round={round}/>}
+ {!narrowed&&!finance&&on('memberships')&&<RenewalReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('visits')&&on('properties')&&<VisitReport client={client} workspace={workspace} days={days} round={round}/>}
  {!!r.sources.length&&<Card><Heading>New leads by source</Heading><Bars rows={r.sources.map(s=>({name:ours(s.name),n:s.n,note:s.won+' won'}))}/></Card>}
  {!!r.members?.length&&<Card><Heading>Team</Heading>{r.members.map(m=><View key={m.name} style={{gap:2}}><Body strong raw>{ours(m.name)}</Body><Muted>{`${m.leads} leads now · ${m.replies} replies · ${m.won} won from new leads`}</Muted></View>)}</Card>}

@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C6 other categories on `feature/c6-food` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 112 to 116 | 112: `section_list`, `section_use`, `lead_file`, `list_products`, `save_product`, `save_order`, `get_order`, `list_orders`, `lead_orders`, `order_changed`, `order_part` |
+| Claude | C6 other categories on `feature/c6-finance` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 113 to 117 | 113: `section_list`, `section_use`, `lead_file`, `list_plans`, `save_plan`, `start_pass`, `cancel_pass`, `pass_row`, `passes_of`, `pass_part`, `pass_over`, `pass_reminders`, `valid_graph`, `valid_template_step`, `require_order_start` |
 
 ## Work that can proceed without accounts
 

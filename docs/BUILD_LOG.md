@@ -198,4 +198,6 @@ C6 bookings · PR 111, migration 110. One table for trips and events. A date is 
 
 C6 vehicles · PR 112, migration 111. A model says how many cars it has for test drives. The fullest half hour decides if one is free, and the phone uses the same rule to grey out times. Test drives and services share one table, because both need a person, a day and a time.
 
-C6 food · Migration 112. The menu and food orders are the products and orders of the shop, with a veg mark, pick-up and kitchen words, so UPI, stock, coupons and automations work as they did. Tables are counted by size: the fullest half hour decides how many are free, as for test cars.
+C6 food · PR 113, migration 112. The menu and food orders are the products and orders of the shop, with a veg mark, pick-up and kitchen words, so UPI, stock, coupons and automations work as they did. Tables are counted by size: the fullest half hour decides how many are free, as for test cars.
+
+C6 finance · Migration 113. Policies are the memberships of 104 with a company, a policy number and their own price, so renewals, UPI and automations are shared. Reminders now also come 30 and 15 days before the end, for gyms too. New are applications that go to several companies, with a paper checklist.
