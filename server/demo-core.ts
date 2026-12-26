@@ -260,6 +260,10 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      await call(owner,"save_person($1,$2,null,'Priya Example',$3,$4,'[]',$5)",[w,randomUUID(),JSON.stringify({skill:'Hair and spa'}),JSON.stringify(every.map(day=>({day,opens:600,closes:1200}))),[cut]])
      for(const [who,plan,days] of [['Riya Example',three,-87],['Aman Example',three,-100],['Zoya Example',year,0]] as const)await call(owner,'start_pass($1,$2,$3,$4,null,$5)',[w,randomUUID(),await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,who]),plan,addDays(today,days)])
    }
+   if(id==='travel'){
+     const room=randomUUID(),now=dayIn('Asia/Kolkata');await call(owner,"save_room($1,$2,null,'Sea view double',4,3,450000,'Balcony and breakfast',$3)",[w,room,JSON.stringify([{name:'Holiday season',from:addDays(now,20),to:addDays(now,35),price:720000}])]);await call(owner,"save_room($1,$2,null,'Garden single',6,1,220000,null,'[]')",[w,randomUUID()])
+     await call(owner,"save_stay($1,$2,null,(select id from leads where tenant_id=$1 and name='Meher Example'),$3,$4,$5,1,2,null,900000,'Late arrival')",[w,randomUUID(),room,now,addDays(now,2)])
+   }
    if(id==='travel')for(const [title,price,facts,plan] of [['Goa long weekend',1450000,{per:'person',days:4,place:'Goa',included:'Hotel with breakfast, airport taxi',excluded:'Flights, lunch and dinner'},['Arrive and rest by the beach','Old Goa and river cruise','Free day','Fly home']],['Manali family trip',5200000,{per:'group',days:5,place:'Manali',included:'Hotel, private car for 4 people'},[]]] as const)
      await call(owner,'save_package($1,$2,null,$3,$4,$5,$6)',[w,randomUUID(),title,price,JSON.stringify(facts),JSON.stringify(plan)])
    if(id==='travel'){

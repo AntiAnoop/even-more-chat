@@ -37,6 +37,9 @@ export function useAction(denied:()=>void){
        code==='23505'?words.same??'Two items have the same name. Use different names.':
        code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
        code==='VS002'?words.planned??'Move or cancel the planned visits to this project first.':
+       code==='RM001'?'Not enough rooms are free on these nights. Choose other days or another room.':
+       code==='RM002'?'Guests have this room booked. Move or cancel those bookings first.':
+       code==='RM003'?'Too many guests for these rooms. Add a room.':
        code==='IT001'?'Something here is on hold, booked or sold. Open it again first.':
        code==='AP001'?'This batch is full. Choose another batch, or add seats to it.':
        code==='AP002'?'Students have applied here, so it cannot be deleted.':

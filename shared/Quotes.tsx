@@ -42,7 +42,7 @@ function Item({client,workspace,denied,item:q,lead,edit,changed}:Scope & {item:Q
  {!!setup.data&&q.dues.map(d=><DueLine key={d.id+':'+d.version+':'+d.paid+':'+d.claimed} {...{client,workspace,denied,changed}} writer item={d} today={setup.data!.today} recorder={setup.data!.may_record} boss={false}/>)}</>
 }
 // All at once, or an advance now and the rest on a later day.
-function Parts({item:q,busy,close,save}:{item:Quote,busy:boolean,close:()=>void,save:(parts:object[])=>void}){
+export function Parts({item:q,busy,close,save}:{item:Pick<Quote,'total'|'title'|'today'>,busy:boolean,close:()=>void,save:(parts:object[])=>void}){
  const ids=useRef([requestId(),requestId()]),[part,pick]=useState('30'),[text,type]=useState(addDays(q.today,15)),now=Number(part),rows=now===100?[q.total]:shares(q.total,[now,100-now]),fits=rows.every(r=>r>=100)
  return <View style={{gap:8}}><Choice label="How much now?" options={[['10','10%'],['25','25%'],['30','30%'],['50','50%'],['100',say('All of it')]] as const} value={part} disabled={busy} pick={pick}/>
  <Body raw>{fill('Now: *',money(rows[0]))}</Body>{rows.length>1&&<><Body raw>{fill('Later: *',money(rows[1]))}</Body><DayField label="Rest is due on" text={text} type={type} busy={busy}/></>}
