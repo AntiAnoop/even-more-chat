@@ -475,7 +475,7 @@ test('a change made while its reminder is being written still stops that reminde
  const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),course=randomUUID(),app=randomUUID(),plan=randomUUID(),pass=randomUUID(),flow=async(type,status)=>{const id=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,type,JSON.stringify({trigger:{type,status},steps:[{id:'k',type:'task',title:'Call',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])}
  await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['courses','applications','memberships'].map(key=>({key,shown:true})))]);await flow('application','papers');await flow('membership','soon')
  await db.call(owner,"save_course($1,$2,null,'BBA',null,'{\"papers\":[\"Photo\"]}')",[w,course]);await db.call(owner,"save_application($1,$2,null,$3,$4,null,'Timing',null,null)",[w,app,await lead(db,'Timing one','+919844400001',agent),course])
- await db.call(owner,"save_plan($1,$2,null,'Gym',100000,1)",[w,plan]);await db.call(owner,'start_pass($1,$2,$3,$4,null,$5)',[w,pass,await lead(db,'Timing two','+919844400002',agent),plan,await db.one('select crm_fake.today($1)::text v',[w])])
+ await db.call(owner,"save_plan($1,$2,null,'Gym',100000,1,'')",[w,plan]);await db.call(owner,'start_pass($1,$2,$3,$4,null,$5)',[w,pass,await lead(db,'Timing two','+919844400002',agent),plan,await db.one('select crm_fake.today($1)::text v',[w])])
  while(await db.one('select crm_fake.next_event() v'));
  const moment=day=>db.one("select (("+day+")+time '11:00') at time zone time_zone v from public.tenants where id=$1",[w])
  for(const [remind,at,change,news] of [
