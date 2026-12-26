@@ -2,9 +2,9 @@ import type {IconName} from './icons'
 
 // What each kind of business starts with. Only starting points: a workspace gets its own copy and the owner changes it freely.
 export type Outcome='open'|'won'|'lost'
-export type SectionKey='properties'|'courses'|'applications'|'people'|'services'|'visits'|'memberships'|'payments'|'offers'|'products'|'orders'|'ads'|'assistant'
+export type SectionKey='properties'|'courses'|'applications'|'people'|'services'|'visits'|'memberships'|'quotes'|'payments'|'offers'|'products'|'orders'|'ads'|'assistant'
 // page: its place in the menu. extra: only some businesses need it, so it is added with +.
-export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},courses:{page:'Courses',extra:true},applications:{page:'Applications',extra:true,needs:'courses'},people:{page:'Staff and timings',extra:true},services:{page:'Services',extra:true},visits:{page:'Site visits',extra:true},memberships:{page:'Memberships',extra:true},payments:{page:'Payments',extra:true},offers:{page:'Offers',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
+export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},courses:{page:'Courses',extra:true},applications:{page:'Applications',extra:true,needs:'courses'},people:{page:'Staff and timings',extra:true},services:{page:'Services',extra:true},visits:{page:'Site visits',extra:true},memberships:{page:'Memberships',extra:true},quotes:{page:'Quotes',extra:true},payments:{page:'Payments',extra:true},offers:{page:'Offers',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
 // Education plans calls and campus visits in the same calendar. Everywhere else the page keeps its own name.
 export const pageName=(page:string,category?:string|null)=>page==='Site visits'&&category==='education'?'Calls and visits':page==='Site visits'&&(category==='clinic'||category==='salon')?'Appointments':page==='Staff and timings'&&category==='clinic'?'Doctors':page
 export const keyOf=(page:string)=>(Object.keys(sections) as SectionKey[]).find(k=>sections[k].page===page)
@@ -36,25 +36,25 @@ export const packs:Pack[]=[
   ...usual,starts:['people','services','visits','memberships','payments'],coming:[],templates:['Appointment confirmed','Your appointment is near','Membership ends soon']},
  {id:'travel',name:'Travel and hotels',icon:'send',types:['Tour operator','Hotel or homestay','Visa help','Taxi and rentals'],
   stages:[['Enquiry','open'],['Quote sent','open'],['Changes','open'],['Booked','won'],['Lost','lost']],fields:[text('Destination'),day('Travel date'),number('Travellers'),number('Budget (₹)')],
-  ...usual,coming:['Packages and rooms','Trip quotes','Bookings'],templates:['Quote follow-up']},
+  ...usual,starts:['quotes','payments'],coming:['Packages and rooms','Bookings'],templates:['Quote follow-up']},
  {id:'food',name:'Restaurant and food',icon:'clock',types:['Restaurant','Cloud kitchen','Bakery','Caterer','Tiffin service'],
   stages:[['Enquiry','open'],['Ordered','open'],['Regular','won'],['Lost','lost']],fields:[pick('Food choice','Veg','Non-veg','Jain'),text('Delivery area'),day('Birthday')],
   ...usual,coming:['Menu','Food orders','Table bookings'],templates:['Coupon offer']},
  {id:'auto',name:'Automobile',icon:'key',types:['Car dealer','Bike dealer','Used vehicles','Service centre','Vehicle rentals','Spare parts'],
   stages:[['Enquiry','open'],['Test drive','open'],['Quote sent','open'],['Booked','open'],['Delivered','won'],['Lost','lost']],fields:[text('Model'),number('Budget (₹)'),text('Old vehicle')],
-  ...usual,coming:['Vehicles','Test drives','Bookings','Service appointments'],templates:['Appointment reminder','Quote follow-up']},
+  ...usual,starts:['quotes','payments'],coming:['Vehicles','Test drives','Service appointments'],templates:['Appointment reminder','Quote follow-up']},
  {id:'finance',name:'Insurance, loans and finance',icon:'lock',types:['Insurance agent','Loan agent','Accountant or tax adviser','Investment distributor'],
   stages:[['Enquiry','open'],['Need understood','open'],['Documents pending','open'],['Submitted','open'],['Sanctioned','won'],['Lost','lost']],fields:[pick('Interested in','Insurance','Loan','Tax and accounts','Investment'),day('Renewal date')],
   ...usual,coming:['Plans','Applications','Documents','Renewals'],templates:['Document reminder']},
  {id:'services',name:'Home and professional services',icon:'fields',types:['Repair','Cleaning','Pest control','Interior work','Legal','Agency','Freelancer','Photographer'],
   stages:[['Enquiry','open'],['Site check','open'],['Quote sent','open'],['Work started','open'],['Complete','won'],['Lost','lost']],fields:[text('Service'),text('Area'),day('Preferred date')],
-  ...usual,coming:['Services','Quotes','Jobs','Appointments'],templates:['Appointment reminder','Quote follow-up']},
+  ...usual,starts:['services','quotes','payments'],coming:['Jobs','Appointments'],templates:['Appointment reminder','Quote follow-up']},
  {id:'events',name:'Events and weddings',icon:'picture',types:['Event planner','Venue','Decorator','Wedding caterer','Wedding photographer','Ticketed events'],
   stages:[['Enquiry','open'],['Meeting','open'],['Quote sent','open'],['Date held','open'],['Booked','won'],['Lost','lost']],fields:[day('Event date'),pick('Type of event','Wedding','Birthday','Corporate','Other event'),number('Guests'),number('Budget (₹)')],
-  ...usual,coming:['Packages','Event dates','Quotes'],templates:['Quote follow-up']},
+  ...usual,starts:['quotes','payments'],coming:['Packages','Event dates'],templates:['Quote follow-up']},
  {id:'wholesale',name:'Wholesale and manufacturing',icon:'transfer',types:['Distributor','Wholesaler','Manufacturer','Exporter'],
   stages:[['Enquiry','open'],['Sample','open'],['Quote sent','open'],['Negotiation','open'],['Ordered','won'],['Lost','lost']],fields:[text('Company'),text('City'),number('Monthly quantity')],
-  ...usual,starts:['products','orders'],coming:['Quotes','Dealer prices'],templates:['Order update','Quote follow-up'],recipes:['Order updates']},
+  ...usual,starts:['quotes','payments','products','orders'],coming:['Dealer prices'],templates:['Order update','Quote follow-up'],recipes:['Order updates']},
  {id:'general',name:'Start blank',icon:'add',types:[],stages:[['New','open'],['Qualified','open'],['Won','won'],['Lost','lost']],fields:[],...usual,coming:[]}]
 export const packOf=(id:string|null|undefined)=>packs.find(p=>p.id===id)
 // Useful to every business, shown beside its own examples.

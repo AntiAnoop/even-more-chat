@@ -11,11 +11,12 @@ import {visitAuto} from './hindi-visit-auto.ts'
 import {hindiOwn} from './hindi-own.ts'
 import {courses} from './hindi-courses.ts'
 import {members} from './hindi-members.ts'
+import {quotes} from './hindi-quotes.ts'
 import {people} from './hindi-people.ts'
 
 // Hindi for the screens used every day. Anything missing stays in English.
 // # stands for a number, and * for a name or somebody's own words. Never add words a customer or owner may type, such as stage names.
-export const hindi:Record<string,string>={...settings,...ads,...shop,...assistant,...sections,...properties,...visits,...payments,...visitLead,...visitAuto,...hindiOwn,...courses,...people,...members,
+export const hindi:Record<string,string>={...settings,...ads,...shop,...assistant,...sections,...properties,...visits,...payments,...visitLead,...visitAuto,...hindiOwn,...courses,...people,...members,...quotes,
  Chats:'चैट','Leads':'लीड',Tasks:'काम',More:'और',Home:'होम',Notifications:'सूचनाएँ',Reports:'रिपोर्ट',Campaigns:'कैंपेन',Templates:'टेम्पलेट','Saved replies':'तैयार जवाब',Automations:'ऑटोमेशन','Meta ads':'Meta विज्ञापन',Team:'टीम','Pipeline and fields':'पाइपलाइन और फ़ील्ड','Duplicate leads':'डुप्लिकेट लीड','Import and export':'इंपोर्ट और एक्सपोर्ट',Export:'एक्सपोर्ट','API keys':'API कुंजियाँ',Webhooks:'वेबहुक',Usage:'उपयोग',History:'इतिहास','Data and closing':'डेटा और बंद करना',
  Messages:'संदेश',Workspace:'वर्कस्पेस',Connections:'कनेक्शन',Account:'खाता',Language:'भाषा',
  'What needs attention today':'आज किस पर ध्यान देना है','Leads given to you and follow-ups that are due':'आपको मिली लीड और आज के फ़ॉलो-अप','New leads, reply times and results':'नई लीड, जवाब का समय और नतीजे','Message many leads at once':'एक साथ कई लीड को संदेश','Reusable messages for approval':'मंज़ूरी वाले तैयार संदेश','Short answers to use in chats':'चैट के लिए छोटे जवाब','Chatbots and automatic follow-ups':'चैटबॉट और अपने आप फ़ॉलो-अप','Members, roles and invitations':'सदस्य, भूमिकाएँ और न्योते','Stages and what you store about leads':'चरण और लीड की जानकारी','Join leads with the same number':'एक ही नंबर वाली लीड जोड़ें','Move leads in and out as a file':'फ़ाइल से लीड लाएँ या निकालें','Leads from Facebook and Instagram ads':'Facebook और Instagram विज्ञापनों की लीड','Let your website add leads':'आपकी वेबसाइट से लीड जोड़ें','Tell other tools when something changes':'बदलाव होने पर दूसरे टूल को बताएँ','What was used today, and your limits':'आज का उपयोग और आपकी सीमा','Who changed access and data':'एक्सेस और डेटा किसने बदला','Time zone, clean-up and closing':'टाइम ज़ोन, सफ़ाई और बंद करना',

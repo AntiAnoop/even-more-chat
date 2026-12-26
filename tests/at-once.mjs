@@ -471,3 +471,25 @@ test('one open flat enquiry and one confirmation survive concurrent retries',asy
  assert.deepEqual((await db.query("select lead_id,state from crm_fake.item_claims where tenant_id=$1 and item_id=$2",[w,unit])).rows,[{lead_id:buyers[winner],state:'booked'}])
  assert.deepEqual((await db.query('select id,step,version from public.deals where tenant_id=$1 and item_id=$2',[w,unit])).rows,[{id:deals[winner],step:'booked',version:3}])
 })
+test('a change made while its reminder is being written still stops that reminder',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),course=randomUUID(),app=randomUUID(),plan=randomUUID(),pass=randomUUID(),flow=async(type,status)=>{const id=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,type,JSON.stringify({trigger:{type,status},steps:[{id:'k',type:'task',title:'Call',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])}
+ await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['courses','applications','memberships'].map(key=>({key,shown:true})))]);await flow('application','papers');await flow('membership','soon')
+ await db.call(owner,"save_course($1,$2,null,'BBA',null,'{\"papers\":[\"Photo\"]}')",[w,course]);await db.call(owner,"save_application($1,$2,null,$3,$4,null,'Timing',null,null)",[w,app,await lead(db,'Timing one','+919844400001',agent),course])
+ await db.call(owner,"save_plan($1,$2,null,'Gym',100000,1,'')",[w,plan]);await db.call(owner,'start_pass($1,$2,$3,$4,null,$5)',[w,pass,await lead(db,'Timing two','+919844400002',agent),plan,await db.one('select crm_fake.today($1)::text v',[w])])
+ while(await db.one('select crm_fake.next_event() v'));
+ const moment=day=>db.one("select (("+day+")+time '11:00') at time zone time_zone v from public.tenants where id=$1",[w])
+ for(const [remind,at,change,news] of [
+  ['paper_reminders',await moment('crm_fake.today($1)+3'),()=>db.call(owner,"mark_paper($1,$2,0,'Photo',true)",[w,app]),"select id from crm_fake.application_events where kind='papers'"],
+  ['pass_reminders',await moment("(select ends_on-7 from crm_fake.passes where id='"+pass+"')"),()=>db.call(owner,'cancel_pass($1,$2,0)',[w,pass]),"select id from crm_fake.pass_events where kind='soon'"]]){
+  let changed
+  await db.transaction(async tx=>{assert.equal((await tx.query('select crm_fake.'+remind+'($1) v',[at])).rows[0].v,1,remind);changed=change();changed.catch(()=>{});await new Promise(done=>setTimeout(done,400))})
+  await changed;assert.equal(await db.one('select count(*)::int v from ('+news+') x'),1);assert.equal(await db.one('select count(*)::int v from crm_fake.automation_events where done_at is null and id in ('+news+')'),0,remind);assert.equal(await db.one("select count(*)::int v from crm_fake.runs where state in ('ready','waiting','asking') and event_id in ("+news+')'),0,remind)
+ }
+})
+test('quotes made at the same moment each get their own number, and one decision counts',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'quotes',shown:true}])])
+ const who=[],made=Array.from({length:12},()=>randomUUID());for(let n=0;n<4;n++)who.push(await lead(db,'Quote '+n,'+9198443000'+(10+n),agent))
+ const all=await together(12,n=>db.call(owner,"save_quote($1,$2,null,$3,'Work','[{\"name\":\"Work\",\"quantity\":1,\"price\":1000}]',0,'','[]',null,1000)",[w,made[n],who[n%4]]));assert.equal(wins(all),12,JSON.stringify(all))
+ assert.deepEqual((await db.query('select number::int from crm_fake.quotes order by number')).rows.map(r=>r.number),made.map((_,n)=>n+1));await db.call(owner,"decide_quote($1,$2,0,'sent',null)",[w,made[0]])
+ const both=await together(8,n=>db.call(owner,'decide_quote($1,$2,1,$3,null)',[w,made[0],n%2?'accepted':'refused']));assert.equal(wins(both),1,JSON.stringify(both));assert.deepEqual([...new Set(both.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(both))
+})
