@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- A sales report by product and coupon, with refunds and return reasons.
 - Returns and exchanges with a reason, pick-up day, refund amount and refund date, and messages for each step.
 - Ready messages for a confirmed, shipped and delivered order, and a coupon in cart reminders.
 - Ask for the payment of an order by UPI, with the exact total. Practice only.

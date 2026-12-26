@@ -168,4 +168,6 @@ C4 UPI for orders · PR 97, migration 095. One payment for each order, always it
 
 C4 order messages · PR 98, migration 096. Ready messages for each order step, the courier name, and a coupon in cart reminders that is checked again before each message.
 
-C4 returns · Migration 097. Asked, approved, picked up, received, then refunded or exchanged. Stock goes back once, and a refund is never more than what was paid.
+C4 returns · PR 99, migration 097. Asked, approved, picked up, received, then refunded or exchanged. Stock goes back once, and a refund is never more than what was paid.
+
+C4 sales report · Migration 098. Sales by product and coupon, refunds and return reasons, counted as the totals of Orders.
