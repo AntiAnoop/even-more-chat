@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {applicants,demoDatabase,people} from '../server/demo.ts'
 import {runAutomations} from '../server/automation.ts'
+import {orderParts} from '../shared/marketing.ts'
 import {peopleList} from '../shared/person.ts'
 import {addDays,freeTimes,timeIn,visitRow} from '../shared/visit.ts'
 
@@ -50,4 +51,28 @@ test('the details go out in the chat, and a reminder only for an appointment tha
  const flow=async(status:string,meeting:string)=>{const f=randomUUID();await call(owner,'save_workflow($1,$2,null,$3,$4)',[w,f,status+meeting,JSON.stringify({trigger:{type:'visit',status,meeting},steps:[{id:'a',type:'message',text:'About '+status}]})]);await call(owner,'publish_workflow($1,$2,0)',[w,f]);return f}
  const mine=await flow('moved','appointment'),other=await flow('moved','visit');await move(id,0,meera,half.at);await runAutomations(db as never)
  const runs=(await db.query<{workflow_id:string}>('select workflow_id from crm_fake.runs where tenant_id=$1',[w])).rows.map(r=>r.workflow_id);assert.ok(runs.includes(mine));assert.ok(!runs.includes(other))
+}))
+test('a customer is reminded on the chosen day, once, unless they already have a newer appointment',()=>using(async({db,call,w,free,book,meera,rao,row,mira})=>{
+ const [ten]=await free(meera),id=randomUUID();await book(id,meera,ten.at);const back=(expected:number,after:number|null,by=owner,visit=id)=>call(by,'come_back($1,$2,$3,$4)',[w,visit,expected,after])
+ await assert.rejects(back(0,30),bad);await db.query("update crm_fake.visits set starts=starts-interval '10 days',ends=ends-interval '10 days' where id=$1",[id]);await call(owner,"end_visit($1,$2,0,'done')",[w,id])
+ for(const after of [0,-1,731,3])await assert.rejects(back(1,after),bad);await assert.rejects(back(0,30),stale);for(const who of [analyst,applicants.sunrise])await assert.rejects(back(1,30,who),denied)
+ await back(1,30);const v=await row(id),day=v.back_on!;assert.equal(day,addDays(new Intl.DateTimeFormat('en-CA',{timeZone:zone}).format(new Date(v.starts)),30));await back(2,30);assert.equal((await row(id)).version,2)
+ const remind=async(moment:string)=>(await db.query<{n:number}>('select crm_fake.comeback_reminders($1) n',[moment])).rows[0].n,noon=(d:string)=>d+'T12:00:00+05:30',f=randomUUID()
+ const invalid=(trigger:object)=>assert.rejects(call(owner,"save_workflow($1,$2,null,'Back',$3)",[w,randomUUID(),JSON.stringify({trigger,steps:[{id:'a',type:'message',text:'x'}]})]),bad);await invalid({type:'visit',status:'back'});await invalid({type:'visit',status:'back',meeting:'call'})
+ const t=randomUUID();await call(owner,"save_template($1,$2,null,'follow_up_visit','en','utility','Hello {{name}}, please see {{doctor}} again on {{date}}.',$3)",[w,t,JSON.stringify({name:'Sana',doctor:'Dr. Rao',date:'5 January'})]);await call(owner,'submit_template($1,$2,0)',[w,t]);await db.query('select crm_fake.review_templates()')
+ const from=(part:string)=>({from:'order',part});await call(owner,"save_workflow($1,$2,null,'Back',$3)",[w,f,JSON.stringify({trigger:{type:'visit',status:'back',meeting:'appointment'},steps:[{id:'a',type:'template',template:t,mapping:{name:{from:'name'},doctor:from('with'),date:from('back')}}]})]);await call(owner,'publish_workflow($1,$2,0)',[w,f])
+ assert.equal(await remind(noon(addDays(day,-1))),0);assert.equal(await remind(day+'T08:30:00+05:30'),0);assert.equal(await remind(day+'T20:30:00+05:30'),0)
+ // A newer appointment with the same person makes it unnecessary, with another person it does not. Cancelling it brings the reminder back.
+ const next=randomUUID();await book(next,meera,ten.at);assert.equal(await remind(noon(day)),0);await call(owner,"end_visit($1,$2,0,'cancelled')",[w,next]);await book(randomUUID(),rao,ten.at)
+ assert.equal(await remind(noon(addDays(day,2))),1);assert.equal(await remind(noon(day)),0);await runAutomations(db as never)
+ const sent=(await db.query<{body:string}>("select body from crm_fake.outbound_intents where body like '%please see%'")).rows.map(r=>r.body);assert.equal(sent.length,1);assert.match(sent[0],/please see Dr\. Meera again on \w+, \d+ \w+\./)
+ // Booked between the reminder and the message: nothing leaves. Too late: nothing starts.
+ await back(2,40);assert.equal(await remind(noon(addDays(day,17))),0);assert.equal(await remind(noon(addDays(day,10))),1);const [half]=await free(meera);await book(randomUUID(),meera,half.at);await runAutomations(db as never)
+ assert.equal((await db.query("select 1 from crm_fake.outbound_intents where body like '%please see%'")).rows.length,1);assert.deepEqual((await db.query<{reason:string}>("select reason from crm_fake.runs where workflow_id=$1 and reason is not null",[f])).rows,[{reason:'visit_changed'}]);await back(3,null);assert.equal((await row(id)).back_on,null);void mira
+}))
+test('an automatic message can use every detail of an appointment',()=>using(async({db,call,w,free,book,meera})=>{
+ const parts=orderParts.visit.map(([part])=>part).filter(p=>p!=='address'&&p!=='back'),t=randomUUID(),f=randomUUID();await call(owner,"save_template($1,$2,null,'all_parts','en','utility',$3,$4)",[w,t,'All: '+parts.map(p=>`{{${p}}}`).join(' | ')+'.',JSON.stringify(Object.fromEntries(parts.map(p=>[p,'x'])))]);await call(owner,'submit_template($1,$2,0)',[w,t]);await db.query('select crm_fake.review_templates()')
+ await call(owner,"save_workflow($1,$2,null,'All',$3)",[w,f,JSON.stringify({trigger:{type:'visit',status:'booked',meeting:'appointment'},steps:[{id:'a',type:'template',template:t,mapping:Object.fromEntries(parts.map(part=>[part,{from:'order',part}]))}]})]);await call(owner,'publish_workflow($1,$2,0)',[w,f])
+ const [ten]=await free(meera);await book(randomUUID(),meera,ten.at);await runAutomations(db as never)
+ const [{body}]=(await db.query<{body:string}>("select body from crm_fake.outbound_intents where body like 'All: %'")).rows;for(const x of ['10:00 am','Main clinic','https://example.com/map','Dr. Meera','Consultation','₹500','Old reports'])assert.ok(body.includes(x),x+' in '+body)
 }))

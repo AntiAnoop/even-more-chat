@@ -10,7 +10,7 @@ import {Body,Choice,Field,Muted,Row,Tap} from './ui'
 import {fill,say,sayAs} from './say'
 import {useLayout} from './layout'
 import {orderStates,returnSteps} from './shop'
-import {visitEvents} from './visit'
+import {backEvent,visitEvents} from './visit'
 import {applicationEvents} from './application'
 import {paymentEvents} from './due'
 
@@ -58,8 +58,9 @@ export function TriggerForm({graph,config,forms,busy,change}:{graph:Graph,config
  <Muted>Starts each time somebody fills in an ad form, also when they are a lead already.</Muted>{!forms.length&&<Muted>There are no ad forms yet. An owner adds them in Meta ads.</Muted>}</>}
  {trigger.type==='cart'&&<Muted>Starts once for each cart that was left without an order.</Muted>}
  {trigger.type==='order'&&<Row>{([['','Any change','Any change'],...orderStates,...returnSteps.map(([id,label])=>[id,label,label])] as typeof orderStates).map(([id,label,key])=><Tap key={id} label={sayAs(label,key)} hint={'Start when: '+sayAs(label,key)} selected={(trigger.status??'')===id} disabled={busy} press={()=>change({...graph,trigger:{type:'order',status:id||undefined}})}/>)}</Row>}
- {trigger.type==='visit'&&<><Row>{([['visit','Visits in person'],['call','Phone calls'],['appointment','Appointments']] as const).map(([id,label])=><Tap key={id} label={label} selected={(trigger.meeting??'visit')===id} disabled={busy} press={()=>change({...graph,trigger:{...trigger,meeting:id==='visit'?undefined:id}})}/>)}</Row><Row>{([['','Any change','Any change'],...visitEvents] as typeof visitEvents).map(([id,label,key])=><Tap key={id} label={sayAs(label,key)} hint={'Start when: '+sayAs(label,key)} selected={(trigger.status??'')===id} disabled={busy} press={()=>change({...graph,trigger:{...trigger,status:id||undefined}})}/>)}</Row>
- {trigger.status==='soon'&&<Muted>Starts once before each planned visit. A visit booked later than the reminder time starts nothing.</Muted>}</>}
+ {trigger.type==='visit'&&<><Row>{([['visit','Visits in person'],['call','Phone calls'],['appointment','Appointments']] as const).map(([id,label])=><Tap key={id} label={label} selected={(trigger.meeting??'visit')===id} disabled={busy} press={()=>change({...graph,trigger:{...trigger,meeting:id==='visit'?undefined:id,status:trigger.status==='back'?undefined:trigger.status}})}/>)}</Row><Row>{([['','Any change','Any change'],...visitEvents,...trigger.meeting==='appointment'?[backEvent]:[]] as typeof visitEvents).map(([id,label,key])=><Tap key={id} label={sayAs(label,key)} hint={'Start when: '+sayAs(label,key)} selected={(trigger.status??'')===id} disabled={busy} press={()=>change({...graph,trigger:{...trigger,status:id||undefined}})}/>)}</Row>
+ {trigger.status==='soon'&&<Muted>Starts once before each planned visit. A visit booked later than the reminder time starts nothing.</Muted>}
+ {trigger.status==='back'&&<Muted>Starts on the day you chose after an appointment, unless a newer one is booked with the same person.</Muted>}</>}
  {trigger.type==='payment'&&<><Row>{([['','Any change','Any change'],...paymentEvents] as typeof paymentEvents).map(([id,label,key])=><Tap key={id} label={sayAs(label,key)} hint={'Start when: '+sayAs(label,key)} selected={(trigger.status??'')===id} disabled={busy} press={()=>change({...graph,trigger:{type:'payment',status:id||undefined}})}/>)}</Row>
  <Muted>Reminders go out between 9 am and 8 pm, once for each payment. They stop by themselves when the money is recorded or the customer says it is paid.</Muted></>}
  {trigger.type==='application'&&<><Row>{applicationEvents.map(([id,label,key])=><Tap raw key={id} label={sayAs(label,key)} hint={fill('Start when: *',sayAs(label,key))} selected={trigger.status===id} disabled={busy} press={()=>change({...graph,trigger:{type:'application',status:id}})}/>)}</Row>

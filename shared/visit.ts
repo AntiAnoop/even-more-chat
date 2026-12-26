@@ -6,7 +6,9 @@ export const visitRow=z.object({id:z.uuid(),version:z.number(),lead_id:z.uuid(),
  // A call has the lead's number, for those who may call.
  kind:z.enum(['visit','call','appointment']).default('visit'),phone:z.string().nullish(),
  // An appointment (100_appointments.sql): the host is a doctor or staff member of person.ts.
- service:z.string().nullish(),service_id:z.uuid().nullish(),fee:z.number().nullish(),again:z.boolean().default(false)})
+ service:z.string().nullish(),service_id:z.uuid().nullish(),fee:z.number().nullish(),again:z.boolean().default(false),
+ // The day they should come back (101_come_back.sql).
+ back_on:z.string().nullish()})
 export type Visit=z.infer<typeof visitRow>
 export const visitList=z.object({time_zone:z.string(),visits:z.array(visitRow),waiting:z.array(visitRow)})
 // days: Monday is 1. opens and closes: minutes after midnight, in quarters. minutes: how long one visit takes.
@@ -20,6 +22,8 @@ export const lengths=[15,30,45,60,90,120,180,240]
 export const visitStates:[Visit['state'],string,string][]=[['planned','Planned','Planned visit state'],['done','Done','Done visit state'],['missed','Did not come','Missed visit state'],['cancelled','Cancelled','Cancelled visit state']]
 // What an automation can start from.
 export const visitEvents:[string,string,string][]=[['booked','Booked','Booked visit event'],['moved','Moved','Moved visit event'],['soon','Coming up soon','Soon visit event'],['done','Done','Done visit state'],['missed','Did not come','Missed visit state'],['cancelled','Cancelled','Cancelled visit state']]
+// Only for appointments: the day the customer should come back.
+export const backEvent:[string,string,string]=['back','Time to come back','Back visit event']
 // Days are plain YYYY-MM-DD in the workspace's time zone, never the phone's.
 export const dayIn=(zone:string,at:string|Date=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at))
 export const addDays=(day:string,n:number)=>new Date(Date.parse(day+'T00:00:00Z')+n*864e5).toISOString().slice(0,10)

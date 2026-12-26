@@ -174,4 +174,6 @@ C4 sales report · PR 100, migration 098. Sales by product and coupon, refunds a
 
 C5 people and services · PR 101, migration 099. Doctors and staff with timings, branches and leave, and services with a fee and a follow-up fee, sent in a chat.
 
-C5 appointments · Migration 100. Booked by the team from a lead or chat, only at free times. Leave shows how many planned appointments need another time.
+C5 appointments · PR 102, migration 100. Booked by the team from a lead or chat, only at free times. Leave shows how many planned appointments need another time.
+
+C5 follow-up days · Migration 101. The reminder starts on the chosen day, not when a newer appointment with the same person exists. Also fixes `valid_template_step`, which refused the appointment parts of 100.

@@ -114,7 +114,8 @@ export const callRecipes:typeof recipes={
  'Call reminder':{name:'Call reminder',graph:{trigger:{type:'visit',status:'soon',meeting:'call'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 export const appointmentRecipes:typeof recipes={
  'Confirm each appointment':{name:'Confirm each appointment',graph:{trigger:{type:'visit',status:'booked',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
- 'Remind before an appointment':{name:'Remind before an appointment',graph:{trigger:{type:'visit',status:'soon',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
+ 'Remind before an appointment':{name:'Remind before an appointment',graph:{trigger:{type:'visit',status:'soon',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
+ 'Remind about a follow-up visit':{name:'Remind about a follow-up visit',graph:{trigger:{type:'visit',status:'back',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 export const visitRecipes:typeof recipes={
  'Visit reminder':{name:'Visit reminder',graph:{trigger:{type:'visit',status:'soon'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'Visit confirmed':{name:'Visit confirmed',graph:{trigger:{type:'visit',status:'booked'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
