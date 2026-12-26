@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Notifications can warn when nobody has replied, and tell you at 9 am that yesterday's summary is ready. Home shows yesterday's numbers. Chat link makes links and QR codes that open WhatsApp, and counts who used each one.
 - Payments: send a receipt in the chat, split a price into 3, 6 or 12 equal monthly parts, and see what was received, by whom, what is late and what is still to come in Reports.
 - Automations can start some time later: days after a purchase or visit, when a customer has not come back, or every year on a date such as a birthday. With examples and message templates for reviews, "we miss you" and birthday wishes.
 - Ready-made sections for each business, such as visa steps, stitching, claims help, vendors and samples: one tap adds one, and the owner can change it.

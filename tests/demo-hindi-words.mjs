@@ -19,7 +19,7 @@ const written=`select name from tenants union select unnest(array[name,phone,sou
  union select unnest(array[name,details->>'type',details->>'area',details->>'address']) from crm_fake.items union select name from crm_fake.custom_sections union select title from crm_fake.custom_records union select f->>'label' from crm_fake.custom_sections,jsonb_array_elements(fields) f union select f->>'name' from crm_fake.custom_sections,jsonb_array_elements(steps) f`
 // Allowed, with the reason: brands and technical terms Hindi speakers know by these letters, e-mail addresses, units and clock times.
 const allowed=[/\S+@\S+/g,/https?:\/\/\S*/g,/\{\{\w+\}\}/g,
- /\b(whsec|crm)_\S+/g,/\b(https|WhatsApp|Meta|Facebook|Instagram|CRM|CSV|Excel|Google Sheets|API|STOP|PDF|JPEG|PNG|ID|UTC|KB|MB|n8n|am|pm)\b/g,
+ /\b(whsec|crm)_\S+/g,/\b(https|WhatsApp|Meta|Facebook|Instagram|CRM|CSV|Excel|Google Sheets|API|STOP|PDF|JPEG|PNG|QR|ID|UTC|KB|MB|n8n|am|pm)\b/g,
  /Asia\/Kolkata|Kolkata/g,           // The time zone's own name.
  /north/g,                           // The demo's team name.
  /Name,Phone/g,                      // Column names the import understands.
