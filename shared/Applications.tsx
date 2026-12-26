@@ -7,6 +7,7 @@ import {requestId} from './crm'
 import {useTyped} from './Order'
 import {useAction,useLoad,type Session} from './data'
 import Fees from './Fees'
+import Family from './Family'
 import {money} from './shop'
 import {useLayout} from './layout'
 import {useUnsaved} from './leave'
@@ -16,18 +17,19 @@ import {LeadPicker,type Buyer} from './Units'
 import {Body,Card,Empty,Field,Heading,Muted,Notice,Pill,Row,Search,Tap} from './ui'
 
 type Scope=Pick<Session,'client'|'workspace'> & {denied:()=>void}
-function Line({client,workspace,denied,item:a,lead,edit,changed}:Scope & {item:Application,lead?:boolean,edit:()=>void,changed:()=>void}){
- const {busy,problem,act}=useAction(denied),[moving,move]=useState(false),[asking,ask]=useState(false),{on}=useLayout(),fees=on('payments')?a.fees:null,over=a.state==='refused'||a.state==='withdrawn',[,word,key,tone]=states.find(s=>s[0]===a.state)!
+function Line({client,workspace,denied,item:a,lead,edit,changed}:Scope & {item:Application,lead?:string,edit:()=>void,changed:()=>void}){
+ const {busy,problem,act}=useAction(denied),[moving,move]=useState(false),[asking,ask]=useState(false),[joining,join]=useState(false),{on}=useLayout(),fees=on('payments')?a.fees:null,over=a.state==='refused'||a.state==='withdrawn',[,word,key,tone]=states.find(s=>s[0]===a.state)!
  const go=async(to_state:State)=>{if(await act(async()=>{await client.rpc('move_application',{workspace,application:a.id,expected:a.version,to_state}).throwOnError()}))move(false);changed()}
  const tick=async(paper:string,got:boolean)=>{await act(async()=>{await client.rpc('mark_paper',{workspace,application:a.id,expected:a.version,paper,got}).throwOnError()});changed()}
  return <Card><Row between><View style={{flex:1,minWidth:0}}><Body strong raw>{a.student}</Body></View><Pill raw label={sayAs(word,key)} tone={tone}/></Row>
- <Body raw>{[a.course_name,a.batch_name].filter(Boolean).join(' · ')}</Body>{!lead&&a.lead_name!==a.student&&<Muted raw>{fill('Chat is with *',a.lead_name)}</Muted>}
+ <Body raw>{[a.course_name,a.batch_name].filter(Boolean).join(' · ')}</Body>{lead!==a.lead&&a.lead_name!==a.student&&<Muted raw>{fill('Chat is with *',a.lead_name)}</Muted>}
  {(a.parent||a.parent_phone)&&<Muted raw>{fill('Parent: *',[a.parent,a.parent_phone].filter(Boolean).join(' · '))}</Muted>}
+ {!!a.partner&&<Muted raw>{fill('Also linked: *',a.partner_name??'')+(a.papers_to_partner||a.fees_to_partner?' · '+say(a.papers_to_partner&&a.fees_to_partner?'gets papers and fees':a.papers_to_partner?'gets papers and news':'gets fees'):'')}</Muted>}
  {!!problem&&<Notice>{problem}</Notice>}
  {!!a.papers.length&&<><Muted raw>{fill('Papers received: * of *',String(a.papers.filter(p=>p.got).length),String(a.papers.length))}</Muted><Row>{a.papers.map(p=><Tap raw key={p.name} label={(p.got?'✓ ':'')+p.name} hint={fill(p.got?'Not received: *':'Received: *',p.name)} selected={p.got} disabled={busy} press={()=>void tick(p.name,!p.got)}/>)}</Row></>}
  {!!fees&&fees.asked>0&&<><Muted raw>{fill('Fees: * paid of *',money(fees.paid),money(fees.asked))}</Muted>{over?fees.left>0&&<Notice tone="warn">Fees are still open. No reminders go out. Cancel them under Payments.</Notice>:fees.late&&<Notice tone="warn">A fee is overdue.</Notice>}</>}
- {asking&&!!fees?<Fees {...{client,workspace,denied}} item={a} fees={fees} close={()=>ask(false)} done={()=>{ask(false);changed()}}/>:moving?<Row>{states.filter(s=>s[0]!==a.state).map(([id,label,as])=><Tap raw key={id} label={sayAs(label,as)} hint={fill('Move * to *',a.student,sayAs(label,as))} disabled={busy} press={()=>void go(id)}/>)}<Tap tone="quiet" label="Keep it" disabled={busy} press={()=>move(false)}/></Row>
- :<Row><Tap label="Change step" hint={fill('Change step of *',a.student)} press={()=>move(true)}/><Tap tone="quiet" label="Edit" hint={fill('Edit application of *',a.student)} press={edit}/>{!!fees&&!over&&<Tap tone="quiet" label="Add fees" hint={fill('Add fees for *',a.student)} press={()=>ask(true)}/>}</Row>}</Card>
+ {joining?<Family {...{client,workspace,denied}} item={a} fees={!!fees} close={()=>join(false)} changed={changed}/>:asking&&!!fees?<Fees {...{client,workspace,denied}} item={a} fees={fees} close={()=>ask(false)} done={()=>{ask(false);changed()}}/>:moving?<Row>{states.filter(s=>s[0]!==a.state).map(([id,label,as])=><Tap raw key={id} label={sayAs(label,as)} hint={fill('Move * to *',a.student,sayAs(label,as))} disabled={busy} press={()=>void go(id)}/>)}<Tap tone="quiet" label="Keep it" disabled={busy} press={()=>move(false)}/></Row>
+ :<Row><Tap label="Change step" hint={fill('Change step of *',a.student)} press={()=>move(true)}/><Tap tone="quiet" label="Edit" hint={fill('Edit application of *',a.student)} press={edit}/>{!!fees&&!over&&<Tap tone="quiet" label="Add fees" hint={fill('Add fees for *',a.student)} press={()=>ask(true)}/>}<Tap tone="quiet" label="Student and parent" hint={fill('Student and parent: *',a.student)} press={()=>join(true)}/></Row>}</Card>
 }
 export default function Applications({client,workspace,denied}:Session & {denied:()=>void}){
  const {text,type,search}=useTyped(),[state,pick]=useState<State|null>(null),[offset,skip]=useState(0),[editing,edit]=useState<Application|'new'|null>(null),scope={client,workspace,denied}
@@ -52,7 +54,7 @@ function OfLead({lead,name,round,changed,...scope}:Scope & {lead:string,name:str
  const again=()=>{list.reload();changed()}
  if(editing)return <Edit {...scope} buyer={{id:lead,name}} start={editing==='new'?null:editing} close={()=>edit(null)} done={()=>{edit(null);again()}}/>
  return <><Card><Heading>Applications</Heading>{list.failed?<Notice>Could not load applications.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.length&&<Muted>No applications yet</Muted>}<Row><Tap label="New application" press={()=>edit('new')}/></Row></Card>
- {(list.data??[]).map(a=><Line key={a.id+':'+a.version} {...scope} lead item={a} edit={()=>edit(a)} changed={again}/>)}</>
+ {(list.data??[]).map(a=><Line key={a.id+':'+a.version} {...scope} lead={lead} item={a} edit={()=>edit(a)} changed={again}/>)}</>
 }
 function Edit({client,workspace,denied,start,buyer,close,done}:Scope & {start:Application|null,buyer?:Buyer,close:()=>void,done:()=>void}){
  const {busy,problem,act}=useAction(denied),id=useRef(start?.id??requestId()),courses=useLoad(async()=>courseList.parse((await client.rpc('list_courses',{workspace}).throwOnError()).data),workspace)

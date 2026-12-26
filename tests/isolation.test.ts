@@ -145,7 +145,7 @@ test('the same calls do change things for the owner, so the refusals above mean 
 test('broken and hostile input is refused in a clean way',async()=>{
  const {db,ids,as,w,fns,real,special,print}=await setup()
  // Refusals a person can get. 23514 is a rule on the table itself. Anything else is a mistake inside a function.
- const clean=['42501','22023','23514','P0001','55000','55006','IT001','PY001','PY002','PY003','CS001','CS002','AP001','AP002','AP003'],odd:Record<string,unknown[]>={
+ const clean=['42501','22023','23514','P0001','55000','55006','IT001','PY001','PY002','PY003','CS001','CS002','AP001','AP002','AP003','AP004'],odd:Record<string,unknown[]>={
   text:[null,'',' ',"' or 1=1; select 1; --",'%_\\','x'.repeat(20000),'\u202e\u0007','{{name}} {{other}}'],uuid:[null,randomUUID()],integer:[null,-1,0,2147483647],bigint:[null,-1,'9223372036854775807'],boolean:[null],
   jsonb:[null,'null','[]','{}','"text"','7','[null]','[[]]','[7]','{"a":null}','{"trigger":null,"steps":{}}','{"steps":[null]}','{"name":7}','{"name":{"from":7}}','[{"label":null,"text":{}}]','[{"name":{},"phone":[]}]'],
   'integer[]':[null,[],[null],[0],[8],[1,1],[-1,2147483647],[[1],[2]]],

@@ -58,3 +58,5 @@
 
 
 Append issues with reproduction, severity, owner, workaround and next action. No personal data. Close or edit rows in place.
+
+Student and parent (092): joining two duplicate leads at the same instant as a step of their application can make one of the two fail with an error. Nothing is half saved; trying again works.

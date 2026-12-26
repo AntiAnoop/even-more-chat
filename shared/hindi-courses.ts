@@ -37,4 +37,11 @@ export const courses:Record<string,string>={
  'Fees: * paid of *':'फ़ीस: * मिली, कुल *','Fees are still open. No reminders go out. Cancel them under Payments.':'फ़ीस अभी बाकी है। रिमाइंडर नहीं जाएँगे। इसे पेमेंट में रद्द करें।','A fee is overdue.':'एक फ़ीस की तारीख निकल गई है।','Add fees':'फ़ीस जोड़ें','Add fees for *':'* की फ़ीस जोड़ें','Fees of *':'* की फ़ीस',
  'Application fee, to pay today':'आवेदन फ़ीस, आज देनी है','Application fee':'आवेदन फ़ीस','Course fee':'कोर्स फ़ीस','Course fee * of *':'कोर्स फ़ीस * / *','Pay the course fee in':'कोर्स फ़ीस कितने में देनी है','One payment':'एक बार में','* instalments':'* किस्तें','Course fee due on':'कोर्स फ़ीस की तारीख','First instalment due on':'पहली किस्त की तारीख',
  'You can change each one later and send its UPI code in the chat, under Payments.':'बाद में पेमेंट में हर एक को बदल सकते हैं और उसका UPI कोड चैट में भेज सकते हैं।','Save fees':'फ़ीस सेव करें','Close fees':'फ़ीस बंद करें',
+ // Student and parent together (Family.tsx).
+ 'Student and parent':'छात्र और माता-पिता','Student and parent: *':'छात्र और माता-पिता: *','Close student and parent':'छात्र और माता-पिता बंद करें','Also linked: *':'साथ में जुड़े: *','gets papers and fees':'दस्तावेज़ और फ़ीस के मैसेज इन्हें','gets papers and news':'दस्तावेज़ और खबर इन्हें','gets fees':'फ़ीस के मैसेज इन्हें',
+ 'Papers and news go to':'दस्तावेज़ और खबर किसे भेजें','Papers and news go to: *':'दस्तावेज़ और खबर इन्हें भेजें: *','Fees go to':'फ़ीस के मैसेज किसे भेजें','Fees go to: *':'फ़ीस के मैसेज इन्हें भेजें: *','Remove the link':'जोड़ हटाएँ',
+ '* has not agreed to messages yet. Automatic messages wait for that. Record it on their lead page.':'* ने अभी मैसेज के लिए हाँ नहीं कहा है। तब तक अपने आप मैसेज नहीं जाएँगे। उनके लीड पेज पर इसे दर्ज करें।',
+ 'You chat with * now. Add the other person, so papers and fees can go to the right one.':'अभी आप * से चैट करते हैं। दूसरे व्यक्ति को जोड़ें, ताकि दस्तावेज़ और फ़ीस के मैसेज सही व्यक्ति को जाएँ।',
+ 'Who is the other person?':'दूसरा व्यक्ति कौन है?','Write a new person':'नया व्यक्ति लिखें','Name of the other person':'दूसरे व्यक्ति का नाम','Their phone':'उनका फ़ोन','Add this person':'इन्हें जोड़ें',
+ 'This is the number of the person you already chat with. Write the other person’s number.':'यह उसी व्यक्ति का नंबर है जिससे आप चैट करते हैं। दूसरे व्यक्ति का नंबर लिखें।',
 }
