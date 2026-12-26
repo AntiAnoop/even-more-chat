@@ -185,3 +185,5 @@ C5 fee by UPI and bookings report · PR 105, migration 103. One payment for an a
 C5 memberships · PR 106, migration 104. A sold membership keeps its plan name, price and last day. A renewal points at the one it follows, so it can happen once and starts the day after. Reminders a week before, on the last day and the day after stop when it is renewed or cancelled.
 
 C6 quotes · Migration 105. A sent version is frozen by the database, and a change makes the next version. The total is counted on the server and must equal what the person saw. Payment parts of an accepted quote must add up to its total.
+
+Reminder timing · Migration 106, same pull request as quotes. GitHub's concurrency test caught a paper reminder that survived the paper arriving at that instant. Reminders now take the phone line lock before anything else, as changes do.
