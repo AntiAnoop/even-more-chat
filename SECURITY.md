@@ -120,3 +120,5 @@ Migration 119 · Making and using gift cards needs the right to record money. Ag
 Migration 120 · Queue numbers, delays and waiting lists follow the access to the lead; analysts see none. A member's place in the queue counts everybody before them, and never shows who. `refuse_closed` now lets an update pass only while `delete_closed` removes that same workspace. Before this, workspaces with appointments for a service stayed in the database after 30 days.
 
 Migration 121 · Only owners and managers change classes. Agents see how many seats are taken, and names only of leads they may see. Analysts see nothing.
+
+Migration 122 · Reminders before a booking follow the same permission and phone rules as other timed messages, and stop when the booking is changed or cancelled. A video link must start with https and is only typed by the team; the app never opens it by itself. It is part of the export of a lead.

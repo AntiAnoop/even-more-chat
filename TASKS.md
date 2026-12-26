@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | + features, step P6 calendar: class timetable, on `feature/c7-classes`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `Classes`, `Week`, `Memberships`, `Visits` | 121, replaces `lead_file`; 122 kept for the rest of P6 | none |
+| Claude | + features, end of step P6: reminders before a booking and video visits, on `feature/c7-before`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `StepForm`, `Automations`, `Visits`, `automation.ts`, `marketing.ts` | 122, replaces `later_events`, `later_over`, `valid_graph`, `queue_template`, `valid_template_step`, `require_order_start`, `order_part`, `visit_row`, `visits_of`, `visit_part`, `send_visit` | none |
 
 ## Work that can proceed without accounts
 
