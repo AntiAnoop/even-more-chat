@@ -9,6 +9,7 @@ import SendGoods from './SendGoods'
 import {foodMarks,kitchenMoves,stateWord} from './table'
 import Returns from './Returns'
 import {requestId} from './crm'
+import {shelfOf} from './shelf'
 import {couponProblems} from './coupon'
 import {useAction,useLoad} from './data'
 import {useUnsaved} from './leave'
@@ -28,11 +29,11 @@ export function Photo({client,fn,args,of,label,size}:{client:SupabaseClient,fn:s
  if(!seen.data)return <View style={[box,{alignItems:'center',justifyContent:'center'}]}>{size?<Icon name="picture" tint={color.muted}/>:<Muted>{seen.loading?'Loading picture…':'This picture is not available any more.'}</Muted>}</View>
  return <Image source={{uri:`data:${seen.data.type};base64,${seen.data.data}`}} accessible accessibilityLabel={label} resizeMode="cover" style={box}/>
 }
-export function ProductLine({client,workspace,p,children}:Shop & {p:Product,children?:React.ReactNode}){
+export function ProductLine({client,workspace,p,children,gone}:Shop & {gone?:boolean,p:Product,children?:React.ReactNode}){
  return <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>
  {p.photo?<Photo client={client} fn="product_photo" args={{workspace,product:p.id}} of={p.photo} size={52} label={fill('Picture of *',p.name)}/>:<View aria-hidden style={{width:52,height:52,borderRadius:8,backgroundColor:color.soft,alignItems:'center',justifyContent:'center'}}><Icon name="bag" tint={color.muted}/></View>}
  <View style={{flex:1,minWidth:0,gap:2}}><Body strong raw>{p.name}</Body><Muted raw>{[p.sale===null?money(p.price):fill('* instead of *',money(p.sale),money(p.price)),p.code,p.choices?fill(p.choices===1?'* choice':'* choices',String(p.choices)):''].filter(Boolean).join(' · ')}</Muted>{(!!p.pack||!!p.minimum||!!p.tiers.length)&&<Muted raw>{[p.pack,p.minimum&&fill('Smallest order: *',String(p.minimum)),...p.tiers.map(t=>fill('From *: *',String(t.from),money(t.price)))].filter(Boolean).join(' · ')}</Muted>}
- {(p.stock!==null||!p.shown||!!p.food)&&<Row>{foodMarks.filter(m=>m[0]===p.food).map(([id,label,tone])=><Pill key={id} tone={tone} label={label}/>)}{p.stock!==null&&<Pill tone={p.stock===0?'bad':p.stock<=5?'warn':'good'} label={stockText(p)}/>}{!p.shown&&<Pill tone="warn" label="Hidden"/>}</Row>}</View>{children}</View>
+ {(p.stock!==null||!p.shown||!!p.food||gone)&&<Row>{gone&&<Pill tone="bad" label="Sold out for today"/>}{foodMarks.filter(m=>m[0]===p.food).map(([id,label,tone])=><Pill key={id} tone={tone} label={label}/>)}{p.stock!==null&&<Pill tone={p.stock===0?'bad':p.stock<=5?'warn':'good'} label={stockText(p)}/>}{!p.shown&&<Pill tone="warn" label="Hidden"/>}</Row>}</View>{children}</View>
 }
 // Waits until the person stops typing.
 export function useTyped(first=''){
@@ -44,13 +45,14 @@ export function useTyped(first=''){
 export function ProductPicker({client,workspace,word,choose,disabled=false,whole=false}:Shop & {word:string,choose:(p:Product)=>void,disabled?:boolean,whole?:boolean}){
  const {text,type,search}=useTyped()
  const list=useLoad(async()=>products.parse((await client.rpc('list_products',{workspace,search,kind:'shown',skip:0}).throwOnError()).data),workspace+search)
+ const shelf=useLoad(async()=>shelfOf.parse((await client.rpc('shelf',{workspace}).throwOnError()).data),workspace+'shelf',true),gone=(p:Product)=>!!shelf.data?.sold_out.includes(p.id)
  const [open,look]=useState<Product|null>(null),kinds=useLoad(async()=>open?products.parse((await client.rpc('list_choices',{workspace,product:open.id}).throwOnError()).data):[],workspace+(open?.id??''),true)
  if(open)return <><Row between><View style={{flexShrink:1}}><Body strong raw>{fill('Which *?',open.name)}</Body></View><Tap tone="quiet" label="All products" press={()=>look(null)}/></Row>
  {kinds.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={kinds.reload}/></Row></>:!kinds.data||kinds.loading?<Muted>Loading…</Muted>:kinds.data.map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p}><Tap label={word} hint={word+' '+p.name} disabled={disabled} press={()=>{look(null);choose(p)}}/></ProductLine>)}</>
  return <><Search label="Search products" placeholder="Name or code" maxLength={60} value={text} onChangeText={type}/>
  {list.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length&&<Muted>{search?'No matching products':'No shown products yet. An owner or manager adds them in More, Products.'}</Muted>}
- {list.data.slice(0,20).map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p}><Tap label={word} hint={word+' '+p.name} disabled={disabled} press={()=>p.choices&&!whole?look(p):choose(p)}/></ProductLine>)}
+ {list.data.slice(0,20).map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p} gone={gone(p)}><Tap label={word} hint={word+' '+p.name} disabled={disabled||gone(p)&&!whole} press={()=>p.choices&&!whole?look(p):choose(p)}/></ProductLine>)}
  {list.data.length>20&&<Muted>There are more. Search to find the others.</Muted>}</>}</>
 }
 type Pick={key:string,line?:string,product?:string,name:string,price:number,quantity:string,least?:number|null}

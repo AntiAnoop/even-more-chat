@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react'
 import {Image,View} from 'react-native'
 import {Photo,ProductLine,useTyped,type Shop} from './Order'
+import Collections,{Asks,SoldOut,useShelf} from './Collections'
 import ProductChoices from './ProductChoices'
 import ProductImport from './ProductImport'
 import {Chips,Told,chipSize,useBar} from './Shell'
@@ -19,23 +20,25 @@ const kinds=[['','All'],['in_stock','In stock'],['low','Running low'],['out','Ou
 export default function Products({client,workspace,role,denied}:Session & {denied:()=>void}){
  const editor=role==='owner'||role==='manager',{food}=useLayout()
  const {busy,problem,act}=useAction(denied),{text,type,search}=useTyped()
- const [kind,filter]=useState(''),[offset,skip]=useState(0),[open,show]=useState<{id:string,product?:Product}|null>(null),[importing,bring]=useState(false),[sorting,sort]=useState<Product|null>(null)
+ const [kind,filter]=useState(''),[offset,skip]=useState(0),[open,show]=useState<{id:string,product?:Product}|null>(null),[importing,bring]=useState(false),[grouping,group]=useState(false),shelf=useShelf({client,workspace}),[sorting,sort]=useState<Product|null>(null)
  const asked=[search,kind,offset].join('|')
  const list=useLoad(async()=>products.parse((await client.rpc('list_products',{workspace,search,kind,skip:offset}).throwOnError()).data),workspace+asked)
  const send=async(fn:string,args:Record<string,unknown>)=>{const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()},{same:'Another product already has this code. Use a different code.'});list.reload();return done}
- useBar(open||importing||sorting?{}:{refresh:list.reload,refreshLabel:'Refresh Products'})
+ useBar(open||importing||sorting||grouping?{}:{refresh:()=>{list.reload();shelf.reload()},refreshLabel:'Refresh Products'})
  if(importing)return <ProductImport client={client} workspace={workspace} denied={denied} close={()=>{bring(false);list.reload()}}/>
+ if(grouping&&editor)return <Collections client={client} workspace={workspace} denied={denied} close={()=>{group(false);filter('');skip(0);shelf.reload()}}/>
  if(sorting&&editor)return <ProductChoices client={client} workspace={workspace} p={sorting} denied={denied} close={()=>{sort(null);show(null);list.reload()}}/>
- if(open&&editor)return <Editor sort={()=>sort(open.product!)} key={open.id} client={client} workspace={workspace} id={open.id} start={open.product} busy={busy} problem={problem} close={()=>show(null)} save={async v=>{if(await send('save_product',v))show(null)}} remove={async p=>{if(await send('remove_product',{product:p.id,expected:p.version}))show(null)}}/>
- if(open?.product)return <Look client={client} workspace={workspace} p={open.product} close={()=>show(null)}/>
- return <>{editor&&<Row><Tap tone="primary" label={food?'New dish':'New product'} press={()=>show({id:requestId()})}/><Tap label="Import from a file" press={()=>bring(true)}/></Row>}
+ if(open&&editor)return <>{open.product&&<SoldOut client={client} workspace={workspace} product={open.product.id} denied={denied} changed={()=>{shelf.reload();list.reload()}}/>}<Editor sort={()=>sort(open.product!)} key={open.id} client={client} workspace={workspace} id={open.id} start={open.product} busy={busy} problem={problem} close={()=>show(null)} save={async v=>{if(await send('save_product',v))show(null)}} remove={async p=>{if(await send('remove_product',{product:p.id,expected:p.version}))show(null)}}/></>
+ if(open?.product)return <><Look client={client} workspace={workspace} p={open.product} close={()=>show(null)}/><SoldOut client={client} workspace={workspace} product={open.product.id} denied={denied} changed={()=>{shelf.reload();list.reload()}}/></>
+ return <>{editor&&<Row><Tap tone="primary" label={food?'New dish':'New product'} press={()=>show({id:requestId()})}/><Tap label="Import from a file" press={()=>bring(true)}/><Tap label="Collections" press={()=>group(true)}/></Row>}
  <Muted>{editor?'Shown products can be sent in chats and put in orders. Hidden ones only your team sees.':'Send a product from a chat, with the plus button.'}</Muted>
  {!!problem&&<Told>{problem}</Told>}
+ <Asks client={client} workspace={workspace} denied={denied} asks={shelf.data?.asks??[]} changed={shelf.reload}/>
  <Card style={{padding:6,borderRadius:26}}><Search label="Search products" placeholder="Name or code" maxLength={60} value={text} onChangeText={v=>{type(v);skip(0)}}/></Card>
- <View style={{marginHorizontal:-16}}><Chips>{kinds.map(([id,label])=><Tap key={id} style={chipSize} label={label} hint={'Show products: '+say(label)} selected={kind===id} press={()=>{filter(id);skip(0)}}/>)}</Chips></View>
+ <View style={{marginHorizontal:-16}}><Chips>{kinds.map(([id,label])=><Tap key={id} style={chipSize} label={label} hint={'Show products: '+say(label)} selected={kind===id} press={()=>{filter(id);skip(0)}}/>)}{shelf.data?.collections.map(c=><Tap raw key={c.id} style={chipSize} label={c.name} hint={fill('Show products: *',c.name)} selected={kind==='in:'+c.id} press={()=>{filter('in:'+c.id);skip(0)}}/>)}</Chips></View>
  {list.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length?<Empty icon="bag" title={search||kind?'No matching products':food?'No dishes yet':'No products yet'} help={search||kind?undefined:editor?food?'Add what you serve, with a price and a photo.':'Add what you sell, or import a list from a file.':'An owner or manager adds them.'}/>:
- <Card>{list.data.slice(0,20).map((p,i)=><View key={p.id} style={i?{borderTopWidth:1,borderColor:color.line,paddingTop:12}:undefined}><ProductLine client={client} workspace={workspace} p={p}><Tap tone="quiet" label={editor?'Edit':'Open'} hint={(editor?'Edit ':'Open product ')+p.name} disabled={busy} press={()=>show({id:p.id,product:p})}/></ProductLine></View>)}</Card>}
+ <Card>{list.data.slice(0,20).map((p,i)=><View key={p.id} style={i?{borderTopWidth:1,borderColor:color.line,paddingTop:12}:undefined}><ProductLine client={client} workspace={workspace} p={p} gone={shelf.data?.sold_out.includes(p.id)}><Tap tone="quiet" label={editor?'Edit':'Open'} hint={(editor?'Edit ':'Open product ')+p.name} disabled={busy} press={()=>show({id:p.id,product:p})}/></ProductLine></View>)}</Card>}
  {(offset>0||list.data.length>20)&&<Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-20)}/>:<View/>}{list.data.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row>}</>}</>
 }
 function Look({client,workspace,p,close}:Shop & {p:Product,close:()=>void}){

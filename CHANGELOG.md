@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Products: collections that can be sent in a chat, a switch for sold out today, and a list of customers who asked for something out of stock, told by hand or by an automation.
 - Automations: a reminder some days before a trip, stay, job, table, test drive, vehicle service or class. Appointments and visits can be video calls with a link.
 - Memberships: weekly classes with seats, who came, days without class, and a message with the seat.
 - Appointments: arrival and queue numbers, a delay for a doctor with a message to everyone waiting, and a waiting list that shows who could take a cancelled time.

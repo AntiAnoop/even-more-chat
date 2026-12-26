@@ -220,4 +220,6 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + class timetable with seats · PR 123, migration 121. Weekly classes in Memberships. A change that would take booked people away is refused (CL001), a full class too (CL002).
 
-+ reminders before a booking, and video visits · Migration 122. A fourth timed start, read from one view of everything planned; the message can name what, day, time and place. A video link takes the place of the map.
++ reminders before a booking, and video visits · PR 124, migration 122. A fourth timed start, read from one view of everything planned; the message can name what, day, time and place. A video link takes the place of the map.
+
++ collections, sold out for today, back in stock · Migration 123. Sold out counts for one day only, so nothing has to switch it back. Those who asked are told by hand in an open chat, or by a fifth timed start with a template.
