@@ -4,6 +4,8 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import Icon from './Icon'
 import OrderPay from './OrderPay'
+import {useLayout} from './layout'
+import {foodMarks,kitchenMoves,stateWord} from './table'
 import Returns from './Returns'
 import {requestId} from './crm'
 import {couponProblems} from './coupon'
@@ -15,7 +17,7 @@ import {returnSteps,goodSite,money,moveWords,order,orderStates,paidWords,paiseOf
 import {Body,Card,Field,Heading,IconTap,Muted,Notice,Pill,Row,Search,Switch,Tap,color} from './ui'
 
 export type Shop={client:SupabaseClient,workspace:string}
-export const StatePill=({state}:{state:string})=>{const s=orderStates.find(x=>x[0]===state);return <Pill raw tone={stateTone(state)} label={s?sayAs(s[1],s[2]):state}/>}
+export const StatePill=({state,pickup}:{state:string,pickup?:boolean})=>{const {food}=useLayout();return <Pill raw tone={stateTone(state)} label={sayAs(...stateWord(state,food,pickup))}/>}
 export const day=(at:string)=>when(at,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
 export const stockText=(p:{stock:number|null})=>p.stock===null?'':p.stock===0?'Out of stock':p.stock<=5?`Only ${p.stock} left`:p.stock+' in stock'
 // A picture that is asked for when it is shown. of: which one, so that a new picture is loaded again.
@@ -29,7 +31,7 @@ export function ProductLine({client,workspace,p,children}:Shop & {p:Product,chil
  return <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>
  {p.photo?<Photo client={client} fn="product_photo" args={{workspace,product:p.id}} of={p.photo} size={52} label={fill('Picture of *',p.name)}/>:<View aria-hidden style={{width:52,height:52,borderRadius:8,backgroundColor:color.soft,alignItems:'center',justifyContent:'center'}}><Icon name="bag" tint={color.muted}/></View>}
  <View style={{flex:1,minWidth:0,gap:2}}><Body strong raw>{p.name}</Body><Muted raw>{[p.sale===null?money(p.price):fill('* instead of *',money(p.sale),money(p.price)),p.code,p.choices?fill(p.choices===1?'* choice':'* choices',String(p.choices)):''].filter(Boolean).join(' · ')}</Muted>
- {(p.stock!==null||!p.shown)&&<Row>{p.stock!==null&&<Pill tone={p.stock===0?'bad':p.stock<=5?'warn':'good'} label={stockText(p)}/>}{!p.shown&&<Pill tone="warn" label="Hidden"/>}</Row>}</View>{children}</View>
+ {(p.stock!==null||!p.shown||!!p.food)&&<Row>{foodMarks.filter(m=>m[0]===p.food).map(([id,label,tone])=><Pill key={id} tone={tone} label={label}/>)}{p.stock!==null&&<Pill tone={p.stock===0?'bad':p.stock<=5?'warn':'good'} label={stockText(p)}/>}{!p.shown&&<Pill tone="warn" label="Hidden"/>}</Row>}</View>{children}</View>
 }
 // Waits until the person stops typing.
 export function useTyped(first=''){
@@ -55,7 +57,7 @@ const count=(q:string)=>/^[1-9]\d{0,2}$/.test(q.trim())?Number(q):0
 // A new order, or changes to one that is not confirmed yet. The server adds it up; this page only shows the sum.
 // look: loads the order again, because somebody may have changed it. latest: starts over from what is saved now.
 export function OrderForm({client,workspace,lead,name,start,close,saved,denied,look,latest}:Shop & {lead:string,name:string,start?:Order,close:()=>void,saved:(id:string,told?:string)=>void,denied:()=>void,look?:()=>void,latest?:()=>void}){
- const {busy,problem,act}=useAction(denied)
+ const {busy,problem,act}=useAction(denied),{food}=useLayout(),[pickup,fetch]=useState(start?.pickup??false)
  const [items,set]=useState<Pick[]>(()=>start?.lines.map(l=>({key:l.id,line:l.id,product:l.product_id??undefined,name:l.name,price:l.price,quantity:String(l.quantity)}))??[])
  const [send,deliver]=useState(typed(start?.delivery||null)),[less,reduce]=useState(typed(start?.coupon?null:start?.discount||null)),[address,place]=useState(start?.address??''),[note,write]=useState(start?.note??''),[code,use]=useState(start?.coupon??''),[adding,add]=useState(!start)
  // The same number is used again when the answer to a new order is lost.
@@ -63,8 +65,8 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  const coupon=code.trim().toUpperCase(),live=useLoad(async()=>z.array(z.string()).parse((await client.rpc('live_coupons',{workspace}).throwOnError()).data),workspace)
  const delivery=paiseOf(send),discount=coupon?0:paiseOf(less),wrong=items.some(i=>!count(i.quantity))||delivery===undefined||discount===undefined
  const sent=items.map(i=>i.line?{line:i.line,quantity:count(i.quantity)}:{product:i.product,quantity:count(i.quantity)}),ready=!wrong&&!!items.length
- const first=useRef(JSON.stringify([sent,delivery,discount,address,note,coupon])).current,key=ready?JSON.stringify([sent,delivery,discount,coupon]):''
- useUnsaved(JSON.stringify([sent,delivery,discount,address,note,coupon])!==first)
+ const first=useRef(JSON.stringify([sent,delivery,discount,address,note,coupon,pickup])).current,key=ready?JSON.stringify([sent,delivery,discount,coupon]):''
+ useUnsaved(JSON.stringify([sent,delivery,discount,address,note,coupon,pickup])!==first)
  const sum=useLoad(async()=>ready?quote.parse((await client.rpc('price_order',{workspace,purchase:start?.id??null,items:sent,shipping:delivery??0,discount:discount??0,...(coupon?{coupon,lead}:{})}).throwOnError()).data):null,key)
  const total=ready&&sum.of===key&&!sum.loading?sum.data:null
  // A price that changed meanwhile is shown at its line too, not only in the total.
@@ -72,15 +74,15 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  useEffect(()=>{if(sum.failed)look?.()},[sum.failed])
  // The answer to these changes was lost, but they are what is saved now.
  const tried=useRef('')
- useEffect(()=>{if(stale&&tried.current===JSON.stringify([start!.lines.map(l=>[l.name,l.quantity]),start!.delivery,start!.coupon?0:start!.discount,start!.address,start!.note,start!.coupon??'']))saved(start!.id)},[stale])
+ useEffect(()=>{if(stale&&tried.current===JSON.stringify([start!.lines.map(l=>[l.name,l.quantity]),start!.delivery,start!.coupon?0:start!.discount,start!.address,start!.note,start!.coupon??'',start!.pickup]))saved(start!.id)},[stale])
  const choose=(p:Product)=>{
    const at=items.findIndex(i=>i.product===p.id)
    set(at<0?[...items,{key:p.id,product:p.id,name:p.name,price:p.sale??p.price,quantity:'1'}]:items.map((i,n)=>n===at?{...i,quantity:String(Math.min(999,count(i.quantity)+1))}:i));add(false)
  }
  const save=async()=>{
    if(!total||total.coupon_problem)return
-   let exists=false;tried.current=JSON.stringify([items.map(i=>[i.name,count(i.quantity)]),delivery??0,discount??0,address.trim(),note.trim(),coupon])
-   const done=await act(async()=>{try{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:version,items:sent,shipping:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total,...(coupon?{coupon}:{})}).throwOnError()}catch(error){exists=error instanceof Object&&'code' in error&&error.code==='23505';if(!exists)throw error}},
+   let exists=false;tried.current=JSON.stringify([items.map(i=>[i.name,count(i.quantity)]),delivery??0,discount??0,address.trim(),note.trim(),coupon,pickup])
+   const done=await act(async()=>{try{await client.rpc('save_order',{workspace,lead,purchase:id.current,expected:version,items:sent,shipping:delivery??0,discount:discount??0,address:address.trim(),note:note.trim(),agreed:total.total,...(coupon?{coupon}:{}),...(food?{pickup}:{})}).throwOnError()}catch(error){exists=error instanceof Object&&'code' in error&&error.code==='23505';if(!exists)throw error}},
      {changed:'A price, a product or this order changed meanwhile. Check the new total and save again.',lost:'No confirmation received. Save again safely. The same order will not be added twice.'})
    if(done)saved(id.current,exists?'This order was already added, without your last changes. This is what was saved.':undefined);else{sum.reload();look?.()}
  }
@@ -88,25 +90,26 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  {items.map((i,n)=><View key={i.key} style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{flex:1,minWidth:0}}><Body strong raw>{i.name}</Body><Muted raw>{money(i.price)}</Muted></View>
  <View style={{width:76}}><Field bare label={fill('How many *',i.name)} keyboardType="numeric" maxLength={3} editable={!busy} value={i.quantity} onChangeText={quantity=>set(items.map((x,m)=>m===n?{...x,quantity}:x))} style={{textAlign:'center'}}/></View>
  <IconTap icon="close" label={'Take out '+i.name} tint={color.muted} disabled={busy} press={()=>set(items.filter((_,m)=>m!==n))}/></View>)}
- {adding&&items.length<50?<View style={{gap:12}}><ProductPicker client={client} workspace={workspace} word="Add" disabled={busy} choose={choose}/></View>:items.length<50&&<Row><Tap label="Add a product" disabled={busy} press={()=>add(true)}/></Row>}
+ {adding&&items.length<50?<View style={{gap:12}}><ProductPicker client={client} workspace={workspace} word="Add" disabled={busy} choose={choose}/></View>:items.length<50&&<Row><Tap label={food?'Add a dish':'Add a product'} disabled={busy} press={()=>add(true)}/></Row>}
  {!!items.length&&<>
+ {food&&<><Body strong>How does the guest get it?</Body><Row><Tap label="Deliver it" selected={!pickup} disabled={busy} press={()=>fetch(false)}/><Tap label="Guest picks it up" selected={pickup} disabled={busy} press={()=>{fetch(true);deliver('');place('')}}/></Row></>}
  {items.some(i=>!count(i.quantity))&&<Muted>Write how many, from 1 to 999.</Muted>}
- <View style={{flexDirection:'row',gap:12}}><View style={{flex:1}}><Field label="Delivery charge" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy} value={send} onChangeText={deliver}/></View><View style={{flex:1}}><Field label="Discount" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy&&!coupon} value={coupon?typed(total?.discount||null):less} onChangeText={reduce}/></View></View>
+ <View style={{flexDirection:'row',gap:12}}><View style={{flex:1}}><Field label="Delivery charge" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy&&!(food&&pickup)} value={send} onChangeText={deliver}/></View><View style={{flex:1}}><Field label="Discount" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy&&!coupon} value={coupon?typed(total?.discount||null):less} onChangeText={reduce}/></View></View>
  {(!!live.data?.length||!!start?.coupon||!!coupon)&&<><Field label="Coupon code (optional)" autoCapitalize="characters" maxLength={20} editable={!busy} value={code} onChangeText={use}/>
  {coupon?<>{!!total?.coupon_problem?<Notice>{total.coupon_problem==='minimum'?fill('This code needs an order of * or more.',money(total.minimum??0)):couponProblems[total.coupon_problem]??'This code has ended.'}</Notice>:<Muted>The code sets the discount.</Muted>}</>:<Row>{live.data?.slice(0,6).map(c=><Tap raw key={c} label={c} hint={fill('Use code *',c)} disabled={busy} press={()=>use(c)}/>)}</Row>}</>}
  {(delivery===undefined||discount===undefined)&&<Muted>Enter an amount in rupees, for example 1299 or 1299.50.</Muted>}
- <Field label="Delivery address (optional)" multiline maxLength={500} editable={!busy} value={address} onChangeText={place} style={{minHeight:72,textAlignVertical:'top'}}/>
+ {!(food&&pickup)&&<Field label="Delivery address (optional)" multiline maxLength={500} editable={!busy} value={address} onChangeText={place} style={{minHeight:72,textAlignVertical:'top'}}/>}
  <Field label="Note for your team (optional)" multiline maxLength={1000} editable={!busy} value={note} onChangeText={write}/>
  {ready&&!stale&&(sum.failed?<Notice>This order could not be added up. The discount may be too high, or a product was hidden.</Notice>:<Row between><Body strong>Total</Body><Heading raw>{total?money(total.total):'…'}</Heading></Row>)}</>}
  {stale?<><Notice>Somebody else changed this order, so your changes cannot be saved.</Notice><Row><Tap tone="primary" label="Show the latest version" press={latest!}/></Row></>:!!problem&&<Notice>{problem}</Notice>}
  <Row><Tap tone="primary" label={start?'Save changes':'Add order'} disabled={busy||!total||!!total.coupon_problem||stale} press={()=>void save()}/><Tap label="Cancel" hint="Cancel this order form" disabled={busy} press={close}/></Row></View>
 }
 const eventWords:Record<string,string>={made:'Order added',edited:'Items changed',delivery:'Delivery details changed'}
-const eventText=(e:Order['events'][number])=>{const s=e.kind==='state'?orderStates.find(x=>x[0]===e.detail):undefined;return e.kind==='return'?say(returnSteps.find(x=>x[0]===e.detail)?.[1]??'Return closed'):s?sayAs(s[1],s[2]):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
+const eventText=(e:Order['events'][number],food:boolean,pickup:boolean)=>{const s=e.kind==='state'&&e.detail?stateWord(e.detail,food,pickup):undefined;return e.kind==='return'?say(returnSteps.find(x=>x[0]===e.detail)?.[1]??'Return closed'):s?sayAs(...s):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
 // Everything about one order. `writer` shows the buttons.
 // first: something to say about it when it opens.
 export function OrderView({client,workspace,id,writer,denied,changed,first='',thread}:Shop & {thread?:string,id:string,writer:boolean,denied:()=>void,changed:()=>void,first?:string}){
- const {busy,problem,act}=useAction(denied),[note,tell]=useState(first),[round,again]=useState(0),[asking,ask]=useState(''),[restock,back]=useState(true),[editing,edit]=useState<''|'items'|'delivery'>('')
+ const {food}=useLayout(),{busy,problem,act}=useAction(denied),[note,tell]=useState(first),[round,again]=useState(0),[asking,ask]=useState(''),[restock,back]=useState(true),[editing,edit]=useState<''|'items'|'delivery'>('')
  const item=useLoad(async()=>order.parse((await client.rpc('get_order',{workspace,purchase:id}).throwOnError()).data),workspace+id,true),o=item.data
  const run=async(fn:string,args:Record<string,unknown>,meanwhile?:string)=>{
    let answer:unknown=null;tell('')
@@ -121,22 +124,22 @@ export function OrderView({client,workspace,id,writer,denied,changed,first='',th
  if(item.failed)return <><Notice>Could not load this order. You may no longer have access.</Notice><Row><Tap label="Try again" hint="Load this order again" press={item.reload}/></Row></>
  if(!o)return <Muted>Loading…</Muted>
  if(editing==='items')return <Card><Heading>Change items</Heading><OrderForm key={round} client={client} workspace={workspace} lead={o.lead_id} name={o.lead_name} start={o} look={item.reload} latest={()=>{if(o.state==='new')again(round+1);else edit('')}} denied={denied} close={()=>{edit('');item.reload()}} saved={()=>{edit('');item.reload();changed()}}/></Card>
- const taken=o.lines.some(l=>l.taken),line=(label:string,value:string)=><Row between><Muted>{label}</Muted><Muted raw>{value}</Muted></Row>
+ const words=food?{...moveWords,...kitchenMoves(o.pickup)}:moveWords,taken=o.lines.some(l=>l.taken),line=(label:string,value:string)=><Row between><Muted>{label}</Muted><Muted raw>{value}</Muted></Row>
  return <>{[problem,note].filter(Boolean).map(t=><Notice key={t}>{t}</Notice>)}
- <Card><Row between><Heading raw>{fill('Order *','#'+o.number)}</Heading><StatePill state={o.state}/></Row><Muted raw>{o.lead_name+' · '+day(o.created_at)}</Muted>{!!o.external&&<Muted raw>{fill('Number in your shop: *',o.external)}</Muted>}
+ <Card><Row between><Heading raw>{fill('Order *','#'+o.number)}</Heading><StatePill state={o.state} pickup={o.pickup}/></Row>{food&&<Row><Pill label={o.pickup?'Picked up here':'Delivery'}/></Row>}<Muted raw>{o.lead_name+' · '+day(o.created_at)}</Muted>{!!o.external&&<Muted raw>{fill('Number in your shop: *',o.external)}</Muted>}
  {o.lines.map(l=><View key={l.id} style={{flexDirection:'row',gap:12}}><View style={{flex:1,minWidth:0}}><Body raw>{l.name}</Body><Muted raw>{`${l.quantity} × ${money(l.price)}`}</Muted></View><Body raw>{money(l.sum)}</Body></View>)}
  <View style={{gap:4,borderTopWidth:1,borderColor:color.line,paddingTop:12}}>{o.delivery>0&&line('Delivery charge',money(o.delivery))}{o.discount>0&&<Row between><Muted raw>{o.coupon?fill('Discount with *',o.coupon):say('Discount')}</Muted><Muted raw>{'− '+money(o.discount)}</Muted></Row>}<Row between><Body strong>Total</Body><Heading raw>{money(o.total)}</Heading></Row></View>
  {writer&&(asking?<View style={{gap:10}}><Body>{asking==='cancelled'?'Cancel this order? This cannot be undone.':'Mark this order as returned? This cannot be undone.'}</Body>{taken&&<Switch label="Put back in stock" on={restock} set={back} disabled={busy}/>}<Row><Tap tone="danger" label={moveWords[asking]} disabled={busy} press={()=>void move(asking)}/><Tap label="Go back" disabled={busy} press={()=>ask('')}/></Row></View>:
- (!!o.moves.length||o.state==='new')&&<Row>{o.moves.filter(m=>m!=='returned'||!o.can_return).map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={moveWords[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
- {writer&&o.moves.includes('shipped')&&(!o.courier||!o.tracking)&&<Muted>Add the courier and the tracking link first if your automatic message has them. Without them it is not sent.</Muted>}
- {writer&&o.state==='new'&&<Muted>Confirming takes the items out of your stock.</Muted>}</Card>
+ (!!o.moves.length||o.state==='new')&&<Row>{o.moves.filter(m=>m!=='returned'||!o.can_return).map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={words[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
+ {writer&&!food&&o.moves.includes('shipped')&&(!o.courier||!o.tracking)&&<Muted>Add the courier and the tracking link first if your automatic message has them. Without them it is not sent.</Muted>}
+ {writer&&o.state==='new'&&<Muted>{food?'Accepting takes counted dishes out of your stock.':'Confirming takes the items out of your stock.'}</Muted>}</Card>
  <OrderPay {...{client,workspace,denied,o,writer,thread}} locked={busy||item.loading} note={paid=>void run('mark_order_paid',{paid})} changed={()=>{item.reload();changed()}}/>
  <Returns {...{client,workspace,denied,o,writer}} locked={busy||item.loading} changed={()=>{item.reload();changed()}}/>
  {editing==='delivery'?<Delivery o={o} busy={busy} close={()=>edit('')} save={async v=>{if((await run('save_delivery',v,'Somebody else changed this order. What you typed is still here. Check it and save again.')).done)edit('')}}/>:
  <Card><Row between><Heading>Delivery</Heading>{writer&&<Tap tone="quiet" label="Edit" hint="Edit delivery" disabled={busy} press={()=>edit('delivery')}/>}</Row>
  {!o.address&&!o.courier&&!o.tracking&&!o.note&&<Muted>No address, courier or tracking link yet.</Muted>}
  {([['Address',o.address],['Courier',o.courier],['Tracking link',o.tracking],['Note for your team',o.note]] as const).map(([label,value])=>!!value&&<View key={label} style={{gap:2}}><Muted>{label}</Muted><Body raw>{value}</Body></View>)}</Card>}
- <Card><Heading>History</Heading>{o.events.map(e=><View key={e.id}><Body raw>{eventText(e)}</Body><Muted raw>{[day(e.at),e.by==='You'||e.by==='Teammate'?say(e.by):e.by].filter(Boolean).join(' · ')}</Muted></View>)}</Card></>
+ <Card><Heading>History</Heading>{o.events.map(e=><View key={e.id}><Body raw>{eventText(e,food,o.pickup)}</Body><Muted raw>{[day(e.at),e.by==='You'||e.by==='Teammate'?say(e.by):e.by].filter(Boolean).join(' · ')}</Muted></View>)}</Card></>
 }
 // What was typed stays, whatever happens to the order meanwhile. A field nobody touched follows the order.
 function Delivery({o,busy,close,save}:{o:Order,busy:boolean,close:()=>void,save:(v:Record<string,unknown>)=>Promise<void>}){

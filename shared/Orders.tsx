@@ -8,7 +8,9 @@ import {requestId,summary} from './crm'
 import {toCsv} from './csv'
 import {useAction,useLoad,type Session} from './data'
 import {saveFile} from './files'
+import {useLayout} from './layout'
 import {leaving} from './leave'
+import {stateWord} from './table'
 import {fill,say,sayAs} from './say'
 import {carts,money,openReturns,returnWord,orders,orderStates,typed} from './shop'
 import {Card,Choice,Empty,Heading,Item,Muted,Notice,Pill,Row,Search,Tap,color} from './ui'
@@ -18,7 +20,7 @@ const row=z.object({id:z.uuid(),number:z.number(),created_at:z.string(),state:z.
 const waits:[number,string][]=[[15,'15 minutes'],[30,'30 minutes'],[60,'1 hour'],[180,'3 hours'],[720,'12 hours'],[1440,'1 day'],[2880,'2 days'],[4320,'3 days']]
 const arrived:Record<string,string>={created:'It arrived, with a new lead.',matched:'It arrived and joined a lead you already have.',updated:'It arrived.',exists:'This one had already arrived.',refused:'It was refused.'}
 export default function Orders({client,workspace,role,denied}:Session & {denied:()=>void}){
- const {busy,problem,act}=useAction(denied),{text,type,search}=useTyped(),editor=role==='owner'||role==='manager'
+ const {busy,problem,act}=useAction(denied),{text,type,search}=useTyped(),editor=role==='owner'||role==='manager',{food}=useLayout()
  const [view,filter]=useState(''),[offset,skip]=useState(0),[days,choose]=useState(30),[open,show]=useState(''),[told,warnFirst]=useState(''),[adding,add]=useState(false),[note,tell]=useState('')
  const left=view==='left',backs=view==='returns',asked=[search,view,offset].join('|')
  const list=useLoad(async()=>backs?{orders:[],carts:[],backs:openReturns.parse((await client.rpc('list_returns',{workspace,skip:offset}).throwOnError()).data)}:left?{orders:[],backs:[],carts:carts.parse((await client.rpc('list_carts',{workspace,skip:offset}).throwOnError()).data)}:{carts:[],backs:[],orders:orders.parse((await client.rpc('list_orders',{workspace,search,in_state:view,skip:offset}).throwOnError()).data)},workspace+asked)
@@ -51,12 +53,12 @@ export default function Orders({client,workspace,role,denied}:Session & {denied:
  {sums.failed?<Notice>Could not load the totals.</Notice>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>{([['Orders',t&&String(t.orders)],['Sales',t&&money(t.revenue)],['Left carts',t&&String(t.left)],['Bought after a reminder',t&&String(t.won)]] as const).map(([label,value])=><View key={label} style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:16,backgroundColor:color.card}}><Muted>{label}</Muted><Text style={{fontSize:24,fontWeight:'500',color:color.ink}}>{value??'…'}</Text></View>)}</View>}
  <Muted>Sales leave out cancelled and returned orders. No payment is made in this app.</Muted>
  {!left&&!backs&&<Card style={{padding:6,borderRadius:26}}><Search label="Search orders" placeholder="Order number, name or phone" maxLength={60} value={text} onChangeText={v=>{type(v);skip(0)}}/></Card>}
- <View style={{marginHorizontal:-16}}><Chips>{([['','All',''],['left','Left carts',''],['returns','Returns',''],...orderStates] as [string,string,string][]).map(([id,label,key])=>{const word=key?sayAs(label,key):say(label);return <Tap raw key={id} style={chipSize} label={word} hint={'Show orders: '+word} selected={view===id} press={()=>{filter(id);skip(0)}}/>})}</Chips></View>
+ <View style={{marginHorizontal:-16}}><Chips>{([['','All',''],['left','Left carts',''],['returns','Returns',''],...orderStates.map(([id])=>[id,...stateWord(id,food)])] as [string,string,string][]).map(([id,label,key])=>{const word=key?sayAs(label,key):say(label);return <Tap raw key={id} style={chipSize} label={word} hint={'Show orders: '+word} selected={view===id} press={()=>{filter(id);skip(0)}}/>})}</Chips></View>
  {list.failed?<><Notice>Could not load orders.</Notice><Row><Tap label="Try again" hint="Load orders again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!rows.length?<Empty icon="cart" title={backs?'No open returns':left?'No left carts':search||view?'No matching orders':'No orders yet'} help={left||backs||search||view?undefined:'Add one here, in a chat or on a lead.'}/>:<Card style={{paddingHorizontal:0,paddingVertical:8,gap:0}}>
  {backs?list.data.backs.slice(0,20).map(r=><Item raw key={r.id} title={`#${r.number} · ${r.lead_name}`} label={'Open the return of order '+r.number} beside={<Pill label={returnWord(r)} tone={r.late?'bad':'warn'}/>} detail={[r.items,r.refund?fill('Refund *',money(r.refund)):''].filter(Boolean).join(' · ')} press={()=>show(r.order)}/>):
  left?list.data.carts.slice(0,20).map(c=><View key={c.id} style={{paddingHorizontal:16,paddingVertical:10,gap:2}}><Row between><Text style={{fontSize:16,color:color.ink}}>{c.lead_name+' · '+money(c.total)}</Text>{c.reminded&&<Pill label="Reminder sent"/>}</Row><Muted raw>{c.items+' · '+day(c.at)}</Muted></View>):
- list.data.orders.slice(0,20).map(o=><Item raw key={o.id} title={`#${o.number} · ${o.lead_name}`} label={'Open order '+o.number} beside={<StatePill state={o.state}/>} detail={[money(o.total),o.items].filter(Boolean).join(' · ')} press={()=>show(o.id)}/>)}</Card>}
+ list.data.orders.slice(0,20).map(o=><Item raw key={o.id} title={`#${o.number} · ${o.lead_name}`} label={'Open order '+o.number} beside={<StatePill state={o.state} pickup={o.pickup}/>} detail={[money(o.total),o.items].filter(Boolean).join(' · ')} press={()=>show(o.id)}/>)}</Card>}
  {(offset>0||rows.length>20)&&<Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-20)}/>:<View/>}{rows.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row>}</>}
  {editor&&now.data&&<Card><Heading>Left carts</Heading><Choice label="A cart counts as left after" value={String(now.data.minutes)} options={waits.map(([n,label])=>[String(n),say(label)] as [string,string])} disabled={busy} pick={m=>void act(async()=>{await client.rpc('save_shop_settings',{workspace,minutes:Number(m)}).throwOnError()}).then(()=>now.reload())}/>
  <Muted>Then an automation that starts with a left cart can remind the customer, once. Buying stops the reminder.</Muted></Card>}

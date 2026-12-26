@@ -196,4 +196,6 @@ C6 rooms · PR 110, migration 109. Rooms are counted per night, so a guest who l
 
 C6 bookings · PR 111, migration 110. One table for trips and events. A date is confirmed only on an accepted quote, or without a quote. Quotes got a place, so the report can say which one sells.
 
-C6 vehicles · Migration 111. A model says how many cars it has for test drives. The fullest half hour decides if one is free, and the phone uses the same rule to grey out times. Test drives and services share one table, because both need a person, a day and a time.
+C6 vehicles · PR 112, migration 111. A model says how many cars it has for test drives. The fullest half hour decides if one is free, and the phone uses the same rule to grey out times. Test drives and services share one table, because both need a person, a day and a time.
+
+C6 food · Migration 112. The menu and food orders are the products and orders of the shop, with a veg mark, pick-up and kitchen words, so UPI, stock, coupons and automations work as they did. Tables are counted by size: the fullest half hour decides how many are free, as for test cars.

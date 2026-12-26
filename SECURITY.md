@@ -100,3 +100,5 @@ Migration 109 · Only owners and managers change rooms and prices. Everyone on t
 Migration 110 · Everyone on the team sees how many bookings a day has, but names only of leads they may see. Only owners and managers change the limit for a day, and only they see results by team member. Bookings are exported and erased with the lead.
 
 Migration 111 · Only owners and managers change vehicles and prices. Everyone on the team sees which times are taken and by which team member, but never for which customer unless they may see that lead. Results by team member are only for owners and managers. Test drives and addresses are exported and erased with the lead.
+
+Migration 112 · Only owners and managers change tables and dishes. Everyone on the team sees how many tables are free, but names only of leads they may see. The food report counts only orders of leads the person may see. Table bookings are exported and erased with the lead.

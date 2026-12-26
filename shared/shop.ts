@@ -42,7 +42,7 @@ export function guessColumns(headers:string[]){
 
 export const products=z.array(z.object({id:z.uuid(),version:z.number(),name:z.string(),code:z.string().nullable(),description:z.string(),price:z.number(),sale:z.number().nullable(),stock:z.number().nullable(),link:z.string().nullable(),shown:z.boolean(),photo:z.uuid().nullable(),
  // How many sizes and colours it has. One of them has a size, a colour or both (093_choices.sql).
- choices:z.number().default(0),size:z.string().nullish(),colour:z.string().nullish()}))
+ food:z.string().nullish(),choices:z.number().default(0),size:z.string().nullish(),colour:z.string().nullish()}))
 export type Product=z.infer<typeof products>[number]
 export type Choice={id?:string,version?:number,size:string|null,colour:string|null,stock:string,price:string,code:string}
 export const mostChoices=60
@@ -55,7 +55,7 @@ export function combine(rows:Choice[],sizes:string[],colours:string[]):Choice[]|
  const key=(c:{size:string|null,colour:string|null})=>JSON.stringify([c.size?.toLowerCase(),c.colour?.toLowerCase()]),there=new Set(rows.map(key))
  return [...rows,...made.filter(c=>!there.has(key(c))).map(c=>({...c,stock:'',price:'',code:''}))]
 }
-export const orders=z.array(z.object({id:z.uuid(),number:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),total:z.number(),items:z.string().nullable(),created_at:z.string()}))
+export const orders=z.array(z.object({id:z.uuid(),number:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),total:z.number(),items:z.string().nullable(),created_at:z.string(),pickup:z.boolean().optional()}))
 export type OrderRow=z.infer<typeof orders>[number]
 export const carts=z.array(z.object({id:z.uuid(),lead_id:z.uuid(),lead_name:z.string(),items:z.string(),total:z.number(),link:z.string().nullable(),at:z.string(),reminded:z.boolean()}))
 export type Cart=z.infer<typeof carts>[number]
@@ -68,7 +68,7 @@ export const returnReasons:[string,string][]=[['size','Wrong size or fit'],['dam
 // What an automation can start from, and what the history says.
 export const returnSteps:[string,string][]=[['return_asked','Return asked'],['return_approved','Return approved'],['return_picked','Return picked up'],['return_received','Return received'],['return_refunded','Return refunded'],['return_exchanged','Return exchanged'],['return_refused','Return refused']]
 export const returnWord=(r:{kind:string,state:string})=>r.state==='closed'?'Return closed':returnSteps.find(s=>s[0]==='return_'+(r.state==='done'?r.kind==='refund'?'refunded':'exchanged':r.state))![1]
-export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),delivery:z.number(),discount:z.number(),coupon:z.string().nullish(),due:dueRow.nullish(),can_ask:z.boolean().default(false),subtotal:z.number(),total:z.number(),address:z.string(),note:z.string(),courier:z.string(),tracking:z.string().nullable(),external:z.string().nullable(),created_at:z.string(),moves:z.array(z.string()),
+export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),delivery:z.number(),discount:z.number(),coupon:z.string().nullish(),due:dueRow.nullish(),can_ask:z.boolean().default(false),subtotal:z.number(),total:z.number(),address:z.string(),pickup:z.boolean().default(false),note:z.string(),courier:z.string(),tracking:z.string().nullable(),external:z.string().nullable(),created_at:z.string(),moves:z.array(z.string()),
  lines:z.array(z.object({id:z.uuid(),product_id:z.uuid().nullable(),name:z.string(),code:z.string().nullable(),price:z.number(),quantity:z.number(),sum:z.number(),taken:z.boolean(),back:z.number().default(0)})),
  returns:z.array(returned).default([]),can_return:z.boolean().default(false),
  events:z.array(z.object({id:z.uuid(),at:z.string(),kind:z.string(),detail:z.string().nullable(),by:z.string().nullable()}))})
