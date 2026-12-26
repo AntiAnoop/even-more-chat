@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C6 other categories on `feature/c6-wholesale` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 114 to 118 | 114: `section_list`, `section_use`, `lead_file`, `list_products`, `save_product`, `order_items`, `ask_return`, `get_order`, `move_order`, `quote_row` |
+| Claude | + features, step P1 ready-made sections, on `feature/c7-ready-sections`. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `shared/ready.ts`, `own.ts`, `Sections`, `OwnBuilder` | none; 115 to 119 kept for P2 and P3 | none |
 
 ## Work that can proceed without accounts
 

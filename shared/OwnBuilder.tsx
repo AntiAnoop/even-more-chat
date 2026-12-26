@@ -3,7 +3,7 @@ import {View} from 'react-native'
 import {requestId} from './crm'
 import {useAction,type Session} from './data'
 import {useUnsaved} from './leave'
-import {ownIcons,ownKinds,starts,type OwnSection,type OwnKind} from './own'
+import {madeFrom,ownIcons,ownKinds,starts,type OwnSection,type OwnKind} from './own'
 import {fill,say} from './say'
 import {Body,Card,Field,Heading,IconTap,Muted,Notice,Row,Switch,Tap,color} from './ui'
 
@@ -23,7 +23,7 @@ export default function OwnBuilder({client,workspace,denied,start,close,done}:Pi
    fields:d.fields.map(f=>({id:f.id,label:f.label.trim(),kind:f.kind,options:f.kind==='select'?choices(f.options):[]})),steps:d.steps.map(s=>({id:s.id,name:s.name.trim(),done:s.done}))}).throwOnError()}))done()}
  const gone=start?start.fields.some(f=>!d.fields.some(x=>x.id===f.id)):false,moved=start?start.steps.some(s=>!d.steps.some(x=>x.id===s.id)):false
  return <><Card><Heading>{start?'Change your section':'Build your own section'}</Heading>
- {!start&&<><Muted>Start from an example, or fill in your own below.</Muted><Row>{starts.map(s=><Tap key={s.name} label={s.name} hint={fill('Start from *',say(s.name))} disabled={busy} press={()=>set({name:say(s.name),icon:s.icon,private:false,fields:s.fields.map(([label,kind,options])=>({id:requestId(),label:say(label),kind,options:(options??[]).map(o=>say(o)).join(', '),old:false})),steps:s.steps.map((name,i)=>({id:requestId(),name:say(name),done:i===s.steps.length-1}))})}/>)}</Row></>}
+ {!start&&<><Muted>Start from an example, or fill in your own below.</Muted><Row>{starts.map(s=><Tap key={s.name} label={s.name} hint={fill('Start from *',say(s.name))} disabled={busy} press={()=>{const m=madeFrom(s,requestId,say);set({...m,fields:m.fields.map(f=>({...f,options:f.options.join(', '),old:false}))})}}/>)}</Row></>}
  <Field label="Section name" placeholder="For example Warranty claims" maxLength={30} editable={!busy} value={d.name} onChangeText={name=>set({...d,name})}/>
  <Body strong>Picture</Body><View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{ownIcons.map((icon,i)=><IconTap key={icon} icon={icon} label={say(`Picture ${i+1}`)} disabled={busy} tint={d.icon===icon?color.onInk:color.muted} back={d.icon===icon?color.on:'transparent'} press={()=>set({...d,icon})}/>)}</View>
  <Switch label="Only owners and managers" help="Agents do not see this section or anything in it." on={d.private} disabled={busy} set={on=>set({...d,private:on})}/></Card>

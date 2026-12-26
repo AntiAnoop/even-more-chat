@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Ready-made sections for each business, such as visa steps, stitching, claims help, vendors and samples: one tap adds one, and the owner can change it.
 - Wholesale: packs, smallest orders and price by quantity, dealer companies with several contacts, an order made from an accepted quote, goods sent in parts, and sales and overdue money by dealer and area.
 - Insurance and loans: plans by partner company, applications with a paper checklist and the answer of each company, policies with number and premium, reminders 30, 15 and 7 days before they end, and renewals due by month and value.
 - Restaurants: a menu with veg marks sent as one message, food orders for delivery or pick-up in kitchen words, table bookings by size and time without double booking, and a report of top dishes and busy hours.

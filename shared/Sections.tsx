@@ -1,11 +1,13 @@
-import React,{useState} from 'react'
+import React,{useRef,useState} from 'react'
 import {View} from 'react-native'
 import {z} from 'zod'
 import Icon from './Icon'
 import {useAction,type Session} from './data'
 import {loadLayout,type Layout,type Section} from './layout'
 import OwnBuilder from './OwnBuilder'
-import {iconOf,type OwnSection} from './own'
+import {iconOf,madeFrom,type OwnSection,type Start} from './own'
+import {ready} from './ready'
+import {requestId} from './crm'
 import {packOf,packs,sections,type SectionKey,pageName} from './packs'
 import {about} from './pages'
 import {fill,say} from './say'
@@ -19,7 +21,7 @@ const warnings=(key:SectionKey,u:Use)=>[...key==='products'||key==='orders'?[u.o
  key==='properties'&&u.units&&fill('Properties that will be hidden: *',String(u.units)),key==='properties'&&u.holds&&fill('Holds still running: *',String(u.holds)),key==='payments'&&u.dues&&fill('Payments not finished yet: *',String(u.dues)),key==='payments'&&u.due_automations&&fill('Automations that wait for payments: *',String(u.due_automations)),key==='applications'&&u.applications&&fill('Applications still running: *',String(u.applications)),key==='applications'&&u.application_automations&&fill('Automations that wait for applications: *',String(u.application_automations)),key==='courses'&&u.courses&&fill('Courses that will be hidden: *',String(u.courses)),key==='services'&&u.services&&fill('Services that will be hidden: *',String(u.services)),key==='jobs'&&u.jobs&&fill('Jobs not finished: *',String(u.jobs)),key==='packages'&&u.packages&&fill('Packages that will be hidden: *',String(u.packages)),key==='vehicles'&&u.vehicles&&fill('Vehicles that will be hidden: *',String(u.vehicles)),key==='drives'&&u.drives&&fill('Test drives and services still planned: *',String(u.drives)),key==='dealers'&&u.dealers&&fill('Dealer companies: *',String(u.dealers)),key==='filings'&&u.filings&&fill('Company applications still open: *',String(u.filings)),key==='tables'&&u.tables&&fill('Table bookings still planned: *',String(u.tables)),key==='bookings'&&u.bookings&&fill('Trip and event bookings still open: *',String(u.bookings)),key==='rooms'&&u.stays&&fill('Room bookings still open: *',String(u.stays)),key==='quotes'&&u.quotes&&fill('Quotes still open: *',String(u.quotes)),key==='memberships'&&u.memberships&&fill('Memberships still running: *',String(u.memberships)),key==='memberships'&&u.membership_automations&&fill('Automations that wait for memberships: *',String(u.membership_automations)),key==='people'&&u.people&&fill('People that will be hidden: *',String(u.people)),key==='offers'&&u.offers&&fill('Offers still running: *',String(u.offers)),key==='visits'&&u.visits&&fill('Visits still planned: *',String(u.visits)),key==='visits'&&u.visit_automations&&fill('Automations that wait for visits: *',String(u.visit_automations)),key==='products'&&u.products&&fill('Products that will be hidden: *',String(u.products)),key==='ads'&&u.forms&&say('Your ad forms stay on, and their leads keep coming.'),key==='assistant'&&u.answers&&say('The assistant is still on. Turn it off first if you do not want it.')].filter(x=>!!x) as string[]
 export default function Sections({client,workspace,denied,layout,change}:Session & {denied:()=>void,layout:Layout,change:(next:Layout)=>void}){
  const {busy,problem,act}=useAction(denied),[naming,rename]=useState<{key:SectionKey,name:string}|null>(null),[hiding,hide]=useState<{key:SectionKey,use:Use}|null>(null)
- const [building,build]=useState<OwnSection|'new'|null>(null),[removing,remove]=useState('')
+ const [building,build]=useState<OwnSection|'new'|null>(null),[removing,remove]=useState(''),[kind,browse]=useState(layout.category&&ready[layout.category]?layout.category:'realestate'),copies=useRef(new Map<string,object>())
  const pack=packOf(layout.category),shown=layout.sections.filter(s=>s.shown),hidden=layout.sections.filter(s=>!s.shown)
  const usual=(key:SectionKey)=>sections[key].page,plain=(key:SectionKey)=>pageName(usual(key),layout.category),called=(s:Section)=>s.name??say(plain(s.key)),nameOf=(key:SectionKey)=>called(layout.sections.find(s=>s.key===key)!)
  // Whatever the answer was, the latest version is shown afterwards.
@@ -41,6 +43,13 @@ export default function Sections({client,workspace,denied,layout,change}:Session
    try{change(await loadLayout(client,workspace))}catch{/* As above */}
    remove('')
  }
+ // The same copy is sent again when the answer was lost.
+ const copy=async(s:Start)=>{
+   const key=kind+s.name+say('Date'),made=copies.current.get(key)??{section:requestId(),expected:null,...madeFrom(s,requestId,say)};copies.current.set(key,made)
+   await act(async()=>{await client.rpc('save_own_section',{workspace,...made}).throwOnError()},{same:'A section with this name is already there. Rename it first.'})
+   try{change(await loadLayout(client,workspace))}catch{/* As above */}
+ }
+ const mine=new Set(layout.own.map(s=>s.name.toLowerCase())),offered=(ready[kind]??[]).filter(s=>!mine.has(s.name.toLowerCase())&&!mine.has(say(s.name).toLowerCase()))
  if(building)return <OwnBuilder {...{client,workspace,denied}} start={building==='new'?null:building} close={()=>build(null)} done={()=>{build(null);void loadLayout(client,workspace).then(change,()=>denied())}}/>
  return <><Muted>Choose what your team sees in the menu. Hiding a section never deletes anything.</Muted>
  {!!problem&&<Told>{problem}</Told>}
@@ -57,6 +66,9 @@ export default function Sections({client,workspace,denied,layout,change}:Session
  <Row><Tap tone="quiet" label="Rename" hint={'Rename '+called(s)} disabled={busy} press={()=>rename({key:s.key,name:s.name??''})}/><Tap tone="quiet" label="Hide" hint={'Hide '+called(s)} disabled={busy} press={()=>void ask(s.key)}/></Row></View>)}</Card>
  {list('Add a section',hidden.filter(fits))}
  {list('From other businesses',hidden.filter(s=>!fits(s)))}
+ <Card><Heading>Ready-made sections</Heading><Muted>{layout.own.length<10?'One tap adds it. You can change its name, fields and steps later.':'You have 10 sections of your own, which is the most. Delete one to add another.'}</Muted>
+ <Choice label="Ready-made for" value={kind} options={packs.filter(p=>ready[p.id]).map(p=>[p.id,say(p.name)] as [string,string])} disabled={busy} pick={browse}/>{!offered.length&&<Muted>You have all of these already.</Muted>}
+ {offered.map(s=><View key={s.name} style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:52}}><Icon name={iconOf(s.icon)} tint={color.muted}/><View style={{flex:1,minWidth:0}}><Body>{s.name}</Body><Muted raw>{(s.steps.length?s.steps:s.fields.map(f=>f[0])).map(x=>say(x)).join(s.steps.length?' → ':', ')}</Muted></View><IconTap icon="add" label={fill('Add ready-made *',say(s.name))} disabled={busy||layout.own.length>=10} tint={color.onInk} back={color.on} press={()=>void copy(s)}/></View>)}</Card>
  <Card><Heading>Your own sections</Heading><Muted>Nothing ready-made fits? Build a section with your own fields and steps.</Muted>
  {layout.own.map(s=><View key={s.id} style={{gap:2}}><View style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:52}}><Icon name={iconOf(s.icon)} tint={color.muted}/><View style={{flex:1,minWidth:0}}><Body raw>{s.name}</Body>{(!s.shown||s.private)&&<Muted>{s.shown?'Only owners and managers':'Hidden from the menu'}</Muted>}</View></View>
  {removing===s.id?<><Muted>Only an empty section can be deleted. Hide it instead to keep what is in it.</Muted><Row><Tap label="Yes, delete it" tone="danger" disabled={busy} press={()=>void tell('delete_own_section',s)}/><Tap label="Keep it" disabled={busy} press={()=>remove('')}/></Row></>:
