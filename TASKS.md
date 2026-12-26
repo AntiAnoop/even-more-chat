@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C4 D2C and boutique on `feature/c4-order-upi` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 095 to 098 | 095: `due_row`, `payment_over`, `payment_reminders`, `change_due`, `mark_order_paid`, `move_order`, `save_order`, `get_order` |
+| Claude | C4 D2C and boutique on `feature/c4-order-updates` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 096 to 099 | 096: `order_part`, `require_order_start`, `valid_template_step`, `template_refusal`, `queue_template` |
 
 ## Work that can proceed without accounts
 
