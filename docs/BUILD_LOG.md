@@ -170,4 +170,6 @@ C4 order messages · PR 98, migration 096. Ready messages for each order step, t
 
 C4 returns · PR 99, migration 097. Asked, approved, picked up, received, then refunded or exchanged. Stock goes back once, and a refund is never more than what was paid.
 
-C4 sales report · Migration 098. Sales by product and coupon, refunds and return reasons, counted as the totals of Orders.
+C4 sales report · PR 100, migration 098. Sales by product and coupon, refunds and return reasons, counted as the totals of Orders.
+
+C5 people and services · Migration 099. Doctors and staff with timings, branches and leave, and services with a fee and a follow-up fee, sent in a chat.

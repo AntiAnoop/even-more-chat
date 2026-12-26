@@ -68,8 +68,8 @@ export default function Visits({role,...scope}:Session & {denied:()=>void}){
  </>
 }
 
-const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
-const times=Array.from({length:97},(_,i)=>[String(i*15),clock(i*15)] as const)
+export const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+export const times=Array.from({length:97},(_,i)=>[String(i*15),clock(i*15)] as const)
 function Hours({client,workspace,denied,initial,close,done}:Scope & {initial:VisitSetup,close:()=>void,done:()=>void}){
  const [days,set]=useState(initial.days),[opens,open]=useState(initial.opens),[closes,shut]=useState(initial.closes),[minutes,length]=useState(initial.minutes),[hours,remind]=useState(String(initial.remind_hours)),[spot,settle]=useState(initial.usual_place??'')
  const {act,busy,problem}=useAction(denied)
