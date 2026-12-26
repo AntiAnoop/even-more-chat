@@ -4,9 +4,9 @@ Every + line of [FEATURE_OPTIONS](FEATURE_OPTIONS.md) belongs to one group below
 
 | Step | Group | What it covers | State |
 |---|---|---|---|
-| P1 | Ready-made sections | Lists with fields and steps: visa steps, stitching, measurements, claims, vendors, samples, handover, commission notes and about 45 more | On `feature/c7-ready-sections` |
-| P2 | Messages some time after something | Review request, buy again, service due, birthday, "we miss you", yearly check, trip reminders | Next |
-| P3 | Money | Receipt message, instalment plans, who may mark money received, collection report | |
+| P1 | Ready-made sections | Lists with fields and steps: visa steps, stitching, measurements, claims, vendors, samples, handover, commission notes and about 45 more | Merged, PR 116 |
+| P2 | Messages some time after something | Review request, buy again, service due, birthday, "we miss you", yearly check, trip reminders | On `feature/c7-later`, migration 115. Still open: reminders before a trip, a job or a table |
+| P3 | Money | Receipt message, instalment plans, who may mark money received, collection report | Next |
 | P4 | For the owner | Daily summary, warning when nobody replied, reply outside hours, chat link and QR code | |
 | P5 | Rewards | Loyalty points, gift cards, refer a friend, dealer schemes | |
 | P6 | Calendar | Waiting list that fills free times, class timetable, queue number, doctor is late, video visits | |
@@ -14,5 +14,7 @@ Every + line of [FEATURE_OPTIONS](FEATURE_OPTIONS.md) belongs to one group below
 | P8 | Company set-up | Branches, a home page for each role | Last, because it touches every screen |
 
 Limits of P1, on purpose: it is a list with steps. It sends no reminder by itself (the owner can add an automation to it), adds up no money, has no photos and never asks for ID numbers, medical results or uploaded documents. A line that needs more than a list stays open in its own group.
+
+P2 is one start for automations, "Some time later", with three choices: days after a purchase or visit, days without coming back, or every year on a date field. It reads what is over from orders, visits, drives, tables, jobs, stays and bookings (view `crm_fake.finished`), so a new kind of work only needs one more line there. People who withdrew marketing permission get none of them.
 
 Waiting for a Meta account (C7): forms inside chat, payment inside WhatsApp.

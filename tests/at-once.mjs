@@ -539,3 +539,12 @@ test('goods sent by several people at once never pass what was ordered, and a qu
  await db.call(owner,"save_quote($1,$2,null,$3,'Rods',$4,0,'','[]',null,100)",[w,quote,who,JSON.stringify([{name:'Rod',quantity:1,price:100}])]);await db.call(owner,"decide_quote($1,$2,0,'sent',null)",[w,quote]);await db.call(owner,"decide_quote($1,$2,1,'accepted',null)",[w,quote])
  const made=await together(8,()=>db.call(owner,'order_quote($1,$2,2,$3)',[w,quote,randomUUID()]));assert.equal(wins(made),1,JSON.stringify(made));assert.deepEqual([...new Set(made.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(made))
 })
+test('several workers looking for later messages at once start each of them once',async t=>{
+ const db=await fresh(t),template=randomUUID(),flow=randomUUID(),me=await db.one('select id v from auth.users where email=$1',[owner]),people=[]
+ await db.call(owner,"save_template($1,$2,null,'later_note','en','utility','Hello {{name}}',$3)",[w,template,JSON.stringify({name:'Mira'})]);await db.call(owner,'submit_template($1,$2,0)',[w,template]);await db.query('select crm_fake.review_templates()')
+ await db.call(owner,"save_workflow($1,$2,null,'Later',$3)",[w,flow,JSON.stringify({trigger:{type:'later',status:'after',wait:3},steps:[{id:'t',type:'template',template,mapping:{name:{from:'name'}}}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ for(let n=0;n<6;n++){const id=await lead(db,'Buyer '+n,'+9198446001'+(10+n)),order=randomUUID();people.push(id);await db.query("insert into public.orders(tenant_id,id,number,lead_id,state,subtotal,total,created_by) values($1,$2,$3,$4,'delivered',100,100,$5)",[w,order,9000+n,id,me]);await db.query("insert into public.order_events(tenant_id,order_id,kind,detail,at) values($1,$2,'state','delivered',clock_timestamp()-interval '3 days')",[w,order])}
+ const noon="((now() at time zone 'Asia/Kolkata')::date+time '12:00') at time zone 'Asia/Kolkata'",all=await together(8,()=>db.query(`select crm_fake.later_events(${noon})`));assert.equal(wins(all),8,JSON.stringify(all))
+ // A worker that could not take the phone line leaves the work to the next round.
+ await db.query(`select crm_fake.later_events(${noon})`);assert.equal(await db.one("select count(*)::int v from crm_fake.automation_events where kind='later' and lead_id=any($1)",[people]),6)
+})

@@ -33,7 +33,7 @@ The owner's order, agreed on 25 December 2026. Each part is finished, tested and
 | C4 | D2C and boutique | Sizes and colours (PR 95). Coupons (PR 96). UPI for orders (PR 97). Order messages (PR 98). Returns, exchanges and refunds (PR 99). Sales report on `feature/c4-sales-report` (migration 098). All Musts built |
 | C5 | Clinics, then salon and gym | People, timings, leave and services (PR 101). Appointments (PR 102). Follow-up days (PR 103). Self-booking in the chat (PR 104). Fee by UPI and report (PR 105). Memberships, renewals and their report (PR 106), the last Must of C5. C6: quotes (PR 107), jobs (PR 108), which complete the Musts of services. Packages (PR 109). Rooms (PR 110). Trip and event bookings with their report (PR 111). Vehicles, test drives and services (PR 112). Menu, food orders and tables (PR 113). Company applications, policies and renewals (PR 114). Dealers, price by quantity and goods in parts (PR 115), the last Musts of C6 |
 | C6 | The other seven kinds | |
-| + | The + features, in shared groups | Order and state in [PLUS_FEATURES](docs/PLUS_FEATURES.md). The owner asked for them on 26 December 2026. Ready-made sections on `feature/c7-ready-sections` |
+| + | The + features, in shared groups | Order and state in [PLUS_FEATURES](docs/PLUS_FEATURES.md). The owner asked for them on 26 December 2026. Ready-made sections (PR 116). Messages some time later on `feature/c7-later` (migration 115) |
 | C7 | Going live: Meta, hosting, reviews, stores | Only with the owner's yes. Open points in [SECURITY](SECURITY.md) |
 
 ## Current position
