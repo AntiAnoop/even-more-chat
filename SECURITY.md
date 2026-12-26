@@ -114,3 +114,5 @@ Migration 116 · A receipt needs the right to write in that chat, and the paymen
 Migration 117 · Only the owner changes alerts and the number in chat links. A warning about a chat goes only to people who may see that chat, never to analysts. The summary counts only leads the person may see.
 
 Migration 118 · Only owners and managers set up points or give them by hand. Using points locks the customer, so the same points are never used twice. A friend's code says whether a customer exists, but shows the name only to people who may see that customer.
+
+Migration 119 · Making and using gift cards needs the right to record money. Agents find a card only by its whole code of 12 signs; owners and managers see the list. Erasing the buyer removes every name from the card and keeps its balance. Only owners and managers change schemes; an agent sees only companies they may see.

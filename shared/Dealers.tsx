@@ -7,6 +7,7 @@ import {useLayout} from './layout'
 import {useUnsaved} from './leave'
 import {useTyped} from './Order'
 import {fill,say} from './say'
+import Schemes from './Schemes'
 import {useBar} from './Shell'
 import {money} from './shop'
 import {dealer,partWords,type Dealer,type Part} from './trade'
@@ -43,7 +44,7 @@ export default function Dealers({client,workspace,role,denied}:Session & {denied
  if(adding)return <Edit {...scope} start={null} close={()=>add(false)} done={()=>{add(false);list.reload()}}/>
  return <><Row><Tap label="New company" hint="New dealer company" tone="primary" press={()=>add(true)}/></Row><Card style={{padding:6,borderRadius:26}}><Search label="Search dealers" placeholder="Company, area or person" maxLength={60} value={text} onChangeText={v=>{type(v);skip(0)}}/></Card>
  {list.failed?<><Notice>Could not load dealers.</Notice><Row><Tap label="Try again" hint="Load dealers again" press={list.reload}/></Row></>:!d?<Muted>Loading…</Muted>:!d.length?<Empty icon="shop" title={search?'No matches':'No dealers yet'} help={search?undefined:'Add a company, then its owner, buyer and accounts person from your leads.'}/>:d.slice(0,20).map(x=><Item key={x.id+':'+x.version+':'+x.people.length} {...scope} item={x} boss={role==='owner'||role==='manager'} changed={list.reload}/>)}
- {!!d&&(offset>0||d.length>20)&&<Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-20)}/>:<View/>}{d.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row>}</>
+ {!!d&&(offset>0||d.length>20)&&<Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-20)}/>:<View/>}{d.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row>}<Schemes {...scope} boss={role==='owner'||role==='manager'}/></>
 }
 // The company of one lead, on the lead page.
 export function LeadDealer(props:Scope & {lead:string,role:string,changed:()=>void}){

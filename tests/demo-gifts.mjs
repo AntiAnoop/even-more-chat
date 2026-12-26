@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import {withDemo} from './app.mjs'
+
+// The owner sells a gift card, uses a part, sends it in the chat; then sets a dealer target and marks the reward.
+await withDemo(async({demo,people,enter,shot})=>{
+ const {call,workspace:w,db}=demo,{version}=await call(people.owner,'workspace_setup($1)',[w]);await call(people.owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['offers','payments','dealers','products','orders'].map(key=>({key,shown:true})))])
+ const lead=(await db.query("select id from public.leads where tenant_id=$1 and name='Mira Example'",[w])).rows[0].id,dealer=crypto.randomUUID(),product=crypto.randomUUID();await call(people.owner,"save_dealer($1,$2,null,'Example Traders','Pune','')",[w,dealer]);await call(people.owner,"link_dealer($1,$2,$3,'buyer')",[w,lead,dealer])
+ await call(people.owner,"save_product($1,$2,null,'Steel rod',null,'',100000,null,null,null,true,null,false)",[w,product]);await call(people.owner,"save_order($1,$2,$3,null,$4,0,0,'','',600000)",[w,lead,crypto.randomUUID(),JSON.stringify([{product,quantity:6}])])
+ const s=await enter(people.owner,360),{page,click,fits}=s,see=t=>page.getByText(t,{exact:true}).first().waitFor(),fill=(name,text)=>page.getByLabel(name,{exact:true}).fill(text)
+ await click('More');await click('Offers');await click('New gift card');await fill('Amount on the card','1000');await fill('Who is it for? (optional)','Riya');await page.getByRole('button',{name:'Choose lead Mira Example',exact:true}).click();await page.getByText('New gift card',{exact:true}).first().scrollIntoViewIfNeeded();await fits();await shot(page,'gifts-1-new');await click('Make gift card');await see('₹1,000 left of ₹1,000')
+ const code=(await db.query('select code from crm_fake.gift_cards')).rows[0].code.replace(/(.{4})(?=.)/g,'$1-');await click('Use the card '+code);await fill('Amount to use','1200');await see('Only ₹1,000 is left on this card.');assert.ok(await page.getByRole('button',{name:'Take from the card',exact:true}).isDisabled());await fill('Amount to use','400');await fill('What for','Bill 12');await click('Take from the card')
+ await see('₹600 left of ₹1,000');await see('−₹400 · Bill 12');await fits();await shot(page,'gifts-2-used');await click('Take back the use of ₹400');await see('Taken back');await see('₹1,000 left of ₹1,000')
+ await click('Back to More');await click('Chats');await click('Open conversation with Mira Example');await click('Attach and more');await click('Send an offer');await page.getByRole('button',{name:'Send the gift card of ₹1,000',exact:true}).waitFor();await fits();await click('Send the gift card of ₹1,000');await page.getByText(/Gift card: ₹1,000/).first().waitFor();await click('Back to Chats')
+ await click('More');await click('Dealers');await click('New scheme');await fill('Scheme name','Diwali target');await fill('Orders needed','10000');await fill('Reward for the dealer','Trip to Goa');await fits();await click('Save scheme');await see('₹6,000, ₹4,000 to go');assert.equal(await page.getByRole('button',{name:'Reward of Example Traders was given',exact:true}).count(),0)
+ await click('Change scheme Diwali target');await fill('Orders needed','5000');await click('Save scheme');await see('Target reached');await page.getByText('Diwali target',{exact:true}).scrollIntoViewIfNeeded();await fits();await shot(page,'gifts-3-scheme');await click('Reward of Example Traders was given');await see('Reward given')
+ assert.deepEqual(s.errors,[])
+ // An agent sees no list, only the card whose whole code they type.
+ const a=await enter(people.agent,360);await a.click('More');await a.click('Offers');await a.page.getByText('Type the code of the customer to see the balance.',{exact:true}).waitFor();assert.equal(await a.page.getByText(code,{exact:true}).count(),0);await a.page.getByLabel('Search gift cards',{exact:true}).fill(code.toLowerCase());await a.page.getByText(code,{exact:true}).waitFor();assert.equal(await a.page.getByRole('button',{name:'Use the card '+code,exact:true}).count(),0);await a.fits()
+ console.log('PASS a gift card and a dealer scheme')
+})
