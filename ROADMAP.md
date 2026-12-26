@@ -29,8 +29,8 @@ The owner's order, agreed on 25 December 2026. Each part is finished, tested and
 | C1 | Real estate: site visits, with the shared calendar | Calendar and visit booking passed PR 77 |
 | C1 | Real estate: bookings, UPI payments in practice, offers, brochure files, visit-to-booking report | Bookings done, PR 79. Practice payments done, PR 80. Payment reminders done, PR 81. Offers done, PR 82. Visit report done, PR 83. Left for later: uploaded brochure files |
 | C2 | Build your own section | Fields, steps, customer, private (PR 84). Automations (PR 85). Next: reports, import, calendar and payments on it |
-| C3 | Education | Courses and batches (PR 86). Applications (PR 87). Papers (PR 88). Paper reminders (PR 89). Calls and visits (PR 90). Giving leads (PR 91). Admissions report (PR 92). Fees (PR 93). Student and parent on `feature/c3-family` (migration 092). All Musts built |
-| C4 | D2C and boutique | |
+| C3 | Education | Courses and batches (PR 86). Applications (PR 87). Papers (PR 88). Paper reminders (PR 89). Calls and visits (PR 90). Giving leads (PR 91). Admissions report (PR 92). Fees (PR 93). Student and parent (PR 94). All Musts built |
+| C4 | D2C and boutique | Sizes and colours on `feature/c4-sizes` (migration 093). Next: coupons, UPI for orders, order updates, left carts, returns, refunds, report |
 | C5 | Clinics, then salon and gym | |
 | C6 | The other seven kinds | |
 | C7 | Going live: Meta, hosting, reviews, stores | Only with the owner's yes. Open points in [SECURITY](SECURITY.md) |

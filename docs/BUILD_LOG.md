@@ -158,4 +158,6 @@ C3 admissions report · PR 92, migration 090. Counts the people who came in the 
 
 C3 fees · PR 93, migration 091. A fee is an ordinary payment with a link to its application, so UPI codes, reminders, refunds and the bank check work as they did.
 
-C3 student and parent · Migration 092. The other person is a lead of their own, so permission, opt-out and the chat are theirs. Changing who gets messages stops the ones that wait.
+C3 student and parent · PR 94, migration 092. The other person is a lead of their own, so permission, opt-out and the chat are theirs. Changing who gets messages stops the ones that wait.
+
+C4 sizes and colours · Migration 093. A size is a product row under the main one, so orders, stock, restocking, files and outside shops work as before.

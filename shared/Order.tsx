@@ -25,7 +25,7 @@ export function Photo({client,fn,args,of,label,size}:{client:SupabaseClient,fn:s
 export function ProductLine({client,workspace,p,children}:Shop & {p:Product,children?:React.ReactNode}){
  return <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>
  {p.photo?<Photo client={client} fn="product_photo" args={{workspace,product:p.id}} of={p.photo} size={52} label={fill('Picture of *',p.name)}/>:<View aria-hidden style={{width:52,height:52,borderRadius:8,backgroundColor:color.soft,alignItems:'center',justifyContent:'center'}}><Icon name="bag" tint={color.muted}/></View>}
- <View style={{flex:1,minWidth:0,gap:2}}><Body strong raw>{p.name}</Body><Muted raw>{[p.sale===null?money(p.price):fill('* instead of *',money(p.sale),money(p.price)),p.code].filter(Boolean).join(' · ')}</Muted>
+ <View style={{flex:1,minWidth:0,gap:2}}><Body strong raw>{p.name}</Body><Muted raw>{[p.sale===null?money(p.price):fill('* instead of *',money(p.sale),money(p.price)),p.code,p.choices?fill(p.choices===1?'* choice':'* choices',String(p.choices)):''].filter(Boolean).join(' · ')}</Muted>
  {(p.stock!==null||!p.shown)&&<Row>{p.stock!==null&&<Pill tone={p.stock===0?'bad':p.stock<=5?'warn':'good'} label={stockText(p)}/>}{!p.shown&&<Pill tone="warn" label="Hidden"/>}</Row>}</View>{children}</View>
 }
 // Waits until the person stops typing.
@@ -34,14 +34,17 @@ export function useTyped(first=''){
  useEffect(()=>{if(text.trim()===search)return;const timer=setTimeout(()=>find(text.trim()),350);return ()=>clearTimeout(timer)},[text,search])
  return {text,type,search}
 }
-// Shown products only: hidden ones are not for customers.
-export function ProductPicker({client,workspace,word,choose,disabled=false}:Shop & {word:string,choose:(p:Product)=>void,disabled?:boolean}){
+// Shown products only: hidden ones are not for customers. whole: a product with sizes and colours is taken as it is; otherwise one of them is asked for.
+export function ProductPicker({client,workspace,word,choose,disabled=false,whole=false}:Shop & {word:string,choose:(p:Product)=>void,disabled?:boolean,whole?:boolean}){
  const {text,type,search}=useTyped()
  const list=useLoad(async()=>products.parse((await client.rpc('list_products',{workspace,search,kind:'shown',skip:0}).throwOnError()).data),workspace+search)
+ const [open,look]=useState<Product|null>(null),kinds=useLoad(async()=>open?products.parse((await client.rpc('list_choices',{workspace,product:open.id}).throwOnError()).data):[],workspace+(open?.id??''),true)
+ if(open)return <><Row between><View style={{flexShrink:1}}><Body strong raw>{fill('Which *?',open.name)}</Body></View><Tap tone="quiet" label="All products" press={()=>look(null)}/></Row>
+ {kinds.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={kinds.reload}/></Row></>:!kinds.data||kinds.loading?<Muted>Loading…</Muted>:kinds.data.map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p}><Tap label={word} hint={word+' '+p.name} disabled={disabled} press={()=>{look(null);choose(p)}}/></ProductLine>)}</>
  return <><Search label="Search products" placeholder="Name or code" maxLength={60} value={text} onChangeText={type}/>
  {list.failed?<><Notice>Could not load products.</Notice><Row><Tap label="Try again" hint="Load products again" press={list.reload}/></Row></>:!list.data?<Muted>Loading…</Muted>:<>
  {!list.data.length&&<Muted>{search?'No matching products':'No shown products yet. An owner or manager adds them in More, Products.'}</Muted>}
- {list.data.slice(0,20).map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p}><Tap label={word} hint={word+' '+p.name} disabled={disabled} press={()=>choose(p)}/></ProductLine>)}
+ {list.data.slice(0,20).map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p}><Tap label={word} hint={word+' '+p.name} disabled={disabled} press={()=>p.choices&&!whole?look(p):choose(p)}/></ProductLine>)}
  {list.data.length>20&&<Muted>There are more. Search to find the others.</Muted>}</>}</>
 }
 type Pick={key:string,line?:string,product?:string,name:string,price:number,quantity:string}
