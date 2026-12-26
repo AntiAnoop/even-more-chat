@@ -86,3 +86,5 @@ Migration 099 · Doctors and staff are records, not sign-ins. Owners and manager
 Migration 100 · The database refuses two appointments of one person at one time, and times outside their timings or on leave. Only somebody who may edit the lead can book, move or cancel. The team note is free text: do not write medical details in it.
 
 Migration 102 · In the chat a customer only sees and changes the appointments of the lead linked to that chat, and never why a time is taken. An answer is only accepted when it was offered, and the time is checked again when it is booked.
+
+Migration 103 · Only somebody who may edit the lead can ask for the fee, and its amount comes from the database, not from the screen. The appointment report counts only leads the reader may see.
