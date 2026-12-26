@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | C4 D2C and boutique on `feature/c6-quotes` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 105 to 109 | 105: `section_list`, `section_use`, `lead_file`; 106: `paper_reminders`, `payment_reminders`, `pass_reminders`, `visit_reminders`, `comeback_reminders`, `stop_application`, `stop_pass` |
+| Claude | C4 D2C and boutique on `feature/c6-jobs` | Course, application and visit files, Lead, packs, Access, ChatTools, Sections, demo samples | 107 to 111 | 107: `section_list`, `section_use`, `lead_file` |
 
 ## Work that can proceed without accounts
 

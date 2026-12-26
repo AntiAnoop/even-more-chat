@@ -7,6 +7,7 @@ import {DealReport} from './Deals'
 import VisitReport from './VisitReport'
 import RenewalReport from './RenewalReport'
 import QuoteReport from './QuoteReport'
+import JobReport from './JobReport'
 import AppointmentReport from './AppointmentReport'
 import AdmissionReport from './AdmissionReport'
 import SalesReport from './SalesReport'
@@ -72,6 +73,7 @@ export default function Reports({client,workspace,role}:Session){
  {!narrowed&&on('applications')&&<AdmissionReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('visits')&&on('people')&&<AppointmentReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('quotes')&&<QuoteReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('jobs')&&<JobReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('memberships')&&<RenewalReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('visits')&&on('properties')&&<VisitReport client={client} workspace={workspace} days={days} round={round}/>}
  {!!r.sources.length&&<Card><Heading>New leads by source</Heading><Bars rows={r.sources.map(s=>({name:ours(s.name),n:s.n,note:s.won+' won'}))}/></Card>}
