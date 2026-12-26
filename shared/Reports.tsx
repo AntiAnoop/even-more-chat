@@ -10,6 +10,7 @@ import QuoteReport from './QuoteReport'
 import BookingReport from './BookingReport'
 import DriveReport from './DriveReport'
 import FoodReport from './FoodReport'
+import DealerReport from './DealerReport'
 import FilingReport,{RenewalsAhead} from './FilingReport'
 import JobReport from './JobReport'
 import AppointmentReport from './AppointmentReport'
@@ -81,6 +82,7 @@ export default function Reports({client,workspace,role}:Session){
  {!narrowed&&on('drives')&&<DriveReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('bookings')&&on('quotes')&&<BookingReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('jobs')&&<JobReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('dealers')&&<DealerReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('filings')&&<FilingReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&finance&&on('memberships')&&<RenewalsAhead client={client} workspace={workspace} round={round}/>}
  {!narrowed&&!finance&&on('memberships')&&<RenewalReport client={client} workspace={workspace} days={days} round={round}/>}
