@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Automations can start some time later: days after a purchase or visit, when a customer has not come back, or every year on a date such as a birthday. With examples and message templates for reviews, "we miss you" and birthday wishes.
 - Ready-made sections for each business, such as visa steps, stitching, claims help, vendors and samples: one tap adds one, and the owner can change it.
 - Wholesale: packs, smallest orders and price by quantity, dealer companies with several contacts, an order made from an accepted quote, goods sent in parts, and sales and overdue money by dealer and area.
 - Insurance and loans: plans by partner company, applications with a paper checklist and the answer of each company, policies with number and premium, reminders 30, 15 and 7 days before they end, and renewals due by month and value.
