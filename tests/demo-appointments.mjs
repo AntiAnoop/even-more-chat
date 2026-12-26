@@ -17,5 +17,8 @@ await withDemo(async({demo,people,enter,shot})=>{
  await db.query("update crm_fake.visits set state='planned',starts=starts-interval '9 days',ends=ends-interval '9 days' where kind='appointment'")
  await click('Back to Leads');await page.getByText('Mira Example',{exact:true}).first().click();await click('Mark as came');await click('Set follow-up day');await click('30 days');await page.getByText(/^Should come back: /).waitFor();await fits();await shot(page,'appointments-3-back');await click('Save follow-up day');await click('Change follow-up day');await click('Close')
  if((await db.query("select count(*)::int n from crm_fake.visits where back_on is not null and state='done'")).rows[0].n!==1)throw Error('no day to come back')
+ // Booking by the customer is one ready step.
+ await click('Back to Leads');await click('More');await click('Automations');await click('Start from Book in the chat');await page.getByRole('button',{name:'Step 1 writes in Hindi',exact:true}).click();await fits();await page.getByText(/^The customer chooses the service/).scrollIntoViewIfNeeded();await shot(page,'appointments-4-chat')
+ await page.getByRole('button',{name:/^Save/}).first().click();await page.waitForTimeout(800);const {rows}=await db.query('select draft::text v from public.workflows where tenant_id=$1',[w]);if(rows.length!==1||!/"lang": ?"hi"/.test(rows[0].v))throw Error('step not saved')
  console.log('PASS an appointment is booked, moved to another doctor and cancelled, and a follow-up day is set')
 })

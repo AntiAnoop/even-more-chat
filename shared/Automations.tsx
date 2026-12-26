@@ -65,6 +65,7 @@ const about=(s:Step,config:Config,templates:Template[],agents:Member[]|null)=>{
    case 'template':return templates.find(t=>t.id===s.template)?.name??say('Choose a template')
    case 'condition':return s.test==='hours'?fill('Open from * to *?',...s.value.split('-')):s.test==='field'?(f=>f?s.value?fill('* is *?',f.label,s.value==='true'&&f.kind==='checkbox'?say('Ticked').toLowerCase():s.value):fill('* is filled in?',f.label):say('Choose a field'))(config.fields.find(f=>f.id===s.field)):s.test==='stage'?fill('Stage is *?',stage(s.value)):fill('Has the tag *?',s.value||'…')
    case 'wait':return say(s.minutes%1440===0?`${s.minutes/1440} day${s.minutes===1440?'':'s'}`:s.minutes%60===0?`${s.minutes/60} hour${s.minutes===60?'':'s'}`:s.minutes+' minutes')
+   case 'booking':return say(s.lang==='hi'?'In Hindi':'In English')
    case 'tag':return s.tag||say('Write the tag')
    case 'stage':return stage(s.stage)
    case 'task':return s.title||say('Write the follow-up')
@@ -82,8 +83,8 @@ function Editor({full,scope,start,config,templates,forms,agents,busy,problem,clo
  useLayoutEffect(()=>{full(drawing);return ()=>full(false)},[drawing,full])
  const [fits,fit]=useState<Record<string,boolean>>({})
  // Only owners give leads to agents, by hand or by automation.
- const types=(Object.keys(stepNames) as Step['type'][]).filter(t=>t!=='assign'||!!agents)
- const {own}=useLayout(),{steps,trigger}=graph,issues=problems(graph,templates),seen=reached(steps)
+ const {own,on}=useLayout(),{steps,trigger}=graph,issues=problems(graph,templates),seen=reached(steps)
+ const types=(Object.keys(stepNames) as Step['type'][]).filter(t=>(t!=='assign'||!!agents)&&(t!=='booking'||on('visits')&&on('people')||steps.some(s=>s.type==='booking')))
  const change=(next:Graph)=>{keep([...past.slice(-49),graph]);set(next);show(null);reply([])}
  // Moving a box changes nothing about the path, so a test result stays on screen.
  const draw=(next:Graph)=>{if(next===graph)return;keep([...past.slice(-49),graph]);set(next);if(JSON.stringify(next.steps.map(({x:_,y:__,...s})=>s))!==JSON.stringify(steps.map(({x:_,y:__,...s})=>s))){show(null);reply([])}}
