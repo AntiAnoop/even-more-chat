@@ -59,8 +59,18 @@ export const orders=z.array(z.object({id:z.uuid(),number:z.number(),lead_id:z.uu
 export type OrderRow=z.infer<typeof orders>[number]
 export const carts=z.array(z.object({id:z.uuid(),lead_id:z.uuid(),lead_name:z.string(),items:z.string(),total:z.number(),link:z.string().nullable(),at:z.string(),reminded:z.boolean()}))
 export type Cart=z.infer<typeof carts>[number]
+// Returns (097_returns.sql). by_hand: the money was not recorded in Payments, so somebody writes down that it was sent back.
+export const returned=z.object({id:z.uuid(),version:z.number(),kind:z.enum(['refund','exchange']),reason:z.string(),note:z.string(),state:z.enum(['asked','approved','picked','received','done','refused','closed']),pickup_on:z.string().nullable(),refund:z.number(),refund_by:z.string().nullable(),method:z.string().nullable(),reference:z.string().nullable(),
+ created_at:z.string(),most:z.number(),suggest:z.number(),by_hand:z.boolean(),boss:z.boolean(),today:z.string(),lines:z.array(z.object({name:z.string(),quantity:z.number(),swap:z.string().nullable()}))})
+export type Returned=z.infer<typeof returned>
+export const openReturns=z.array(z.object({id:z.uuid(),order:z.uuid(),number:z.number(),lead_name:z.string(),kind:z.string(),state:z.string(),items:z.string().nullable(),refund:z.number(),refund_by:z.string().nullable(),late:z.boolean().nullable()}))
+export const returnReasons:[string,string][]=[['size','Wrong size or fit'],['damaged','Damaged'],['wrong','Wrong item sent'],['quality','Not as expected'],['mind','Changed their mind'],['other','Another reason']]
+// What an automation can start from, and what the history says.
+export const returnSteps:[string,string][]=[['return_asked','Return asked'],['return_approved','Return approved'],['return_picked','Return picked up'],['return_received','Return received'],['return_refunded','Return refunded'],['return_exchanged','Return exchanged'],['return_refused','Return refused']]
+export const returnWord=(r:{kind:string,state:string})=>r.state==='closed'?'Return closed':returnSteps.find(s=>s[0]==='return_'+(r.state==='done'?r.kind==='refund'?'refunded':'exchanged':r.state))![1]
 export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),delivery:z.number(),discount:z.number(),coupon:z.string().nullish(),due:dueRow.nullish(),can_ask:z.boolean().default(false),subtotal:z.number(),total:z.number(),address:z.string(),note:z.string(),courier:z.string(),tracking:z.string().nullable(),external:z.string().nullable(),created_at:z.string(),moves:z.array(z.string()),
- lines:z.array(z.object({id:z.uuid(),product_id:z.uuid().nullable(),name:z.string(),code:z.string().nullable(),price:z.number(),quantity:z.number(),sum:z.number(),taken:z.boolean()})),
+ lines:z.array(z.object({id:z.uuid(),product_id:z.uuid().nullable(),name:z.string(),code:z.string().nullable(),price:z.number(),quantity:z.number(),sum:z.number(),taken:z.boolean(),back:z.number().default(0)})),
+ returns:z.array(returned).default([]),can_return:z.boolean().default(false),
  events:z.array(z.object({id:z.uuid(),at:z.string(),kind:z.string(),detail:z.string().nullable(),by:z.string().nullable()}))})
 export type Order=z.infer<typeof order>
 export const quote=z.object({subtotal:z.number(),total:z.number(),discount:z.number().default(0),coupon_problem:z.string().nullish(),minimum:z.number().nullish(),lines:z.array(z.object({name:z.string(),price:z.number(),quantity:z.number(),sum:z.number()}))})

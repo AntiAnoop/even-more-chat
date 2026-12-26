@@ -1,5 +1,5 @@
 import {z} from 'zod'
-// Payments (078_dues.sql). Amounts are whole paise. Error codes besides the usual ones: PY001 bank reference already used, PY002 more than what is left, PY003 money is already recorded, SC001 the section is hidden.
+// Payments (078_dues.sql). Amounts are whole paise. Error codes besides the usual ones: PY001 bank reference already used, PY002 more than what is left or was paid, PY003 money is already recorded, SC001 the section is hidden.
 export const dueRow=z.object({id:z.uuid(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),kind:z.enum(['collect','refund']),of_due:z.uuid().nullable(),deal:z.uuid().nullable(),
  // The order it pays for (095_order_payments.sql). Its amount is always the total of the order.
  order:z.uuid().nullish(),for:z.string().nullable(),title:z.string(),amount:z.number(),paid:z.number(),refunds:z.number(),

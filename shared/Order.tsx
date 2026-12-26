@@ -4,13 +4,14 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import Icon from './Icon'
 import OrderPay from './OrderPay'
+import Returns from './Returns'
 import {requestId} from './crm'
 import {couponProblems} from './coupon'
 import {useAction,useLoad} from './data'
 import {useUnsaved} from './leave'
 import {picture} from './marketing'
 import {fill,say,sayAs,when} from './say'
-import {goodSite,money,moveWords,order,orderStates,paidWords,paiseOf,products,quote,stateTone,typed,type Order,type Product} from './shop'
+import {returnSteps,goodSite,money,moveWords,order,orderStates,paidWords,paiseOf,products,quote,stateTone,typed,type Order,type Product} from './shop'
 import {Body,Card,Field,Heading,IconTap,Muted,Notice,Pill,Row,Search,Switch,Tap,color} from './ui'
 
 export type Shop={client:SupabaseClient,workspace:string}
@@ -101,7 +102,7 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  <Row><Tap tone="primary" label={start?'Save changes':'Add order'} disabled={busy||!total||!!total.coupon_problem||stale} press={()=>void save()}/><Tap label="Cancel" hint="Cancel this order form" disabled={busy} press={close}/></Row></View>
 }
 const eventWords:Record<string,string>={made:'Order added',edited:'Items changed',delivery:'Delivery details changed'}
-const eventText=(e:Order['events'][number])=>{const s=e.kind==='state'?orderStates.find(x=>x[0]===e.detail):undefined;return s?sayAs(s[1],s[2]):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
+const eventText=(e:Order['events'][number])=>{const s=e.kind==='state'?orderStates.find(x=>x[0]===e.detail):undefined;return e.kind==='return'?say(returnSteps.find(x=>x[0]===e.detail)?.[1]??'Return closed'):s?sayAs(s[1],s[2]):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
 // Everything about one order. `writer` shows the buttons.
 // first: something to say about it when it opens.
 export function OrderView({client,workspace,id,writer,denied,changed,first='',thread}:Shop & {thread?:string,id:string,writer:boolean,denied:()=>void,changed:()=>void,first?:string}){
@@ -126,10 +127,11 @@ export function OrderView({client,workspace,id,writer,denied,changed,first='',th
  {o.lines.map(l=><View key={l.id} style={{flexDirection:'row',gap:12}}><View style={{flex:1,minWidth:0}}><Body raw>{l.name}</Body><Muted raw>{`${l.quantity} × ${money(l.price)}`}</Muted></View><Body raw>{money(l.sum)}</Body></View>)}
  <View style={{gap:4,borderTopWidth:1,borderColor:color.line,paddingTop:12}}>{o.delivery>0&&line('Delivery charge',money(o.delivery))}{o.discount>0&&<Row between><Muted raw>{o.coupon?fill('Discount with *',o.coupon):say('Discount')}</Muted><Muted raw>{'− '+money(o.discount)}</Muted></Row>}<Row between><Body strong>Total</Body><Heading raw>{money(o.total)}</Heading></Row></View>
  {writer&&(asking?<View style={{gap:10}}><Body>{asking==='cancelled'?'Cancel this order? This cannot be undone.':'Mark this order as returned? This cannot be undone.'}</Body>{taken&&<Switch label="Put back in stock" on={restock} set={back} disabled={busy}/>}<Row><Tap tone="danger" label={moveWords[asking]} disabled={busy} press={()=>void move(asking)}/><Tap label="Go back" disabled={busy} press={()=>ask('')}/></Row></View>:
- (!!o.moves.length||o.state==='new')&&<Row>{o.moves.map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={moveWords[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
+ (!!o.moves.length||o.state==='new')&&<Row>{o.moves.filter(m=>m!=='returned'||!o.can_return).map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={moveWords[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
  {writer&&o.moves.includes('shipped')&&(!o.courier||!o.tracking)&&<Muted>Add the courier and the tracking link first if your automatic message has them. Without them it is not sent.</Muted>}
  {writer&&o.state==='new'&&<Muted>Confirming takes the items out of your stock.</Muted>}</Card>
  <OrderPay {...{client,workspace,denied,o,writer,thread}} locked={busy||item.loading} note={paid=>void run('mark_order_paid',{paid})} changed={()=>{item.reload();changed()}}/>
+ <Returns {...{client,workspace,denied,o,writer}} locked={busy||item.loading} changed={()=>{item.reload();changed()}}/>
  {editing==='delivery'?<Delivery o={o} busy={busy} close={()=>edit('')} save={async v=>{if((await run('save_delivery',v,'Somebody else changed this order. What you typed is still here. Check it and save again.')).done)edit('')}}/>:
  <Card><Row between><Heading>Delivery</Heading>{writer&&<Tap tone="quiet" label="Edit" hint="Edit delivery" disabled={busy} press={()=>edit('delivery')}/>}</Row>
  {!o.address&&!o.courier&&!o.tracking&&!o.note&&<Muted>No address, courier or tracking link yet.</Muted>}

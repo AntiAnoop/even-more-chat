@@ -166,4 +166,6 @@ C4 coupon codes · PR 96, migration 094. A code is part of an offer. The databas
 
 C4 UPI for orders · PR 97, migration 095. One payment for each order, always its total. Practice only.
 
-C4 order messages · Migration 096. Ready messages for each order step, the courier name, and a coupon in cart reminders that is checked again before each message.
+C4 order messages · PR 98, migration 096. Ready messages for each order step, the courier name, and a coupon in cart reminders that is checked again before each message.
+
+C4 returns · Migration 097. Asked, approved, picked up, received, then refunded or exchanged. Stock goes back once, and a refund is never more than what was paid.
