@@ -110,7 +110,7 @@ test('orders add up, move only sensibly and take stock once',async()=>{
  const mira=await lead('Mira Example'),a=await product('Hoodie',{code:'HD',price:99950,stock:3}),b=await product('Badge',{price:5000}),hidden=await product('Secret',{shown:false})
  const quote=(items:unknown,delivery=0,discount=0,who=agent)=>call<{subtotal:number,total:number,lines:unknown[]}>(who,'price_order($1,null,$2,$3,$4)',[w,JSON.stringify(items),delivery,discount])
  const items=[{product:a,quantity:2},{product:b,quantity:3}];assert.deepEqual(await quote(items,4900,1000),{lines:[{name:'Hoodie',price:99950,quantity:2,sum:199900},{name:'Badge',price:5000,quantity:3,sum:15000}],subtotal:214900,total:218800})
- for(const bad of [[],{},[{product:a}],[{product:a,quantity:0}],[{product:a,quantity:1000}],[{product:a,quantity:1.5}],[{product:a,quantity:'2'}],Array(51).fill({product:a,quantity:1})])await assert.rejects(quote(bad),invalid,JSON.stringify(bad).slice(0,40))
+ for(const bad of [[],{},[{product:a}],[{product:a,quantity:0}],[{product:a,quantity:100000}],[{product:a,quantity:1.5}],[{product:a,quantity:'2'}],Array(51).fill({product:a,quantity:1})])await assert.rejects(quote(bad),invalid,JSON.stringify(bad).slice(0,40))
  for(const [d,off] of [[-1,0],[0,-1],[0,214901],[1000000001,0]])await assert.rejects(quote(items,d,off),invalid)
  await assert.rejects(quote([{product:hidden,quantity:1}]),stale);await assert.rejects(quote(items,0,0,analyst),denied)
  const dear=await product('Dear',{price:1000000000});await assert.rejects(quote([{product:dear,quantity:999}]),invalid)

@@ -104,3 +104,5 @@ Migration 111 · Only owners and managers change vehicles and prices. Everyone o
 Migration 112 · Only owners and managers change tables and dishes. Everyone on the team sees how many tables are free, but names only of leads they may see. The food report counts only orders of leads the person may see. Table bookings are exported and erased with the lead.
 
 Migration 113 · Applications keep only ticks, states and the number a company gave. No document is stored, and the form and the message tell people not to share Aadhaar, PAN or account numbers; the app does not block them. Agents see only applications and policies of leads they may see. Both are exported and erased with the lead. Only owners and managers change plans.
+
+Migration 114 · An agent sees a dealer company only through contacts they may see, or when it has none yet. Hidden contacts are shown as a number, and their orders and dues are not in the agent's sums. Sent goods are locked with the order, so two people cannot send more than was ordered. An order with sent goods cannot be cancelled.

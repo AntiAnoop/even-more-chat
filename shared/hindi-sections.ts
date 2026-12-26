@@ -28,7 +28,7 @@ export const sections:Record<string,string>={
  'Venue':'इवेंट की जगह','Decorator':'डेकोरेटर','Wedding caterer':'शादी के कैटरर','Wedding photographer':'शादी के फ़ोटोग्राफ़र',
  'Ticketed events':'टिकट वाले इवेंट','Packages':'पैकेज','Wholesale and manufacturing':'थोक और निर्माण',
  'Distributor':'डिस्ट्रीब्यूटर','Wholesaler':'थोक विक्रेता','Manufacturer':'निर्माता','Exporter':'निर्यातक',
- 'Dealer prices':'डीलर के दाम','Start blank':'खाली शुरू करें','Property enquiry menu':'प्रॉपर्टी पूछताछ मेन्यू','Shop menu':'दुकान मेन्यू',
+ 'Start blank':'खाली शुरू करें','Property enquiry menu':'प्रॉपर्टी पूछताछ मेन्यू','Shop menu':'दुकान मेन्यू',
  'Clinic menu':'क्लिनिक मेन्यू','Simple welcome menu':'सरल स्वागत संदेश','Site visit reminder':'साइट विज़िट की याद','Brochure follow-up':'ब्रोशर के बाद फ़ॉलो-अप',
  'Document reminder':'दस्तावेज़ की याद','Counselling reminder':'काउंसलिंग की याद','Coupon offer':'कूपन ऑफ़र','Follow-up visit reminder':'दोबारा विज़िट की याद',
  'Quote follow-up':'कोटेशन के बाद फ़ॉलो-अप','More examples':'और उदाहरण','Sections':'सेक्शन','Add, rename, reorder or hide':'जोड़ें, नाम बदलें, क्रम बदलें या छिपाएँ',

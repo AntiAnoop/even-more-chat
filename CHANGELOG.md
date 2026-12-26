@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Wholesale: packs, smallest orders and price by quantity, dealer companies with several contacts, an order made from an accepted quote, goods sent in parts, and sales and overdue money by dealer and area.
 - Insurance and loans: plans by partner company, applications with a paper checklist and the answer of each company, policies with number and premium, reminders 30, 15 and 7 days before they end, and renewals due by month and value.
 - Restaurants: a menu with veg marks sent as one message, food orders for delivery or pick-up in kitchen words, table bookings by size and time without double booking, and a report of top dishes and busy hours.
 - Vehicles with the on-road price in parts, test drives and service times without double booking, pick-up and drop, quotes that start from a vehicle, and a test drive to sale report.

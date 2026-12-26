@@ -5,6 +5,7 @@ import {z} from 'zod'
 import Icon from './Icon'
 import OrderPay from './OrderPay'
 import {useLayout} from './layout'
+import SendGoods from './SendGoods'
 import {foodMarks,kitchenMoves,stateWord} from './table'
 import Returns from './Returns'
 import {requestId} from './crm'
@@ -30,7 +31,7 @@ export function Photo({client,fn,args,of,label,size}:{client:SupabaseClient,fn:s
 export function ProductLine({client,workspace,p,children}:Shop & {p:Product,children?:React.ReactNode}){
  return <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>
  {p.photo?<Photo client={client} fn="product_photo" args={{workspace,product:p.id}} of={p.photo} size={52} label={fill('Picture of *',p.name)}/>:<View aria-hidden style={{width:52,height:52,borderRadius:8,backgroundColor:color.soft,alignItems:'center',justifyContent:'center'}}><Icon name="bag" tint={color.muted}/></View>}
- <View style={{flex:1,minWidth:0,gap:2}}><Body strong raw>{p.name}</Body><Muted raw>{[p.sale===null?money(p.price):fill('* instead of *',money(p.sale),money(p.price)),p.code,p.choices?fill(p.choices===1?'* choice':'* choices',String(p.choices)):''].filter(Boolean).join(' · ')}</Muted>
+ <View style={{flex:1,minWidth:0,gap:2}}><Body strong raw>{p.name}</Body><Muted raw>{[p.sale===null?money(p.price):fill('* instead of *',money(p.sale),money(p.price)),p.code,p.choices?fill(p.choices===1?'* choice':'* choices',String(p.choices)):''].filter(Boolean).join(' · ')}</Muted>{(!!p.pack||!!p.minimum||!!p.tiers.length)&&<Muted raw>{[p.pack,p.minimum&&fill('Smallest order: *',String(p.minimum)),...p.tiers.map(t=>fill('From *: *',String(t.from),money(t.price)))].filter(Boolean).join(' · ')}</Muted>}
  {(p.stock!==null||!p.shown||!!p.food)&&<Row>{foodMarks.filter(m=>m[0]===p.food).map(([id,label,tone])=><Pill key={id} tone={tone} label={label}/>)}{p.stock!==null&&<Pill tone={p.stock===0?'bad':p.stock<=5?'warn':'good'} label={stockText(p)}/>}{!p.shown&&<Pill tone="warn" label="Hidden"/>}</Row>}</View>{children}</View>
 }
 // Waits until the person stops typing.
@@ -52,8 +53,8 @@ export function ProductPicker({client,workspace,word,choose,disabled=false,whole
  {list.data.slice(0,20).map(p=><ProductLine key={p.id} client={client} workspace={workspace} p={p}><Tap label={word} hint={word+' '+p.name} disabled={disabled} press={()=>p.choices&&!whole?look(p):choose(p)}/></ProductLine>)}
  {list.data.length>20&&<Muted>There are more. Search to find the others.</Muted>}</>}</>
 }
-type Pick={key:string,line?:string,product?:string,name:string,price:number,quantity:string}
-const count=(q:string)=>/^[1-9]\d{0,2}$/.test(q.trim())?Number(q):0
+type Pick={key:string,line?:string,product?:string,name:string,price:number,quantity:string,least?:number|null}
+const count=(q:string)=>/^[1-9]\d{0,4}$/.test(q.trim())?Number(q):0
 // A new order, or changes to one that is not confirmed yet. The server adds it up; this page only shows the sum.
 // look: loads the order again, because somebody may have changed it. latest: starts over from what is saved now.
 export function OrderForm({client,workspace,lead,name,start,close,saved,denied,look,latest}:Shop & {lead:string,name:string,start?:Order,close:()=>void,saved:(id:string,told?:string)=>void,denied:()=>void,look?:()=>void,latest?:()=>void}){
@@ -77,7 +78,7 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  useEffect(()=>{if(stale&&tried.current===JSON.stringify([start!.lines.map(l=>[l.name,l.quantity]),start!.delivery,start!.coupon?0:start!.discount,start!.address,start!.note,start!.coupon??'',start!.pickup]))saved(start!.id)},[stale])
  const choose=(p:Product)=>{
    const at=items.findIndex(i=>i.product===p.id)
-   set(at<0?[...items,{key:p.id,product:p.id,name:p.name,price:p.sale??p.price,quantity:'1'}]:items.map((i,n)=>n===at?{...i,quantity:String(Math.min(999,count(i.quantity)+1))}:i));add(false)
+   set(at<0?[...items,{key:p.id,product:p.id,name:p.name,price:p.sale??p.price,quantity:String(p.minimum??1),least:p.minimum}]:items.map((i,n)=>n===at?{...i,quantity:String(Math.min(99999,count(i.quantity)+1))}:i));add(false)
  }
  const save=async()=>{
    if(!total||total.coupon_problem)return
@@ -88,12 +89,13 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  }
  return <View style={{gap:12}}><Muted>{fill('For *',name)}</Muted>
  {items.map((i,n)=><View key={i.key} style={{flexDirection:'row',gap:10,alignItems:'center'}}><View style={{flex:1,minWidth:0}}><Body strong raw>{i.name}</Body><Muted raw>{money(i.price)}</Muted></View>
- <View style={{width:76}}><Field bare label={fill('How many *',i.name)} keyboardType="numeric" maxLength={3} editable={!busy} value={i.quantity} onChangeText={quantity=>set(items.map((x,m)=>m===n?{...x,quantity}:x))} style={{textAlign:'center'}}/></View>
+ <View style={{width:76}}><Field bare label={fill('How many *',i.name)} keyboardType="numeric" maxLength={5} editable={!busy} value={i.quantity} onChangeText={quantity=>set(items.map((x,m)=>m===n?{...x,quantity}:x))} style={{textAlign:'center'}}/></View>
  <IconTap icon="close" label={'Take out '+i.name} tint={color.muted} disabled={busy} press={()=>set(items.filter((_,m)=>m!==n))}/></View>)}
+ {items.filter(i=>i.least&&count(i.quantity)&&count(i.quantity)<i.least).map(i=><Notice tone="warn" key={i.key}>{fill('* is below the smallest order of *. You can still save.',i.name,String(i.least))}</Notice>)}
  {adding&&items.length<50?<View style={{gap:12}}><ProductPicker client={client} workspace={workspace} word="Add" disabled={busy} choose={choose}/></View>:items.length<50&&<Row><Tap label={food?'Add a dish':'Add a product'} disabled={busy} press={()=>add(true)}/></Row>}
  {!!items.length&&<>
  {food&&<><Body strong>How does the guest get it?</Body><Row><Tap label="Deliver it" selected={!pickup} disabled={busy} press={()=>fetch(false)}/><Tap label="Guest picks it up" selected={pickup} disabled={busy} press={()=>{fetch(true);deliver('');place('')}}/></Row></>}
- {items.some(i=>!count(i.quantity))&&<Muted>Write how many, from 1 to 999.</Muted>}
+ {items.some(i=>!count(i.quantity))&&<Muted>Write how many, from 1 to 99999.</Muted>}
  <View style={{flexDirection:'row',gap:12}}><View style={{flex:1}}><Field label="Delivery charge" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy&&!(food&&pickup)} value={send} onChangeText={deliver}/></View><View style={{flex:1}}><Field label="Discount" placeholder="₹0" keyboardType="decimal-pad" maxLength={16} editable={!busy&&!coupon} value={coupon?typed(total?.discount||null):less} onChangeText={reduce}/></View></View>
  {(!!live.data?.length||!!start?.coupon||!!coupon)&&<><Field label="Coupon code (optional)" autoCapitalize="characters" maxLength={20} editable={!busy} value={code} onChangeText={use}/>
  {coupon?<>{!!total?.coupon_problem?<Notice>{total.coupon_problem==='minimum'?fill('This code needs an order of * or more.',money(total.minimum??0)):couponProblems[total.coupon_problem]??'This code has ended.'}</Notice>:<Muted>The code sets the discount.</Muted>}</>:<Row>{live.data?.slice(0,6).map(c=><Tap raw key={c} label={c} hint={fill('Use code *',c)} disabled={busy} press={()=>use(c)}/>)}</Row>}</>}
@@ -104,12 +106,12 @@ export function OrderForm({client,workspace,lead,name,start,close,saved,denied,l
  {stale?<><Notice>Somebody else changed this order, so your changes cannot be saved.</Notice><Row><Tap tone="primary" label="Show the latest version" press={latest!}/></Row></>:!!problem&&<Notice>{problem}</Notice>}
  <Row><Tap tone="primary" label={start?'Save changes':'Add order'} disabled={busy||!total||!!total.coupon_problem||stale} press={()=>void save()}/><Tap label="Cancel" hint="Cancel this order form" disabled={busy} press={close}/></Row></View>
 }
-const eventWords:Record<string,string>={made:'Order added',edited:'Items changed',delivery:'Delivery details changed'}
-const eventText=(e:Order['events'][number],food:boolean,pickup:boolean)=>{const s=e.kind==='state'&&e.detail?stateWord(e.detail,food,pickup):undefined;return e.kind==='return'?say(returnSteps.find(x=>x[0]===e.detail)?.[1]??'Return closed'):s?sayAs(...s):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
+const eventWords:Record<string,string>={made:'Order added',edited:'Items changed',delivery:'Delivery details changed',part:'Goods sent',unpart:'Goods taken back from the list'}
+const eventText=(e:Order['events'][number],food:boolean,pickup:boolean)=>{const s=e.kind==='state'&&e.detail?stateWord(e.detail,food,pickup):undefined;return (e.kind==='part'||e.kind==='unpart')&&e.detail?say(eventWords[e.kind])+': '+e.detail:e.kind==='return'?say(returnSteps.find(x=>x[0]===e.detail)?.[1]??'Return closed'):s?sayAs(...s):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
 // Everything about one order. `writer` shows the buttons.
 // first: something to say about it when it opens.
 export function OrderView({client,workspace,id,writer,denied,changed,first='',thread}:Shop & {thread?:string,id:string,writer:boolean,denied:()=>void,changed:()=>void,first?:string}){
- const {food}=useLayout(),{busy,problem,act}=useAction(denied),[note,tell]=useState(first),[round,again]=useState(0),[asking,ask]=useState(''),[restock,back]=useState(true),[editing,edit]=useState<''|'items'|'delivery'>('')
+ const {food,trade}=useLayout(),{busy,problem,act}=useAction(denied),[note,tell]=useState(first),[round,again]=useState(0),[asking,ask]=useState(''),[restock,back]=useState(true),[editing,edit]=useState<''|'items'|'delivery'>('')
  const item=useLoad(async()=>order.parse((await client.rpc('get_order',{workspace,purchase:id}).throwOnError()).data),workspace+id,true),o=item.data
  const run=async(fn:string,args:Record<string,unknown>,meanwhile?:string)=>{
    let answer:unknown=null;tell('')
@@ -130,9 +132,10 @@ export function OrderView({client,workspace,id,writer,denied,changed,first='',th
  {o.lines.map(l=><View key={l.id} style={{flexDirection:'row',gap:12}}><View style={{flex:1,minWidth:0}}><Body raw>{l.name}</Body><Muted raw>{`${l.quantity} × ${money(l.price)}`}</Muted></View><Body raw>{money(l.sum)}</Body></View>)}
  <View style={{gap:4,borderTopWidth:1,borderColor:color.line,paddingTop:12}}>{o.delivery>0&&line('Delivery charge',money(o.delivery))}{o.discount>0&&<Row between><Muted raw>{o.coupon?fill('Discount with *',o.coupon):say('Discount')}</Muted><Muted raw>{'− '+money(o.discount)}</Muted></Row>}<Row between><Body strong>Total</Body><Heading raw>{money(o.total)}</Heading></Row></View>
  {writer&&(asking?<View style={{gap:10}}><Body>{asking==='cancelled'?'Cancel this order? This cannot be undone.':'Mark this order as returned? This cannot be undone.'}</Body>{taken&&<Switch label="Put back in stock" on={restock} set={back} disabled={busy}/>}<Row><Tap tone="danger" label={moveWords[asking]} disabled={busy} press={()=>void move(asking)}/><Tap label="Go back" disabled={busy} press={()=>ask('')}/></Row></View>:
- (!!o.moves.length||o.state==='new')&&<Row>{o.moves.filter(m=>m!=='returned'||!o.can_return).map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={words[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
+ (!!o.moves.length||o.state==='new')&&<Row>{o.moves.filter(m=>(m!=='returned'||!o.can_return)&&!(trade&&(m==='shipped'||m==='delivered'&&o.state!=='shipped'))).map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={words[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
  {writer&&!food&&o.moves.includes('shipped')&&(!o.courier||!o.tracking)&&<Muted>Add the courier and the tracking link first if your automatic message has them. Without them it is not sent.</Muted>}
  {writer&&o.state==='new'&&<Muted>{food?'Accepting takes counted dishes out of your stock.':'Confirming takes the items out of your stock.'}</Muted>}</Card>
+ {(trade||!!o.parts.length)&&<SendGoods o={o} writer={writer} busy={busy||item.loading} run={(fn,args)=>run(fn,args,'This order just changed. Check it and try again.')}/>}
  <OrderPay {...{client,workspace,denied,o,writer,thread}} locked={busy||item.loading} note={paid=>void run('mark_order_paid',{paid})} changed={()=>{item.reload();changed()}}/>
  <Returns {...{client,workspace,denied,o,writer}} locked={busy||item.loading} changed={()=>{item.reload();changed()}}/>
  {editing==='delivery'?<Delivery o={o} busy={busy} close={()=>edit('')} save={async v=>{if((await run('save_delivery',v,'Somebody else changed this order. What you typed is still here. Check it and save again.')).done)edit('')}}/>:

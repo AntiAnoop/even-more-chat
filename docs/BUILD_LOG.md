@@ -200,4 +200,6 @@ C6 vehicles · PR 112, migration 111. A model says how many cars it has for test
 
 C6 food · PR 113, migration 112. The menu and food orders are the products and orders of the shop, with a veg mark, pick-up and kitchen words, so UPI, stock, coupons and automations work as they did. Tables are counted by size: the fullest half hour decides how many are free, as for test cars.
 
-C6 finance · Migration 113. Policies are the memberships of 104 with a company, a policy number and their own price, so renewals, UPI and automations are shared. Reminders now also come 30 and 15 days before the end, for gyms too. New are applications that go to several companies, with a paper checklist.
+C6 finance · PR 114, migration 113. Policies are the memberships of 104 with a company, a policy number and their own price, so renewals, UPI and automations are shared. Reminders now also come 30 and 15 days before the end, for gyms too. New are applications that go to several companies, with a paper checklist.
+
+C6 wholesale · Migration 114. Products get a pack, a smallest order and up to five prices by quantity, worked out in `order_items`. An accepted quote becomes one order at the quoted price. An order can leave in parts; the last part ships it. New are dealer companies with several contacts, and sales and overdue money by dealer and area.

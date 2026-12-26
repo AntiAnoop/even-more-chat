@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {dueRow} from './due.ts'
+import {tier} from './trade.ts'
 // The states of an order, in the order they usually happen: id, word, and its own key for sayAs, because some words are also example stage names.
 export const orderStates:[string,string,string][]=[['new','New','New order state'],['confirmed','Confirmed','Confirmed order state'],['packed','Packed','Packed order state'],['shipped','Shipped','Shipped order state'],['delivered','Delivered','Delivered order state'],['cancelled','Cancelled','Cancelled order state'],['returned','Returned','Returned order state']]
 export const stateTone=(state:string)=>state==='cancelled'||state==='returned'?'bad' as const:state==='delivered'?'good' as const:'warn' as const
@@ -42,7 +43,7 @@ export function guessColumns(headers:string[]){
 
 export const products=z.array(z.object({id:z.uuid(),version:z.number(),name:z.string(),code:z.string().nullable(),description:z.string(),price:z.number(),sale:z.number().nullable(),stock:z.number().nullable(),link:z.string().nullable(),shown:z.boolean(),photo:z.uuid().nullable(),
  // How many sizes and colours it has. One of them has a size, a colour or both (093_choices.sql).
- food:z.string().nullish(),choices:z.number().default(0),size:z.string().nullish(),colour:z.string().nullish()}))
+ food:z.string().nullish(),pack:z.string().nullish(),minimum:z.number().nullish(),tiers:z.array(tier).default([]),choices:z.number().default(0),size:z.string().nullish(),colour:z.string().nullish()}))
 export type Product=z.infer<typeof products>[number]
 export type Choice={id?:string,version?:number,size:string|null,colour:string|null,stock:string,price:string,code:string}
 export const mostChoices=60
@@ -69,8 +70,8 @@ export const returnReasons:[string,string][]=[['size','Wrong size or fit'],['dam
 export const returnSteps:[string,string][]=[['return_asked','Return asked'],['return_approved','Return approved'],['return_picked','Return picked up'],['return_received','Return received'],['return_refunded','Return refunded'],['return_exchanged','Return exchanged'],['return_refused','Return refused']]
 export const returnWord=(r:{kind:string,state:string})=>r.state==='closed'?'Return closed':returnSteps.find(s=>s[0]==='return_'+(r.state==='done'?r.kind==='refund'?'refunded':'exchanged':r.state))![1]
 export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),delivery:z.number(),discount:z.number(),coupon:z.string().nullish(),due:dueRow.nullish(),can_ask:z.boolean().default(false),subtotal:z.number(),total:z.number(),address:z.string(),pickup:z.boolean().default(false),note:z.string(),courier:z.string(),tracking:z.string().nullable(),external:z.string().nullable(),created_at:z.string(),moves:z.array(z.string()),
- lines:z.array(z.object({id:z.uuid(),product_id:z.uuid().nullable(),name:z.string(),code:z.string().nullable(),price:z.number(),quantity:z.number(),sum:z.number(),taken:z.boolean(),back:z.number().default(0)})),
- returns:z.array(returned).default([]),can_return:z.boolean().default(false),
+ lines:z.array(z.object({id:z.uuid(),product_id:z.uuid().nullable(),name:z.string(),code:z.string().nullable(),price:z.number(),quantity:z.number(),sum:z.number(),taken:z.boolean(),sent:z.number().default(0),back:z.number().default(0)})),
+ parts:z.array(z.object({id:z.uuid(),n:z.number(),goods:z.string(),carrier:z.string().nullable(),reference:z.string().nullable(),left_on:z.string(),undone:z.boolean()})).default([]),returns:z.array(returned).default([]),can_return:z.boolean().default(false),
  events:z.array(z.object({id:z.uuid(),at:z.string(),kind:z.string(),detail:z.string().nullable(),by:z.string().nullable()}))})
 export type Order=z.infer<typeof order>
 export const quote=z.object({subtotal:z.number(),total:z.number(),discount:z.number().default(0),coupon_problem:z.string().nullish(),minimum:z.number().nullish(),lines:z.array(z.object({name:z.string(),price:z.number(),quantity:z.number(),sum:z.number()}))})
