@@ -14,7 +14,7 @@ import {useLayout} from './layout'
 import {anyRecipes} from './packs'
 import {staff,type Member} from './Team'
 import {applicationEvents} from './application'
-import {adForms,endings,fresh,hourName,weekdays,problems,reasons,recipes,shopRecipes,stepId,stepNames,trial,callRecipes,applicationRecipes,ownRecipes,paymentRecipes,visitRecipes,workflows,type AdForm,type Graph,type Step} from './automation'
+import {adForms,endings,fresh,hourName,weekdays,problems,reasons,recipes,shopRecipes,stepId,stepNames,trial,callRecipes,appointmentRecipes,applicationRecipes,ownRecipes,paymentRecipes,visitRecipes,workflows,type AdForm,type Graph,type Step} from './automation'
 import {templates as templateList,type Template} from './marketing'
 import type {Place} from './TemplateHeader'
 import {Body,Card,Empty,Field,Heading,IconTap,Muted,Notice,Pill,Row,Tap,color} from './ui'
@@ -29,7 +29,7 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
    const [w,t,config,team,f]=await Promise.all([client.rpc('list_workflows',{workspace}).throwOnError(),client.rpc('list_templates',{workspace}).throwOnError(),loadConfig(client,workspace),role==='owner'?client.rpc('member_scopes',{workspace}).throwOnError():null,client.rpc('ad_form_names',{workspace}).throwOnError()])
    return {workflows:workflows.parse(w.data),templates:templateList.parse(t.data).filter(x=>x.state==='approved'),config,forms:adForms.parse(f.data),agents:team?staff.parse(team.data):null}
  },workspace+role)
- const {pack,on,own,calls}=useLayout(),mine=own.filter(s=>s.shown)
+ const {pack,on,own,calls,care}=useLayout(),mine=own.filter(s=>s.shown)
  const send=async(fn:string,args:Record<string,unknown>)=>{
    const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()})
    list.reload();return done
@@ -41,12 +41,12 @@ export default function Automations({client,workspace,role,denied,full}:Scope & 
  if(editing)return <Editor full={full} scope={{client,workspace}} key={editing.id} start={editing} config={config} templates={list.data.templates} forms={list.data.forms} agents={list.data.agents} busy={busy} problem={problem} close={()=>edit(null)}
    save={async(title,graph)=>{if(await send('save_workflow',{workflow:editing.id,expected:editing.version,title,graph}))edit(null)}}
    test={async(graph,answers,sample)=>{let result:z.infer<typeof trial>|null=null;await act(async()=>{result=trial.parse((await client.rpc('simulate_workflow',{workspace,graph,stage:config.stages[0]?.id??null,tags:[],hour:new Date().getHours(),answers,sample_details:sample}).throwOnError()).data)});return result}}/>
- const every={...recipes,...shopRecipes,...visitRecipes,...callRecipes,...paymentRecipes,...applicationRecipes,...ownRecipes}
+ const every={...recipes,...shopRecipes,...visitRecipes,...callRecipes,...appointmentRecipes,...paymentRecipes,...applicationRecipes,...ownRecipes}
  const open=(name:string,graph:Graph)=>edit({id:requestId(),version:null,name,graph})
  return <><Row><Tap label="New automation" tone="primary" press={()=>open('',{trigger:{type:'inbound',keyword:''},steps:[]})}/></Row>
  <Muted>When a person replies, the bot stops in that conversation. Messages are simulated.</Muted>
  {!!problem&&<Told>{problem}</Told>}
- <Card><Heading>Start from an example</Heading><Examples all={Object.keys(every).filter(k=>(on('visits')||!(k in visitRecipes)&&!(k in callRecipes))&&(on('payments')||!(k in paymentRecipes))&&(on('applications')||!(k in applicationRecipes))&&(mine.length>0||!(k in ownRecipes)))} mine={pack?[...pack.recipes,...anyRecipes,...on('orders')?Object.keys(shopRecipes):[],...on('visits')?Object.keys(calls?{...callRecipes,...visitRecipes}:visitRecipes):[],...on('payments')?Object.keys(paymentRecipes):[],...on('applications')?Object.keys(applicationRecipes):[],...mine.length?Object.keys(ownRecipes):[]]:[]} press={label=>{const {name,graph}=every[label];open(name,graph.trigger.type==='own'?{...graph,trigger:{type:'own',section:mine[0]?.id}}:graph)}}/></Card>
+ <Card><Heading>Start from an example</Heading><Examples all={Object.keys(every).filter(k=>(on('visits')||!(k in visitRecipes)&&!(k in callRecipes))&&(on('visits')&&on('people')||!(k in appointmentRecipes))&&(on('payments')||!(k in paymentRecipes))&&(on('applications')||!(k in applicationRecipes))&&(mine.length>0||!(k in ownRecipes)))} mine={pack?[...pack.recipes,...anyRecipes,...on('orders')?Object.keys(shopRecipes):[],...on('visits')?Object.keys(care?appointmentRecipes:calls?{...callRecipes,...visitRecipes}:visitRecipes):[],...on('payments')?Object.keys(paymentRecipes):[],...on('applications')?Object.keys(applicationRecipes):[],...mine.length?Object.keys(ownRecipes):[]]:[]} press={label=>{const {name,graph}=every[label];open(name,graph.trigger.type==='own'?{...graph,trigger:{type:'own',section:mine[0]?.id}}:graph)}}/></Card>
  {!list.data.workflows.length&&<Empty icon="bot" title="No automations yet"/>}
  {list.data.workflows.map(w=><Card key={w.id}><Row between><Heading raw>{w.name}</Heading><Pill tone={w.enabled?'good':'warn'} label={w.enabled?'On':w.published?'Off':'Draft'}/></Row>
  {w.changed&&<Muted>You have changes that are not published yet.</Muted>}

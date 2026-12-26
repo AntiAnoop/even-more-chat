@@ -31,6 +31,7 @@ export default function People({client,workspace,role,denied,category}:Session &
   {!!p.details.skill&&<Body raw>{p.details.skill}</Body>}{!!p.details.languages&&<Muted raw>{fill('Speaks: *',p.details.languages)}</Muted>}{!!p.details.about&&<Muted raw>{p.details.about}</Muted>}
   {p.hours.length?timingsOf(p.hours).map(t=><Body key={timing(t)} raw>{timing(t)}</Body>):<Muted>No timings yet</Muted>}
   {off&&<Muted raw>{fill('Away: *',leave(off))}</Muted>}{next.slice(0,3).map(a=><Muted key={a.first+a.last} raw>{fill('Away: *',leave(a))}</Muted>)}
+  {!!p.clashes&&<Notice tone="warn">{fill('Appointments that need another time: *',String(p.clashes))}</Notice>}
   {!!does.length&&<Muted raw>{fill('Services: *',does.join(', '))}</Muted>}
   {boss&&<Row><Tap label="Edit" hint={fill('Edit person *',p.name)} press={()=>go({person:p})}/></Row>}</Card>})}</>
 }
@@ -42,7 +43,7 @@ function EditPerson({client,workspace,denied,clinic,services,today,start,close,d
  const put=(k:keyof typeof f)=>(v:string)=>set({...f,[k]:v}),fresh:Timing={days:[...days].sort(),opens,closes,place:place.trim()},over=clash(all,fresh),last=to.trim()||from.trim(),goodLeave=goodDate(from.trim())&&goodDate(last)&&last>=from.trim()&&last>=today
  useUnsaved(JSON.stringify({f,all,away,does})!==JSON.stringify(first)||days.length>0||!!from)
  const save=async()=>{if(await act(async()=>{await client.rpc('save_person',{workspace,specialist:id.current,expected:start?.version??null,called:f.name.trim(),facts:{skill:f.skill,languages:f.languages,about:f.about},hours:hoursOf(all),away,does}).throwOnError()}))done()}
- const remove=async()=>{if(start&&await act(async()=>{await client.rpc('remove_person',{workspace,specialist:start.id,expected:start.version}).throwOnError()}))done()}
+ const remove=async()=>{if(start&&await act(async()=>{await client.rpc('remove_person',{workspace,specialist:start.id,expected:start.version}).throwOnError()},{planned:'Move or cancel the planned appointments of this person first.'}))done()}
  return <><Card><Heading>{clinic?(start?'Edit doctor':'New doctor'):(start?'Edit staff member':'New staff member')}</Heading>
  <Field label="Name" placeholder={clinic?'For example Dr. Meera Shah':'For example Priya'} maxLength={80} editable={!busy} value={f.name} onChangeText={put('name')}/>
  <Field label={clinic?'Specialisation (optional)':'What they do (optional)'} placeholder={clinic?'Child specialist':'Hair and make-up'} maxLength={80} editable={!busy} value={f.skill} onChangeText={put('skill')}/>

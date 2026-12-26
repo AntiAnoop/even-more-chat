@@ -446,6 +446,15 @@ test('concurrent visits for different leads reserve one host only once',async t=
  assert.equal(results.filter(r=>r.code==='VS001').length,5)
  assert.equal(await db.one('select count(*)::int v from crm_fake.visit_times where tenant_id=$1',[w]),4)
 })
+test('one doctor gets one appointment at one time, also while leave is saved',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),doctor=randomUUID(),hours=JSON.stringify([1,2,3,4,5,6,7].map(day=>({day,opens:600,closes:660})))
+ await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['people','visits'].map(key=>({key,shown:true})))]);await db.call(owner,"save_calendar($1,array[1,2,3,4,5,6,7],600,1080,60,24,'Main clinic')",[w])
+ const save=(expected,away)=>db.call(owner,"save_person($1,$2,$3,'Dr. Rao','{}',$4,$5,'{}')",[w,doctor,expected,hours,JSON.stringify(away)]);await save(null,[])
+ const buyers=await Promise.all(Array.from({length:6},(_,i)=>lead(db,'Patient '+i,null,agent))),day=await db.one('select (crm_fake.today($1)+3)::text v',[w]),[{at}]=await db.call(owner,'free_appointments($1,$2,null,$3,$4,null)',[w,buyers[0],doctor,day])
+ const results=await together(7,i=>i===6?save(0,[{first:day,last:day}]):db.call(owner,"book_appointment($1,$2,$3,null,$4,$5,false,'')",[w,randomUUID(),buyers[i],doctor,at])),booked=wins(results.slice(0,6))
+ assert.ok(!results[6].code,JSON.stringify(results));assert.ok(booked<=1,JSON.stringify(results));assert.equal(results.slice(0,6).filter(r=>r.code==='VS001').length,6-booked,JSON.stringify(results))
+ assert.equal(await db.one('select count(*)::int v from crm_fake.visit_times where tenant_id=$1',[w]),booked*4);assert.equal((await db.call(owner,'list_people($1)',[w])).people[0].clashes,booked)
+})
 
 test('one open flat enquiry and one confirmation survive concurrent retries',async t=>{
  const db=await fresh(t),{ids:[unit]}=await flats(db,1)

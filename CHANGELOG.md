@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Appointments: free times from each person's timings, moving and cancelling, a message with place, map, fee and what to bring, and automatic reminders.
 - Clinics and salons: doctors or staff with weekly timings and leave, and services with fees.
 - A sales report by product and coupon, with refunds and return reasons.
 - Returns and exchanges with a reason, pick-up day, refund amount and refund date, and messages for each step.

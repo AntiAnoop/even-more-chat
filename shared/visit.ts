@@ -4,15 +4,17 @@ export const visitRow=z.object({id:z.uuid(),version:z.number(),lead_id:z.uuid(),
  // An address for owners and managers, otherwise a role word such as "agent" or "former member".
  host_name:z.string(),host_active:z.boolean(),starts:z.string(),ends:z.string(),note:z.string(),state:z.enum(['planned','done','missed','cancelled']),
  // A call has the lead's number, for those who may call.
- kind:z.enum(['visit','call']).default('visit'),phone:z.string().nullish()})
+ kind:z.enum(['visit','call','appointment']).default('visit'),phone:z.string().nullish(),
+ // An appointment (100_appointments.sql): the host is a doctor or staff member of person.ts.
+ service:z.string().nullish(),service_id:z.uuid().nullish(),fee:z.number().nullish(),again:z.boolean().default(false)})
 export type Visit=z.infer<typeof visitRow>
 export const visitList=z.object({time_zone:z.string(),visits:z.array(visitRow),waiting:z.array(visitRow)})
 // days: Monday is 1. opens and closes: minutes after midnight, in quarters. minutes: how long one visit takes.
-export const visitSetup=z.object({days:z.array(z.number()),opens:z.number(),closes:z.number(),minutes:z.number(),remind_hours:z.number(),time_zone:z.string(),usual_place:z.string().nullish()})
+export const visitSetup=z.object({days:z.array(z.number()),opens:z.number(),closes:z.number(),minutes:z.number(),remind_hours:z.number(),time_zone:z.string(),usual_place:z.string().nullish(),map_link:z.string().nullish()})
 export type VisitSetup=z.infer<typeof visitSetup>
 export const visitHosts=z.array(z.object({id:z.uuid(),name:z.string(),mine:z.boolean()}))
 export const visitSlots=z.array(z.string())
-export const freeTimes=z.array(z.object({at:z.string(),host:z.uuid()}))
+export const freeTimes=z.array(z.object({at:z.string(),host:z.uuid(),place:z.string().optional()}))
 export const lengths=[15,30,45,60,90,120,180,240]
 // id, word, and its own key for sayAs.
 export const visitStates:[Visit['state'],string,string][]=[['planned','Planned','Planned visit state'],['done','Done','Done visit state'],['missed','Did not come','Missed visit state'],['cancelled','Cancelled','Cancelled visit state']]

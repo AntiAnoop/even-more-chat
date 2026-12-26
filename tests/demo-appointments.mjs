@@ -1,0 +1,17 @@
+import {randomUUID} from 'node:crypto'
+import {withDemo} from './app.mjs'
+
+// A clinic: an appointment is booked from a lead, moved to another doctor and cancelled.
+await withDemo(async({demo,people,enter,shot})=>{
+ const {call,workspace:w,db}=demo,{version}=await call(people.owner,'workspace_setup($1)',[w]),consult=randomUUID(),teeth=randomUUID(),hours=JSON.stringify([1,2,3,4,5,6,7].map(day=>({day,opens:1020,closes:1200})))
+ await db.query("update public.tenants set category='clinic' where id=$1",[w]);await call(people.owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['visits','people','services'].map(key=>({key,shown:true})))])
+ await call(people.owner,"save_calendar($1,array[1,2,3,4,5,6,7],600,1080,30,24,'12 Sample Road, Pune')",[w]);await call(people.owner,"save_service($1,$2,null,'Consultation',50000,'{\"again_fee\":30000,\"minutes\":15}')",[w,consult]);await call(people.owner,"save_service($1,$2,null,'Teeth cleaning',150000,'{\"minutes\":45}')",[w,teeth])
+ for(const [name,does] of [['Dr. Meera Example',[consult]],['Dr. Rohan Example',[consult,teeth]]])await call(people.owner,"save_person($1,$2,null,$3,'{}',$4,'[]',$5)",[w,randomUUID(),name,hours,does])
+ const {page,click,fits}=await enter(people.owner,360),see=text=>page.getByText(text,{exact:true}).first().waitFor()
+ await click('Leads');await page.getByText('Mira Example',{exact:true}).first().click();await click('Book an appointment');await click('Choose service Teeth cleaning');await see('Fee: ₹1,500');await click('Choose service Consultation');await click('Follow-up visit');await see('Fee: ₹300')
+ await click('Appointment with Dr. Meera Example');await page.getByRole('button',{name:/^Visit day: /}).nth(1).click();const time=page.getByRole('button',{name:/^Visit time: 5:15/}).first();await time.waitFor();await time.click();await see('Dr. Meera Example · 12 Sample Road, Pune');await fits();await shot(page,'appointments-1-book');await click('Book appointment');await see('Consultation · Follow-up visit');await see('With: Dr. Meera Example');await fits();await shot(page,'appointments-2-lead')
+ await click('Move appointment');await click('Appointment with Dr. Rohan Example');await page.getByRole('button',{name:/^Visit time: /}).first().click();await click('Move appointment');await see('With: Dr. Rohan Example')
+ await click('Cancel appointment');await click('Yes, cancel it');await see('Cancelled')
+ if((await db.query("select count(*)::int n from crm_fake.visits where kind='appointment' and state='cancelled'")).rows[0].n!==1)throw Error('not cancelled once')
+ console.log('PASS an appointment is booked, moved to another doctor and cancelled')
+})

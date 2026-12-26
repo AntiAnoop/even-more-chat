@@ -207,7 +207,8 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      if(who==='Mira Example')await call(owner,'add_fees($1,$2,$3)',[workspace,id,JSON.stringify([['Application fee',100000,0],['Course fee 1 of 2',9000000,30],['Course fee 2 of 2',9000000,60]].map(([title,amount,ahead])=>({id:randomUUID(),title,amount,due_on:from(Number(ahead))})))])
    }
  }
- for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]]] as const){
+ // The list is in order of names, and Demo Academy stays the first: the tests and new visitors open that one.
+ for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]]] as const){
    const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
    for(const [i,[who,stage]] of leads.entries()){
      await call(owner,'capture_lead($1,$2,$3,$4,$5,null)',[w,randomUUID(),who,'+91981110000'+(i+1),'Website'])
@@ -240,6 +241,16 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
        const lead=await who(name),host=(await call<{id:string}[]>(owner,'visit_hosts($1,$2)',[w,lead]))[0].id,times=await call<(string|Date)[]>(owner,'visit_slots($1,$2,$3,$4,null)',[w,lead,host,addDays(dayIn('Asia/Kolkata'),days)])
        await call(owner,'book_visit($1,$2,$3,$4,$5,$6,$7,60,$8)',[w,randomUUID(),lead,at,place,host,new Date(times[n]).toISOString(),note])
      }
+   }
+   if(id==='clinic'){
+     // Two doctors with their own timings, and an appointment tomorrow or on the next working day.
+     const consult=randomUUID(),teeth=randomUUID(),meera=randomUUID(),every=[1,2,3,4,5,6]
+     await call(owner,'save_calendar($1,$2,600,1080,30,24,$3)',[w,every,'12 Sample Road, Pune']);await call(owner,"save_map($1,'https://example.com/clinic-map')",[w])
+     for(const [service,title,fee,facts] of [[consult,'Consultation',50000,{again_fee:30000,minutes:15,bring:'Old reports'}],[teeth,'Teeth cleaning',150000,{minutes:45}]] as const)await call(owner,'save_service($1,$2,null,$3,$4,$5)',[w,service,title,fee,JSON.stringify(facts)])
+     for(const [person,title,facts,hours,does] of [[meera,'Dr. Meera Example',{skill:'Child specialist',languages:'Hindi, English'},[[600,780],[1020,1200]],[consult]],[randomUUID(),'Dr. Rohan Example',{skill:'Dentist',languages:'Hindi, Marathi'},[[660,900]],[consult,teeth]]] as const)
+       await call(owner,"save_person($1,$2,null,$3,$4,$5,'[]',$6)",[w,person,title,JSON.stringify(facts),JSON.stringify(every.flatMap(day=>hours.map(([opens,closes])=>({day,opens,closes})))),does])
+     const lead=await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,'Sana Example'])
+     for(const ahead of [1,2]){const [,,slot]=await call<{at:string}[]>(owner,'free_appointments($1,$2,$3,$4,$5,null)',[w,lead,consult,meera,addDays(dayIn('Asia/Kolkata'),ahead)]);if(slot){await call(owner,"book_appointment($1,$2,$3,$4,$5,$6,false,'')",[w,randomUUID(),lead,consult,meera,slot.at]);break}}
    }
    if(id==='general'){
      // A section the owner built: one entry on each step.

@@ -5,8 +5,11 @@ import {useAction,useLoad,type Session} from './data'
 import {useBar} from './Shell'
 import {Body,Card,Heading,Muted,Notice,Row,Tap,Choice,Field} from './ui'
 import {addDays,dayIn,lengths,visitSetup,visitList,visitStates,weekday,type Visit,type VisitSetup} from './visit'
-import VisitTime,{dayWord,hostWord,whenWord,timeWord} from './VisitTime'
-import {say,sayAs,when} from './say'
+import {dayWord,hostWord,whenWord,timeWord} from './VisitTime'
+import {fill,say,sayAs,when} from './say'
+import {money} from './shop'
+import BookTime from './BookTime'
+import {useLayout} from './layout'
 import {useUnsaved} from './leave'
 
 type Scope={client:SupabaseClient,workspace:string,denied:()=>void}
@@ -19,28 +22,29 @@ export function VisitLine({item:v,zone,writer,changed,...scope}:Scope & {item:Vi
    }
  }
  const [,word,key]=visitStates.find(([s])=>s===v.state)!
- const call=v.kind==='call',started=Date.parse(v.starts)<=Date.now()
+ const call=v.kind==='call',care=v.kind==='appointment',started=Date.parse(v.starts)<=Date.now()
  return <Card>
  <Row between><Body strong raw>{v.lead_name}</Body><Body raw>{call&&v.state==='missed'?say('Nobody answered'):sayAs(word,key)}</Body></Row>
- <Body raw>{call?[say('Phone call'),v.phone].filter(Boolean).join(' · '):v.place}</Body>
+ <Body raw>{call?[say('Phone call'),v.phone].filter(Boolean).join(' · '):care&&v.service?v.service+(v.again?' · '+say('Follow-up visit'):''):v.place}</Body>
+ {care&&<Muted raw>{[v.service&&v.place,v.fee!=null&&fill('Fee: *',money(v.fee))].filter(Boolean).join(' · ')||v.place}</Muted>}
  <Body raw>{whenWord(zone,v.starts)+' – '+timeWord(zone,v.ends)}</Body>
- <Muted raw>{hostWord(v.host_name,v.mine)}</Muted>
+ {care?<Body raw>{fill('With: *',v.host_name)}</Body>:<Muted raw>{hostWord(v.host_name,v.mine)}</Muted>}
  {!v.host_active&&v.state==='planned'&&<Notice>Choose another person for this.</Notice>}
  {!!v.note&&<Muted raw>{v.note}</Muted>}
  {!!problem&&<Notice>{problem}</Notice>}
- {writer&&v.state!=='cancelled'&&(mode==='move'?<VisitTime {...scope} lead={v.lead_id} visit={v} close={()=>set('view')} done={()=>{set('view');changed()}}/>:
- mode==='cancel'?<><Notice>{call?'Cancel this call?':'Cancel this visit?'}</Notice><Row><Tap label={call?'Yes, cancel call':'Yes, cancel visit'} tone="danger" disabled={busy} press={()=>void finish('cancelled')}/><Tap label={call?'Keep call':'Keep visit'} disabled={busy} press={()=>set('view')}/></Row></>:
+ {writer&&v.state!=='cancelled'&&(mode==='move'?<BookTime {...scope} lead={v.lead_id} visit={v} close={()=>set('view')} done={()=>{set('view');changed()}}/>:
+ mode==='cancel'?<><Notice>{call?'Cancel this call?':care?'Cancel this appointment?':'Cancel this visit?'}</Notice><Row><Tap label={call?'Yes, cancel call':care?'Yes, cancel it':'Yes, cancel visit'} tone="danger" disabled={busy} press={()=>void finish('cancelled')}/><Tap label={call?'Keep call':care?'Keep it':'Keep visit'} disabled={busy} press={()=>set('view')}/></Row></>:
  <Row>
- {started&&v.state!=='done'&&<Tap label={call?'Mark call done':'Mark visited'} disabled={busy} press={()=>void finish('done')}/>}
- {started&&v.state!=='missed'&&<Tap label={call?'Nobody answered':'Mark missed'} disabled={busy} press={()=>void finish('missed')}/>}
- {v.state==='planned'&&<><Tap label={call?'Move call':'Move visit'} disabled={busy} press={()=>set('move')}/><Tap label={call?'Cancel call':'Cancel visit'} disabled={busy} press={()=>set('cancel')}/></>}
+ {started&&v.state!=='done'&&<Tap label={call?'Mark call done':care?'Mark as came':'Mark visited'} disabled={busy} press={()=>void finish('done')}/>}
+ {started&&v.state!=='missed'&&<Tap label={call?'Nobody answered':care?'Did not come':'Mark missed'} disabled={busy} press={()=>void finish('missed')}/>}
+ {v.state==='planned'&&<><Tap label={call?'Move call':care?'Move appointment':'Move visit'} disabled={busy} press={()=>set('move')}/><Tap label={call?'Cancel call':care?'Cancel appointment':'Cancel visit'} disabled={busy} press={()=>set('cancel')}/></>}
  </Row>)}
  </Card>
 }
 
 export default function Visits({role,...scope}:Session & {denied:()=>void}){
  const {workspace,client}=scope
- const [picked,pick]=useState(''),[mine,filter]=useState(false),[hours,edit]=useState(false)
+ const [picked,pick]=useState(''),[mine,filter]=useState(false),[doctor,only]=useState(''),{care}=useLayout(),[hours,edit]=useState(false)
  const setup=useLoad(async()=>visitSetup.parse((await client.rpc('visit_setup',{workspace}).throwOnError()).data),workspace)
  const zone=setup.data?.time_zone??'UTC',today=dayIn(zone),day=picked||today,monday=addDays(day,1-weekday(day))
  const key=[workspace,day,mine,zone].join('|')
@@ -48,6 +52,7 @@ export default function Visits({role,...scope}:Session & {denied:()=>void}){
  const refresh=()=>{setup.reload();list.reload()}
  useBar({refresh,refreshLabel:'Refresh visits'})
  const data=list.of===key+!!setup.data?list.data:null
+ const doctors=[...new Map((data?.visits??[]).filter(v=>v.kind==='appointment').map(v=>[v.host,v.host_name]))],seen=doctors.some(([id])=>id===doctor)?doctor:''
  const line=(v:Visit)=><VisitLine key={v.id+':'+v.version} {...scope} writer={role!=='analyst'} item={v} zone={zone} changed={list.reload}/>
  if(setup.failed||list.failed)return <><Notice>Could not load visits.</Notice><Tap label="Try again" press={refresh}/></>
  if(!setup.data)return <Muted>Loading…</Muted>
@@ -55,15 +60,16 @@ export default function Visits({role,...scope}:Session & {denied:()=>void}){
  const waiting=data?.waiting.filter(v=>dayIn(zone,v.starts)!==day)??[]
  return <>
  <Card>
- <Row between><Heading raw>{when(day+'T00:00:00Z',{timeZone:'UTC',month:'long',year:'numeric'})}</Heading>{(role==='owner'||role==='manager')&&<Tap label="Visiting hours" press={()=>edit(true)}/>}</Row>
+ <Row between><Heading raw>{when(day+'T00:00:00Z',{timeZone:'UTC',month:'long',year:'numeric'})}</Heading>{(role==='owner'||role==='manager')&&<Tap label={care?'Place and reminders':'Visiting hours'} press={()=>edit(true)}/>}</Row>
  <Muted raw>{zone}</Muted>
- <Row><Tap label="Everyone" selected={!mine} press={()=>filter(false)}/><Tap label="Mine" selected={mine} press={()=>filter(true)}/></Row>
+ {!care&&<Row><Tap label="Everyone" selected={!mine} press={()=>filter(false)}/><Tap label="Mine" selected={mine} press={()=>filter(true)}/></Row>}
  <Row between><Tap raw label="←" hint="Previous week" press={()=>pick(addDays(day,-7))}/><Tap label="Today" press={()=>pick('')}/><Tap raw label="→" hint="Next week" press={()=>pick(addDays(day,7))}/></Row>
  <View style={{flexDirection:'row',gap:3}}>{Array.from({length:7},(_,i)=>addDays(monday,i)).map(d=>
  <Tap key={d} raw style={{flex:1,minHeight:56,paddingHorizontal:0,borderRadius:12}} label={when(d+'T00:00:00Z',{timeZone:'UTC',weekday:'narrow'})+'\n'+Number(d.slice(-2))} hint={when(d+'T00:00:00Z',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'})} selected={day===d} press={()=>pick(d)}/>)}</View>
  </Card>
  <Heading raw>{dayWord(day,today)}</Heading>
- {!data?<Muted>Loading…</Muted>:data.visits.length?data.visits.map(line):<Muted>No visits this day. Book from a lead or chat.</Muted>}
+ {doctors.length>1&&<Row><Tap label="Everyone" selected={!seen} press={()=>only('')}/>{doctors.map(([id,name])=><Tap key={id} raw label={name} selected={seen===id} press={()=>only(id)}/>)}</Row>}
+ {!data?<Muted>Loading…</Muted>:data.visits.length?data.visits.filter(v=>!seen||v.host===seen).map(line):<Muted>{care?'No appointments this day. Book from a lead or chat.':'No visits this day. Book from a lead or chat.'}</Muted>}
  {!!waiting.length&&<><Heading>Waiting for an outcome</Heading>{waiting.map(line)}</>}
  </>
 }
@@ -71,21 +77,23 @@ export default function Visits({role,...scope}:Session & {denied:()=>void}){
 export const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 export const times=Array.from({length:97},(_,i)=>[String(i*15),clock(i*15)] as const)
 function Hours({client,workspace,denied,initial,close,done}:Scope & {initial:VisitSetup,close:()=>void,done:()=>void}){
- const [days,set]=useState(initial.days),[opens,open]=useState(initial.opens),[closes,shut]=useState(initial.closes),[minutes,length]=useState(initial.minutes),[hours,remind]=useState(String(initial.remind_hours)),[spot,settle]=useState(initial.usual_place??'')
+ const [days,set]=useState(initial.days),[opens,open]=useState(initial.opens),[closes,shut]=useState(initial.closes),[minutes,length]=useState(initial.minutes),[hours,remind]=useState(String(initial.remind_hours)),[spot,settle]=useState(initial.usual_place??''),[map,link]=useState(initial.map_link??''),{care}=useLayout()
  const {act,busy,problem}=useAction(denied)
- const valid=days.length>0&&opens+minutes<=closes&&/^\d{1,2}$/.test(hours)&&Number(hours)>=1&&Number(hours)<=72
- useUnsaved(days!==initial.days||opens!==initial.opens||closes!==initial.closes||minutes!==initial.minutes||Number(hours)!==initial.remind_hours||spot!==(initial.usual_place??''))
+ const badMap=!!map.trim()&&!/^https:\/\/\S+\.\S+$/.test(map.trim()),valid=!badMap&&days.length>0&&opens+minutes<=closes&&/^\d{1,2}$/.test(hours)&&Number(hours)>=1&&Number(hours)<=72
+ useUnsaved(days!==initial.days||opens!==initial.opens||closes!==initial.closes||minutes!==initial.minutes||Number(hours)!==initial.remind_hours||spot!==(initial.usual_place??'')||map!==(initial.map_link??''))
  const save=async()=>{
-   if(valid&&await act(async()=>{await client.rpc('save_calendar',{workspace,days,opens,closes,minutes,remind_hours:Number(hours),usual_place:spot}).throwOnError()}))done()
+   if(valid&&await act(async()=>{await client.rpc('save_calendar',{workspace,days,opens,closes,minutes,remind_hours:Number(hours),usual_place:spot}).throwOnError();if(map.trim()!==(initial.map_link??''))await client.rpc('save_map',{workspace,link:map.trim()}).throwOnError()}))done()
  }
- return <Card><Heading>Visiting hours</Heading><Muted raw>{initial.time_zone}</Muted>
+ return <Card><Heading>{care?'Place and reminders':'Visiting hours'}</Heading><Muted raw>{initial.time_zone}</Muted>
+ {care&&<Muted>Appointments follow the timings of each person. The days and times here are only for calls and other visits.</Muted>}
  <Row>{[1,2,3,4,5,6,7].map(n=><Tap key={n} raw label={when(addDays('2026-01-04',n)+'T00:00:00Z',{weekday:'short',timeZone:'UTC'})} disabled={busy} selected={days.includes(n)} press={()=>set(days.includes(n)?days.filter(d=>d!==n):[...days,n])}/>)}</Row>
  <Choice label="Opens at" options={times.slice(0,-1)} value={String(opens)} disabled={busy} pick={v=>open(Number(v))}/>
  <Choice label="Closes at" options={times.slice(1)} value={String(closes)} disabled={busy} pick={v=>shut(Number(v))}/>
  <Choice label="Visit duration in minutes" options={lengths.map(n=>[String(n),String(n)] as const)} value={String(minutes)} disabled={busy} pick={v=>length(Number(v))}/>
  <Field label="Reminder hours before visit" keyboardType="numeric" value={hours} onChangeText={remind} editable={!busy}/>
  <Field label="Usual place for a visit (optional)" placeholder="Main campus or office" maxLength={80} value={spot} onChangeText={settle} editable={!busy}/>
- {!valid&&<Notice>Choose a day, allow time for a visit and set a reminder from 1 to 72 hours.</Notice>}
+ <Field label="Map link (optional)" placeholder="https://" autoCapitalize="none" maxLength={500} value={map} onChangeText={link} editable={!busy}/>
+ {badMap?<Notice>A link starts with https://</Notice>:!valid&&<Notice>Choose a day, allow time for a visit and set a reminder from 1 to 72 hours.</Notice>}
  {!!problem&&<Notice>{problem}</Notice>}
  <Row><Tap label="Save visiting hours" tone="primary" disabled={busy||!valid} press={()=>void save()}/><Tap label="Cancel" disabled={busy} press={close}/></Row></Card>
 }

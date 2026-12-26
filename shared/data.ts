@@ -26,7 +26,7 @@ export function useLoad<T>(load:()=>Promise<T>,key:string,keep=false){
 // words: a better explanation when someone else changed it first, when it is there already, or when no answer came back.
 export function useAction(denied:()=>void){
  const [busy,lock]=useState(false),[problem,warn]=useState('')
- async function act(task:()=>Promise<void>,words:{changed?:string,same?:string,lost?:string}={}):Promise<boolean>{
+ async function act(task:()=>Promise<void>,words:{changed?:string,same?:string,lost?:string,planned?:string}={}):Promise<boolean>{
    if(busy)return false
    lock(true);working(1);warn('')
    try{await task();return true}catch(error){
@@ -36,6 +36,7 @@ export function useAction(denied:()=>void){
        code==='23503'?'Some leads still use a stage you removed. Choose where they should go.':
        code==='23505'?words.same??'Two items have the same name. Use different names.':
        code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
+       code==='VS002'?words.planned??'Move or cancel the planned visits to this project first.':
        code==='IT001'?'Something here is on hold, booked or sold. Open it again first.':
        code==='AP001'?'This batch is full. Choose another batch, or add seats to it.':
        code==='AP002'?'Students have applied here, so it cannot be deleted.':
