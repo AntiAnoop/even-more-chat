@@ -124,3 +124,5 @@ Migration 121 · Only owners and managers change classes. Agents see how many se
 Migration 122 · Reminders before a booking follow the same permission and phone rules as other timed messages, and stop when the booking is changed or cancelled. A video link must start with https and is only typed by the team; the app never opens it by itself. It is part of the export of a lead.
 
 Migration 123 · Only owners and managers change collections. Anyone who takes orders can mark a product sold out for today. The list of customers waiting for stock shows only leads the member may see, moves when leads are merged, goes when a lead is erased, and is in the export. The automatic message needs marketing permission.
+
+Migration 124 · Only owners and managers set company prices, credit limits and extras. The server works out every price again when an order is saved. A member who may not see every contact of a company learns only that its limit is passed, not how much it owes. A price list goes only to a contact of that company.

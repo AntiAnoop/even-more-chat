@@ -2,6 +2,7 @@ import React,{useRef,useState} from 'react'
 import {Image,View} from 'react-native'
 import {Photo,ProductLine,useTyped,type Shop} from './Order'
 import Collections,{Asks,SoldOut,useShelf} from './Collections'
+import Extras from './Extras'
 import ProductChoices from './ProductChoices'
 import ProductImport from './ProductImport'
 import {Chips,Told,chipSize,useBar} from './Shell'
@@ -20,15 +21,16 @@ const kinds=[['','All'],['in_stock','In stock'],['low','Running low'],['out','Ou
 export default function Products({client,workspace,role,denied}:Session & {denied:()=>void}){
  const editor=role==='owner'||role==='manager',{food}=useLayout()
  const {busy,problem,act}=useAction(denied),{text,type,search}=useTyped()
- const [kind,filter]=useState(''),[offset,skip]=useState(0),[open,show]=useState<{id:string,product?:Product}|null>(null),[importing,bring]=useState(false),[grouping,group]=useState(false),shelf=useShelf({client,workspace}),[sorting,sort]=useState<Product|null>(null)
+ const [kind,filter]=useState(''),[offset,skip]=useState(0),[open,show]=useState<{id:string,product?:Product}|null>(null),[importing,bring]=useState(false),[grouping,group]=useState(false),shelf=useShelf({client,workspace}),[sorting,sort]=useState<Product|null>(null),[adding,extra]=useState<Product|null>(null)
  const asked=[search,kind,offset].join('|')
  const list=useLoad(async()=>products.parse((await client.rpc('list_products',{workspace,search,kind,skip:offset}).throwOnError()).data),workspace+asked)
  const send=async(fn:string,args:Record<string,unknown>)=>{const done=await act(async()=>{await client.rpc(fn,{workspace,...args}).throwOnError()},{same:'Another product already has this code. Use a different code.'});list.reload();return done}
- useBar(open||importing||sorting||grouping?{}:{refresh:()=>{list.reload();shelf.reload()},refreshLabel:'Refresh Products'})
+ useBar(open||importing||sorting||adding||grouping?{}:{refresh:()=>{list.reload();shelf.reload()},refreshLabel:'Refresh Products'})
  if(importing)return <ProductImport client={client} workspace={workspace} denied={denied} close={()=>{bring(false);list.reload()}}/>
  if(grouping&&editor)return <Collections client={client} workspace={workspace} denied={denied} close={()=>{group(false);filter('');skip(0);shelf.reload()}}/>
+ if(adding&&editor)return <Extras client={client} workspace={workspace} p={adding} denied={denied} close={()=>{extra(null);shelf.reload()}}/>
  if(sorting&&editor)return <ProductChoices client={client} workspace={workspace} p={sorting} denied={denied} close={()=>{sort(null);show(null);list.reload()}}/>
- if(open&&editor)return <>{open.product&&<SoldOut client={client} workspace={workspace} product={open.product.id} denied={denied} changed={()=>{shelf.reload();list.reload()}}/>}<Editor sort={()=>sort(open.product!)} key={open.id} client={client} workspace={workspace} id={open.id} start={open.product} busy={busy} problem={problem} close={()=>show(null)} save={async v=>{if(await send('save_product',v))show(null)}} remove={async p=>{if(await send('remove_product',{product:p.id,expected:p.version}))show(null)}}/></>
+ if(open&&editor)return <>{open.product&&<SoldOut client={client} workspace={workspace} product={open.product.id} denied={denied} changed={()=>{shelf.reload();list.reload()}}/>}<Editor extras={()=>extra(open.product!)} sort={()=>sort(open.product!)} key={open.id} client={client} workspace={workspace} id={open.id} start={open.product} busy={busy} problem={problem} close={()=>show(null)} save={async v=>{if(await send('save_product',v))show(null)}} remove={async p=>{if(await send('remove_product',{product:p.id,expected:p.version}))show(null)}}/></>
  if(open?.product)return <><Look client={client} workspace={workspace} p={open.product} close={()=>show(null)}/><SoldOut client={client} workspace={workspace} product={open.product.id} denied={denied} changed={()=>{shelf.reload();list.reload()}}/></>
  return <>{editor&&<Row><Tap tone="primary" label={food?'New dish':'New product'} press={()=>show({id:requestId()})}/><Tap label="Import from a file" press={()=>bring(true)}/><Tap label="Collections" press={()=>group(true)}/></Row>}
  <Muted>{editor?'Shown products can be sent in chats and put in orders. Hidden ones only your team sees.':'Send a product from a chat, with the plus button.'}</Muted>
@@ -46,7 +48,7 @@ function Look({client,workspace,p,close}:Shop & {p:Product,close:()=>void}){
  return <Card><ProductLine client={client} workspace={workspace} p={p}/>{!!p.description&&<Body raw>{p.description}</Body>}{!!p.link&&<Muted raw>{p.link}</Muted>}</Card>
 }
 type Shot={type:string,data:string}|null|undefined
-function Editor({client,workspace,id,start,busy,problem,close,save,remove,sort}:Shop & {sort:()=>void,id:string,start?:Product,busy:boolean,problem:string,close:()=>void,save:(v:Record<string,unknown>)=>Promise<void>,remove:(p:Product)=>Promise<void>}){
+function Editor({client,workspace,id,start,busy,problem,close,save,remove,sort,extras}:Shop & {sort:()=>void,extras:()=>void,id:string,start?:Product,busy:boolean,problem:string,close:()=>void,save:(v:Record<string,unknown>)=>Promise<void>,remove:(p:Product)=>Promise<void>}){
  const [name,call]=useState(start?.name??''),[code,mark]=useState(start?.code??''),[about,write]=useState(start?.description??''),[price,cost]=useState(typed(start?.price??null)),[sale,cut]=useState(typed(start?.sale??null))
  const [counted,count]=useState(start?start.stock!==null:false),[stock,have]=useState(start?.stock?.toString()??''),[link,site]=useState(start?.link??''),[shown,put]=useState(start?.shown??true)
  // undefined: the picture stays as it is. null: it is taken away.
@@ -81,6 +83,7 @@ function Editor({client,workspace,id,start,busy,problem,close,save,remove,sort}:
  <Field label="Link (optional)" placeholder="https://" autoCapitalize="none" keyboardType="url" maxLength={500} editable={!busy} value={link} onChangeText={site}/>{!good&&<Muted>The link must start with https://.</Muted>}
  <Switch label="Shown" help="Turn this off to keep it for later." on={shown} set={put} disabled={busy}/></Card>
  <Card><Heading>Sizes and colours</Heading><Muted>{!start?'Save the product first, then open it again to add sizes and colours.':now!==first?'Save your changes first.':food?'For half and full plates, or small and large. Each can have its own price and stock.':'For clothes, shoes and anything that comes in more than one kind. Each has its own stock.'}</Muted>{start&&<Row><Tap label={start.choices?'Change sizes and colours':'Add sizes and colours'} disabled={busy||now!==first} press={sort}/></Row>}</Card>
+ {start&&<Card><Heading>Extras</Heading><Muted>{now!==first?'Save your changes first.':'Such as extra cheese, less spicy or gift wrap. Your team picks them in an order.'}</Muted><Row><Tap label="Add or change extras" disabled={busy||now!==first} press={extras}/></Row></Card>}
  <Card><Heading>Picture</Heading>{has&&<View style={{width:240,maxWidth:'100%'}}>{photo?<Image source={{uri:`data:${photo.type};base64,${photo.data}`}} accessible accessibilityLabel={say('Chosen picture')} resizeMode="cover" style={{width:'100%',aspectRatio:1.3,borderRadius:8,backgroundColor:color.soft}}/>:
  <Photo client={client} fn="product_photo" args={{workspace,product:id}} of={start!.photo!} label={fill('Picture of *',start!.name)}/>}</View>}
  <Muted>A JPEG or PNG. Large photos are made smaller.</Muted>{!!note&&<Notice>{note}</Notice>}

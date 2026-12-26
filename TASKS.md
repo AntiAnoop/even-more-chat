@@ -12,7 +12,7 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | + features, step P7 part 1: collections, sold out for today, back in stock, on `feature/c7-catalogue`. Then part 2 (124): dealer price list, credit limit, extras. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `Products`, `Collections`, `Order`, `ChatShop`, `StepForm`, `automation.ts`, `marketing.ts` | 123, replaces `list_products`, `order_items`, `send_menu`, `product_knowledge`, `lead_file`, `later_events`, `later_over`, `valid_graph`, `queue_template`, `require_order_start`, `order_part` | none |
+| Claude | + features, step P7 part 2: dealer price list, credit limit, extras, on `feature/c7-dealer-prices`. Then P8 (125): branches and role home pages. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `Order`, `Products`, `Extras`, `Dealers`, `DealerPrices` | 124, replaces `order_items`, `price_order`, `save_order`, `dealer_row`, `shelf`, `product_knowledge` | none |
 
 ## Work that can proceed without accounts
 
