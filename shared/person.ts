@@ -3,7 +3,9 @@ import {z} from 'zod'
 const hour=z.object({day:z.number(),opens:z.number(),closes:z.number(),place:z.string().optional()})
 export type Hour=z.infer<typeof hour>
 export const peopleList=z.object({today:z.string(),services:z.array(z.object({id:z.uuid(),name:z.string()})),people:z.array(z.object({id:z.uuid(),version:z.number(),name:z.string(),
- details:z.object({skill:z.string().optional(),languages:z.string().optional(),about:z.string().optional()}),hours:z.array(hour),away:z.array(z.object({first:z.string(),last:z.string()})),services:z.array(z.uuid())}))})
+ details:z.object({skill:z.string().optional(),languages:z.string().optional(),about:z.string().optional()}),hours:z.array(hour),away:z.array(z.object({first:z.string(),last:z.string()})),services:z.array(z.uuid()),
+ // Planned appointments that no longer fit the timings or leave.
+ clashes:z.number().default(0)}))})
 export type Person=z.infer<typeof peopleList>['people'][number]
 export const serviceList=z.array(z.object({id:z.uuid(),version:z.number(),name:z.string(),fee:z.number().nullable(),people:z.array(z.string()),details:z.object({minutes:z.number().default(30),again_fee:z.number().optional(),about:z.string().optional(),bring:z.string().optional()})}))
 export type Service=z.infer<typeof serviceList>[number]

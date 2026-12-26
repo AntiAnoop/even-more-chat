@@ -31,7 +31,7 @@ The owner's order, agreed on 25 December 2026. Each part is finished, tested and
 | C2 | Build your own section | Fields, steps, customer, private (PR 84). Automations (PR 85). Next: reports, import, calendar and payments on it |
 | C3 | Education | Courses and batches (PR 86). Applications (PR 87). Papers (PR 88). Paper reminders (PR 89). Calls and visits (PR 90). Giving leads (PR 91). Admissions report (PR 92). Fees (PR 93). Student and parent (PR 94). All Musts built |
 | C4 | D2C and boutique | Sizes and colours (PR 95). Coupons (PR 96). UPI for orders (PR 97). Order messages (PR 98). Returns, exchanges and refunds (PR 99). Sales report on `feature/c4-sales-report` (migration 098). All Musts built |
-| C5 | Clinics, then salon and gym | People, timings, leave and services on `feature/c5-people` (migration 099). Next: appointments, follow-ups, memberships |
+| C5 | Clinics, then salon and gym | People, timings, leave and services (PR 101). Appointments on `feature/c5-appointments` (migration 100). Next: follow-up reminders, self-booking in the chat, report, memberships |
 | C6 | The other seven kinds | |
 | C7 | Going live: Meta, hosting, reviews, stores | Only with the owner's yes. Open points in [SECURITY](SECURITY.md) |
 

@@ -6,7 +6,7 @@ export type SectionKey='properties'|'courses'|'applications'|'people'|'services'
 // page: its place in the menu. extra: only some businesses need it, so it is added with +.
 export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},courses:{page:'Courses',extra:true},applications:{page:'Applications',extra:true,needs:'courses'},people:{page:'Staff and timings',extra:true},services:{page:'Services',extra:true},visits:{page:'Site visits',extra:true},payments:{page:'Payments',extra:true},offers:{page:'Offers',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
 // Education plans calls and campus visits in the same calendar. Everywhere else the page keeps its own name.
-export const pageName=(page:string,category?:string|null)=>page==='Site visits'&&category==='education'?'Calls and visits':page==='Staff and timings'&&category==='clinic'?'Doctors':page
+export const pageName=(page:string,category?:string|null)=>page==='Site visits'&&category==='education'?'Calls and visits':page==='Site visits'&&(category==='clinic'||category==='salon')?'Appointments':page==='Staff and timings'&&category==='clinic'?'Doctors':page
 export const keyOf=(page:string)=>(Object.keys(sections) as SectionKey[]).find(k=>sections[k].page===page)
 export type NewField={label:string,kind:'text'|'number'|'date'|'select',options?:string[]}
 export type Pack={id:string,name:string,icon:IconName,types:string[],stages:[string,Outcome][],fields:NewField[],
@@ -30,10 +30,10 @@ export const packs:Pack[]=[
  {id:'clinic',name:'Doctors and clinics',icon:'person',types:['Single doctor','Clinic','Dental','Skin and hair','Eye care','Physiotherapy','Diagnostic lab','Vet'],
   stages:[['Enquiry','open'],['Appointment requested','open'],['Appointment booked','open'],['Visited','won'],['Cancelled','lost']],
   fields:[text('Doctor'),text('Service'),pick('Visit type','First visit','Follow-up visit')],
-  starts:['people','services','payments'],coming:['Appointments','Follow-up visits'],templates:['Appointment reminder','Follow-up visit reminder'],recipes:['Clinic menu']},
+  starts:['people','services','visits','payments'],coming:['Follow-up visits'],templates:['Appointment confirmed','Your appointment is near','Follow-up visit reminder'],recipes:['Clinic menu']},
  {id:'salon',name:'Salon, spa and fitness',icon:'spark',types:['Salon','Spa','Gym','Yoga','Tattoo studio','Make-up artist'],
   stages:[['Enquiry','open'],['Trial or first visit','open'],['Member','won'],['Lost','lost']],fields:[text('Service'),text('Preferred staff'),day('Birthday')],
-  ...usual,starts:['people','services','payments'],coming:['Appointments','Memberships']},
+  ...usual,starts:['people','services','visits','payments'],coming:['Memberships'],templates:['Appointment confirmed','Your appointment is near']},
  {id:'travel',name:'Travel and hotels',icon:'send',types:['Tour operator','Hotel or homestay','Visa help','Taxi and rentals'],
   stages:[['Enquiry','open'],['Quote sent','open'],['Changes','open'],['Booked','won'],['Lost','lost']],fields:[text('Destination'),day('Travel date'),number('Travellers'),number('Budget (₹)')],
   ...usual,coming:['Packages and rooms','Trip quotes','Bookings'],templates:['Quote follow-up']},

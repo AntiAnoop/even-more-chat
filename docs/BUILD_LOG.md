@@ -172,4 +172,6 @@ C4 returns · PR 99, migration 097. Asked, approved, picked up, received, then r
 
 C4 sales report · PR 100, migration 098. Sales by product and coupon, refunds and return reasons, counted as the totals of Orders.
 
-C5 people and services · Migration 099. Doctors and staff with timings, branches and leave, and services with a fee and a follow-up fee, sent in a chat.
+C5 people and services · PR 101, migration 099. Doctors and staff with timings, branches and leave, and services with a fee and a follow-up fee, sent in a chat.
+
+C5 appointments · Migration 100. Booked by the team from a lead or chat, only at free times. Leave shows how many planned appointments need another time.

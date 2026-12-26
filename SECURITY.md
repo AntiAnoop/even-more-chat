@@ -82,3 +82,5 @@ Migration 095 · An order asked by UPI becomes paid only through recorded money,
 Migration 097 · Only owners and managers approve a return, promise a refund or record one by hand. A refund is limited to what the customer paid and did not get back. The app sends no money.
 
 Migration 099 · Doctors and staff are records, not sign-ins. Owners and managers edit them; agents read them; analysts do not. No medical details are stored.
+
+Migration 100 · The database refuses two appointments of one person at one time, and times outside their timings or on leave. Only somebody who may edit the lead can book, move or cancel. The team note is free text: do not write medical details in it.

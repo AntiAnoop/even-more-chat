@@ -114,7 +114,7 @@ test('the demo has one workspace for each finished kind of business',async()=>{
  await showcase({db,call,...d});await samples({db,call,...d})
  const list=(await db.query<{id:string,category:string}>('select id,category from public.tenants order by name')).rows,shops:string[]=[]
  for(const t of list)if((await on(t.id)).includes('products'))shops.push(t.category)
- assert.deepEqual(list.map(t=>t.category).sort(),['d2c','education','general','realestate']);assert.deepEqual(shops.sort(),['d2c','education'])
+ assert.deepEqual(list.map(t=>t.category).sort(),['clinic','d2c','education','general','realestate']);assert.deepEqual(shops.sort(),['d2c','education'])
  }finally{await db.close()}
 })
 test('somebody who has not set up two-step sign-in yet can make a first workspace, and nothing more',async()=>{

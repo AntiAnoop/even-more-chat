@@ -17,7 +17,7 @@ export const step=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('assign'),agent:z.string(),free:z.boolean()}),
  z.object({...base,type:z.literal('handoff')})])
 export type Step=z.infer<typeof step>
-export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule','form','cart','order','visit','payment','own','application']),section:z.string().optional(),form:z.string().optional(),status:z.string().optional(),meeting:z.enum(['visit','call']).optional(),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
+export const graph=z.object({trigger:z.object({type:z.enum(['inbound','stage','created','tag','due','schedule','form','cart','order','visit','payment','own','application']),section:z.string().optional(),form:z.string().optional(),status:z.string().optional(),meeting:z.enum(['visit','call','appointment']).optional(),keyword:z.string().optional(),tag:z.string().optional(),stage:z.string().optional(),days:z.array(z.number()).optional(),hour:z.number().optional()}),steps:z.array(step)})
 export type Graph=z.infer<typeof graph>
 export const adForms=z.array(z.object({id:z.uuid(),name:z.string()}))
 export type AdForm=z.infer<typeof adForms>[number]
@@ -112,6 +112,9 @@ export const paymentRecipes:typeof recipes={
  'Thank you for paying':{name:'Thank you for paying',graph:{trigger:{type:'payment',status:'received'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 export const callRecipes:typeof recipes={
  'Call reminder':{name:'Call reminder',graph:{trigger:{type:'visit',status:'soon',meeting:'call'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
+export const appointmentRecipes:typeof recipes={
+ 'Confirm each appointment':{name:'Confirm each appointment',graph:{trigger:{type:'visit',status:'booked',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
+ 'Remind before an appointment':{name:'Remind before an appointment',graph:{trigger:{type:'visit',status:'soon',meeting:'appointment'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
 export const visitRecipes:typeof recipes={
  'Visit reminder':{name:'Visit reminder',graph:{trigger:{type:'visit',status:'soon'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}},
  'Visit confirmed':{name:'Visit confirmed',graph:{trigger:{type:'visit',status:'booked'},steps:[{id:'s1',type:'template',template:'',mapping:{}}]}}}
