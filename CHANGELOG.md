@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Appointments: arrival and queue numbers, a delay for a doctor with a message to everyone waiting, and a waiting list that shows who could take a cancelled time.
+- Fixed: closed workspaces with appointments are now deleted after 30 days.
 - Offers: gift cards with a balance, used in parts and sent in the chat. Dealers: schemes with a target and a reward, with the progress of each company.
 - Offers: customers earn points when their payment is recorded, use them for a discount, and get points for bringing a friend. Their balance and code can be sent in the chat.
 - Notifications can warn when nobody has replied, and tell you at 9 am that yesterday's summary is ready. Home shows yesterday's numbers. Chat link makes links and QR codes that open WhatsApp, and counts who used each one.

@@ -116,3 +116,5 @@ Migration 117 · Only the owner changes alerts and the number in chat links. A w
 Migration 118 · Only owners and managers set up points or give them by hand. Using points locks the customer, so the same points are never used twice. A friend's code says whether a customer exists, but shows the name only to people who may see that customer.
 
 Migration 119 · Making and using gift cards needs the right to record money. Agents find a card only by its whole code of 12 signs; owners and managers see the list. Erasing the buyer removes every name from the card and keeps its balance. Only owners and managers change schemes; an agent sees only companies they may see.
+
+Migration 120 · Queue numbers, delays and waiting lists follow the access to the lead; analysts see none. A member's place in the queue counts everybody before them, and never shows who. `refuse_closed` now lets an update pass only while `delete_closed` removes that same workspace. Before this, workspaces with appointments for a service stayed in the database after 30 days.
