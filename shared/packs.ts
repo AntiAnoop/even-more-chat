@@ -2,9 +2,9 @@ import type {IconName} from './icons'
 
 // What each kind of business starts with. Only starting points: a workspace gets its own copy and the owner changes it freely.
 export type Outcome='open'|'won'|'lost'
-export type SectionKey='properties'|'courses'|'applications'|'people'|'services'|'packages'|'rooms'|'bookings'|'visits'|'memberships'|'quotes'|'jobs'|'payments'|'offers'|'products'|'orders'|'ads'|'assistant'
+export type SectionKey='properties'|'courses'|'applications'|'people'|'services'|'packages'|'rooms'|'bookings'|'vehicles'|'drives'|'visits'|'memberships'|'quotes'|'jobs'|'payments'|'offers'|'products'|'orders'|'ads'|'assistant'
 // page: its place in the menu. extra: only some businesses need it, so it is added with +.
-export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},courses:{page:'Courses',extra:true},applications:{page:'Applications',extra:true,needs:'courses'},people:{page:'Staff and timings',extra:true},services:{page:'Services',extra:true},packages:{page:'Packages',extra:true},rooms:{page:'Rooms',extra:true},bookings:{page:'Bookings',extra:true},visits:{page:'Site visits',extra:true},memberships:{page:'Memberships',extra:true},quotes:{page:'Quotes',extra:true},jobs:{page:'Jobs',extra:true},payments:{page:'Payments',extra:true},offers:{page:'Offers',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
+export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},courses:{page:'Courses',extra:true},applications:{page:'Applications',extra:true,needs:'courses'},people:{page:'Staff and timings',extra:true},services:{page:'Services',extra:true},packages:{page:'Packages',extra:true},rooms:{page:'Rooms',extra:true},bookings:{page:'Bookings',extra:true},vehicles:{page:'Vehicles',extra:true},drives:{page:'Drives and service',extra:true},visits:{page:'Site visits',extra:true},memberships:{page:'Memberships',extra:true},quotes:{page:'Quotes',extra:true},jobs:{page:'Jobs',extra:true},payments:{page:'Payments',extra:true},offers:{page:'Offers',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
 // Education plans calls and campus visits in the same calendar. Everywhere else the page keeps its own name.
 export const pageName=(page:string,category?:string|null)=>page==='Site visits'&&category==='education'?'Calls and visits':page==='Site visits'&&(category==='clinic'||category==='salon')?'Appointments':page==='Staff and timings'&&category==='clinic'?'Doctors':page
 export const keyOf=(page:string)=>(Object.keys(sections) as SectionKey[]).find(k=>sections[k].page===page)
@@ -42,7 +42,7 @@ export const packs:Pack[]=[
   ...usual,coming:['Menu','Food orders','Table bookings'],templates:['Coupon offer']},
  {id:'auto',name:'Automobile',icon:'key',types:['Car dealer','Bike dealer','Used vehicles','Service centre','Vehicle rentals','Spare parts'],
   stages:[['Enquiry','open'],['Test drive','open'],['Quote sent','open'],['Booked','open'],['Delivered','won'],['Lost','lost']],fields:[text('Model'),number('Budget (₹)'),text('Old vehicle')],
-  ...usual,starts:['quotes','payments'],coming:['Vehicles','Test drives','Service appointments'],templates:['Appointment reminder','Quote follow-up']},
+  ...usual,starts:['vehicles','drives','quotes','payments'],coming:[],templates:['Appointment reminder','Quote follow-up']},
  {id:'finance',name:'Insurance, loans and finance',icon:'lock',types:['Insurance agent','Loan agent','Accountant or tax adviser','Investment distributor'],
   stages:[['Enquiry','open'],['Need understood','open'],['Documents pending','open'],['Submitted','open'],['Sanctioned','won'],['Lost','lost']],fields:[pick('Interested in','Insurance','Loan','Tax and accounts','Investment'),day('Renewal date')],
   ...usual,coming:['Plans','Applications','Documents','Renewals'],templates:['Document reminder']},

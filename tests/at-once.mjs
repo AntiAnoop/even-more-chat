@@ -510,3 +510,10 @@ test('one date goes to one customer, also when dates are exchanged at once',asyn
  const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(8,i=>i%2?db.call(owner,"move_booking($1,$2,0,'booked')",[w,ids[won[(i>>1)%2]]]):save(won[(i>>1)%2],won[(i>>1)%2]%2?'2099-02-01':'2099-01-01',0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','BK001'].includes(x.code)),[],JSON.stringify(moved))
  for(const day of ['2099-01-01','2099-02-01'])assert.ok(await db.one("select count(*)::int v from crm_fake.bookings where tenant_id=$1 and first_day=$2 and state<>'cancelled'",[w,day])<=1)
 })
+test('the last test car and one person go to one customer at a time',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),cars=[randomUUID(),randomUUID()],drives=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'vehicles',shown:true},{key:'drives',shown:true}])])
+ for(const [n,car] of cars.entries())await db.call(owner,"save_vehicle($1,$2,null,$3,'{}','[{\"name\":\"Price\",\"quantity\":1,\"price\":100}]',2)",[w,car,'Car '+n]);for(let n=0;n<12;n++)who.push(await lead(db,'Driver '+n,'+9198444000'+(10+n),agent))
+ const save=(n,car,worker=null,from='10:00',till='11:00')=>db.call(owner,"save_drive($1,$2,null,$3,'drive',$4,null,$5,'2099-01-01',$6,$7,false,null,'')",[w,drives[n],who[n],cars[car],worker,from,till])
+ const all=await together(8,n=>save(n,n%2));assert.equal(wins(all),4,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['DR001'],JSON.stringify(all))
+ const one=await together(4,n=>save(n+8,n%2,ids[owner],'14:00','15:00'));assert.equal(wins(one),1,JSON.stringify(one));assert.deepEqual([...new Set(one.map(x=>x.code).filter(Boolean))],['DR002'],JSON.stringify(one))
+})

@@ -19,7 +19,7 @@ export const sections:Record<string,string>={
  'Caterer':'कैटरर','Tiffin service':'टिफ़िन सेवा','Menu':'मेन्यू','Food orders':'खाने के ऑर्डर',
  'Table bookings':'टेबल बुकिंग','Automobile':'गाड़ियाँ और सर्विस','Car dealer':'कार डीलर','Bike dealer':'बाइक डीलर',
  'Used vehicles':'पुरानी गाड़ियाँ','Service centre':'सर्विस सेंटर','Vehicle rentals':'किराये की गाड़ियाँ','Spare parts':'स्पेयर पार्ट्स',
- 'Vehicles':'गाड़ियाँ','Test drives':'टेस्ट ड्राइव','Service appointments':'सर्विस अपॉइंटमेंट','Insurance, loans and finance':'बीमा, लोन और फ़ाइनेंस',
+ 'Vehicles':'गाड़ियाँ','Insurance, loans and finance':'बीमा, लोन और फ़ाइनेंस',
  'Insurance agent':'बीमा एजेंट','Loan agent':'लोन एजेंट','Accountant or tax adviser':'अकाउंटेंट या टैक्स सलाहकार','Investment distributor':'निवेश डिस्ट्रीब्यूटर',
  'Plans':'प्लान','Documents':'दस्तावेज़','Renewals':'रिन्यूअल','Home and professional services':'घरेलू और पेशेवर सेवाएँ',
  'Repair':'मरम्मत','Cleaning':'सफ़ाई','Pest control':'कीट नियंत्रण','Interior work':'इंटीरियर का काम',
