@@ -57,6 +57,8 @@ export function useAction(denied:()=>void){
        code==='AP004'?'This is the number of the person you already chat with. Write the other person’s number.':
        code==='CS001'?'Another section already has this name.':
        code==='CS002'?'There are still entries in this section. Hide it instead.':
+       code==='CL001'?'People are booked in this class. Free their seats or tell them first.':
+       code==='CL002'?'This class is full now. Choose another day or class.':
        code==='SC001'?'This section is hidden. The owner can add it again under Sections in More.':
        code==='RS001'?'Sending is paused for this workspace. The owner can see why in More.':
        code==='RS002'?'All five places are taken.':

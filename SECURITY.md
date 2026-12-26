@@ -118,3 +118,5 @@ Migration 118 · Only owners and managers set up points or give them by hand. Us
 Migration 119 · Making and using gift cards needs the right to record money. Agents find a card only by its whole code of 12 signs; owners and managers see the list. Erasing the buyer removes every name from the card and keeps its balance. Only owners and managers change schemes; an agent sees only companies they may see.
 
 Migration 120 · Queue numbers, delays and waiting lists follow the access to the lead; analysts see none. A member's place in the queue counts everybody before them, and never shows who. `refuse_closed` now lets an update pass only while `delete_closed` removes that same workspace. Before this, workspaces with appointments for a service stayed in the database after 30 days.
+
+Migration 121 · Only owners and managers change classes. Agents see how many seats are taken, and names only of leads they may see. Analysts see nothing.

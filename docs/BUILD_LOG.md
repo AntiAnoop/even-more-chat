@@ -216,4 +216,6 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + gift cards and dealer schemes · PR 121, migration 119. A card is locked while it is used, so its balance cannot go below nothing. Scheme progress is worked out from the orders of a company's people, so a cancelled order leaves it at once.
 
-+ waiting list, queue number and running late · Migration 120. Numbers are given with the doctor's row locked. Also fixed: a closed workspace with an appointment for a service was never deleted after 30 days, because clearing the link counted as a change.
++ waiting list, queue number and running late · PR 122, migration 120. Numbers are given with the doctor's row locked. Also fixed: a closed workspace with an appointment for a service was never deleted after 30 days, because clearing the link counted as a change.
+
++ class timetable with seats · Migration 121. Weekly classes in Memberships. A change that would take booked people away is refused (CL001), a full class too (CL002).

@@ -9,7 +9,7 @@ Every + line of [FEATURE_OPTIONS](FEATURE_OPTIONS.md) belongs to one group below
 | P3 | Money | Receipt message, instalment plans, who may mark money received, collection report | Merged, PR 118, migration 116. Who may mark money received was there already (Team, permissions). Commission is only a ready-made section |
 | P4 | For the owner | Daily summary, warning when nobody replied, reply outside hours, chat link and QR code | Merged, PR 119, migration 117. The reply outside hours was there already (Automations, After hours) |
 | P5 | Rewards | Loyalty points, gift cards, refer a friend, dealer schemes | Points and refer a friend merged, PR 120, migration 118. Gift cards and dealer schemes merged, PR 121, migration 119 |
-| P6 | Calendar | Waiting list that fills free times, class timetable, queue number, doctor is late, video visits | Waiting list, queue number and running late on `feature/c7-calendar`, migration 120. Next: class timetable (121), video visits and reminders before a trip, job or table (122) |
+| P6 | Calendar | Waiting list that fills free times, class timetable, queue number, doctor is late, video visits | Waiting list, queue number and running late merged, PR 122, migration 120. Class timetable on `feature/c7-classes`, migration 121. Next: video visits and reminders before a trip, job or table (122) |
 | P7 | Catalogue | Collections, sold out for today, extras, own price list for a dealer, credit limit, back in stock | |
 | P8 | Company set-up | Branches, a home page for each role | Last, because it touches every screen |
 
