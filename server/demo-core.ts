@@ -207,7 +207,8 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
      if(who==='Mira Example')await call(owner,'add_fees($1,$2,$3)',[workspace,id,JSON.stringify([['Application fee',100000,0],['Course fee 1 of 2',9000000,30],['Course fee 2 of 2',9000000,60]].map(([title,amount,ahead])=>({id:randomUUID(),title,amount,due_on:from(Number(ahead))})))])
    }
  }
- for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','City Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]]] as const){
+ // The list is in order of names, and Demo Academy stays the first: the tests and new visitors open that one.
+ for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]]] as const){
    const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
    for(const [i,[who,stage]] of leads.entries()){
      await call(owner,'capture_lead($1,$2,$3,$4,$5,null)',[w,randomUUID(),who,'+91981110000'+(i+1),'Website'])
