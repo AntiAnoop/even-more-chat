@@ -40,6 +40,7 @@ export function useAction(denied:()=>void){
        code==='AP001'?'This batch is full. Choose another batch, or add seats to it.':
        code==='AP002'?'Students have applied here, so it cannot be deleted.':
        code==='AP003'?'This student already has an application for this course.':
+       code==='PY003'?'Money is recorded here. Take back the entry or finish the refund first.':
        code==='AP004'?'This is the number of the person you already chat with. Write the other person’s number.':
        code==='CS001'?'Another section already has this name.':
        code==='CS002'?'There are still entries in this section. Hide it instead.':

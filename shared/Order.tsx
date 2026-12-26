@@ -3,6 +3,7 @@ import {Image,View} from 'react-native'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {z} from 'zod'
 import Icon from './Icon'
+import OrderPay from './OrderPay'
 import {requestId} from './crm'
 import {couponProblems} from './coupon'
 import {useAction,useLoad} from './data'
@@ -103,7 +104,7 @@ const eventWords:Record<string,string>={made:'Order added',edited:'Items changed
 const eventText=(e:Order['events'][number])=>{const s=e.kind==='state'?orderStates.find(x=>x[0]===e.detail):undefined;return s?sayAs(s[1],s[2]):e.kind==='paid'?say(paidWords.find(x=>x[0]===e.detail)?.[1]??'Paid'):say(e.kind==='made'&&!e.by?'Came from the shop':eventWords[e.kind]??e.kind)}
 // Everything about one order. `writer` shows the buttons.
 // first: something to say about it when it opens.
-export function OrderView({client,workspace,id,writer,denied,changed,first=''}:Shop & {id:string,writer:boolean,denied:()=>void,changed:()=>void,first?:string}){
+export function OrderView({client,workspace,id,writer,denied,changed,first='',thread}:Shop & {thread?:string,id:string,writer:boolean,denied:()=>void,changed:()=>void,first?:string}){
  const {busy,problem,act}=useAction(denied),[note,tell]=useState(first),[round,again]=useState(0),[asking,ask]=useState(''),[restock,back]=useState(true),[editing,edit]=useState<''|'items'|'delivery'>('')
  const item=useLoad(async()=>order.parse((await client.rpc('get_order',{workspace,purchase:id}).throwOnError()).data),workspace+id,true),o=item.data
  const run=async(fn:string,args:Record<string,unknown>,meanwhile?:string)=>{
@@ -127,7 +128,7 @@ export function OrderView({client,workspace,id,writer,denied,changed,first=''}:S
  {writer&&(asking?<View style={{gap:10}}><Body>{asking==='cancelled'?'Cancel this order? This cannot be undone.':'Mark this order as returned? This cannot be undone.'}</Body>{taken&&<Switch label="Put back in stock" on={restock} set={back} disabled={busy}/>}<Row><Tap tone="danger" label={moveWords[asking]} disabled={busy} press={()=>void move(asking)}/><Tap label="Go back" disabled={busy} press={()=>ask('')}/></Row></View>:
  (!!o.moves.length||o.state==='new')&&<Row>{o.moves.map((m,i)=>m==='cancelled'||m==='returned'?<Tap key={m} tone="quiet" label={moveWords[m]} disabled={busy||item.loading} press={()=>{back(true);ask(m)}}/>:<Tap key={m} tone={i?'soft':'primary'} label={moveWords[m]??m} disabled={busy||item.loading} press={()=>void move(m)}/>)}{o.state==='new'&&<Tap label="Change items" disabled={busy} press={()=>edit('items')}/>}</Row>)}
  {writer&&o.state==='new'&&<Muted>Confirming takes the items out of your stock.</Muted>}</Card>
- <Card><Heading>Payment</Heading>{writer?<Row>{paidWords.map(([to,label])=><Tap key={to} label={label} selected={o.paid===to} disabled={busy||item.loading} press={()=>{if(to!==o.paid)void run('mark_order_paid',{paid:to})}}/>)}</Row>:<Body>{paidWords.find(p=>p[0]===o.paid)?.[1]}</Body>}<Muted>Only a note for your team. This app does not collect money.</Muted></Card>
+ <OrderPay {...{client,workspace,denied,o,writer,thread}} locked={busy||item.loading} note={paid=>void run('mark_order_paid',{paid})} changed={()=>{item.reload();changed()}}/>
  {editing==='delivery'?<Delivery o={o} busy={busy} close={()=>edit('')} save={async v=>{if((await run('save_delivery',v,'Somebody else changed this order. What you typed is still here. Check it and save again.')).done)edit('')}}/>:
  <Card><Row between><Heading>Delivery</Heading>{writer&&<Tap tone="quiet" label="Edit" hint="Edit delivery" disabled={busy} press={()=>edit('delivery')}/>}</Row>
  {!o.address&&!o.courier&&!o.tracking&&!o.note&&<Muted>No address, courier or tracking link yet.</Muted>}

@@ -162,4 +162,6 @@ C3 student and parent · PR 94, migration 092. The other person is a lead of the
 
 C4 sizes and colours · PR 95, migration 093. A size is a product row under the main one, so orders, stock, restocking, files and outside shops work as before.
 
-C4 coupon codes · Migration 094. A code is part of an offer. The database works out the discount and counts uses under a lock; a cancelled order gives its use back.
+C4 coupon codes · PR 96, migration 094. A code is part of an offer. The database works out the discount and counts uses under a lock; a cancelled order gives its use back.
+
+C4 UPI for orders · Migration 095. One payment for each order, always its total. Practice only.

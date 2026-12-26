@@ -67,7 +67,7 @@ export default function DueLine({item:d,today,writer,recorder,boss,named,changed
  {!refund&&left>0&&<Tap label="Show QR" disabled={busy||code.busy} press={()=>void code.load(d.id).then(ok=>{if(ok)set('code')})}/>}
  {!refund&&left>0&&!!d.code&&<Tap label={d.claimed?'Not paid after all':'Customer says paid'} disabled={busy} press={()=>void run('claim_payment',{due:d.id,claimed:!d.claimed})}/>}
  {!refund&&boss&&d.paid>d.refunds&&<Tap label="Refund" disabled={busy} press={()=>set('refund')}/>}
- {!refund&&<Tap label="Edit" hint={'Edit payment '+d.title} tone="quiet" disabled={busy} press={()=>set('edit')}/>}
+ {!refund&&!d.order&&<Tap label="Edit" hint={'Edit payment '+d.title} tone="quiet" disabled={busy} press={()=>set('edit')}/>}
  {d.paid===0&&(!refund||boss)&&<Tap label="Cancel" hint={'Cancel payment '+d.title} tone="quiet" disabled={busy} press={()=>set('cancel')}/>}</Row>}
  </Card>
 }

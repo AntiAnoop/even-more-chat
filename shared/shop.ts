@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {dueRow} from './due.ts'
 // The states of an order, in the order they usually happen: id, word, and its own key for sayAs, because some words are also example stage names.
 export const orderStates:[string,string,string][]=[['new','New','New order state'],['confirmed','Confirmed','Confirmed order state'],['packed','Packed','Packed order state'],['shipped','Shipped','Shipped order state'],['delivered','Delivered','Delivered order state'],['cancelled','Cancelled','Cancelled order state'],['returned','Returned','Returned order state']]
 export const stateTone=(state:string)=>state==='cancelled'||state==='returned'?'bad' as const:state==='delivered'?'good' as const:'warn' as const
@@ -58,7 +59,7 @@ export const orders=z.array(z.object({id:z.uuid(),number:z.number(),lead_id:z.uu
 export type OrderRow=z.infer<typeof orders>[number]
 export const carts=z.array(z.object({id:z.uuid(),lead_id:z.uuid(),lead_name:z.string(),items:z.string(),total:z.number(),link:z.string().nullable(),at:z.string(),reminded:z.boolean()}))
 export type Cart=z.infer<typeof carts>[number]
-export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),delivery:z.number(),discount:z.number(),coupon:z.string().nullish(),subtotal:z.number(),total:z.number(),address:z.string(),note:z.string(),courier:z.string(),tracking:z.string().nullable(),external:z.string().nullable(),created_at:z.string(),moves:z.array(z.string()),
+export const order=z.object({id:z.uuid(),number:z.number(),version:z.number(),lead_id:z.uuid(),lead_name:z.string(),state:z.string(),paid:z.string(),delivery:z.number(),discount:z.number(),coupon:z.string().nullish(),due:dueRow.nullish(),can_ask:z.boolean().default(false),subtotal:z.number(),total:z.number(),address:z.string(),note:z.string(),courier:z.string(),tracking:z.string().nullable(),external:z.string().nullable(),created_at:z.string(),moves:z.array(z.string()),
  lines:z.array(z.object({id:z.uuid(),product_id:z.uuid().nullable(),name:z.string(),code:z.string().nullable(),price:z.number(),quantity:z.number(),sum:z.number(),taken:z.boolean()})),
  events:z.array(z.object({id:z.uuid(),at:z.string(),kind:z.string(),detail:z.string().nullable(),by:z.string().nullable()}))})
 export type Order=z.infer<typeof order>
