@@ -156,4 +156,6 @@ C3 giving leads · PR 91, migration 089. The worker gives a new lead by the firs
 
 C3 admissions report · PR 92, migration 090. Counts the people who came in the chosen time once in each group, and the seat they still have.
 
-C3 fees · Migration 091. A fee is an ordinary payment with a link to its application, so UPI codes, reminders, refunds and the bank check work as they did.
+C3 fees · PR 93, migration 091. A fee is an ordinary payment with a link to its application, so UPI codes, reminders, refunds and the bank check work as they did.
+
+C3 student and parent · Migration 092. The other person is a lead of their own, so permission, opt-out and the chat are theirs. Changing who gets messages stops the ones that wait.
