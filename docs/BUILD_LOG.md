@@ -164,4 +164,6 @@ C4 sizes and colours · PR 95, migration 093. A size is a product row under the 
 
 C4 coupon codes · PR 96, migration 094. A code is part of an offer. The database works out the discount and counts uses under a lock; a cancelled order gives its use back.
 
-C4 UPI for orders · Migration 095. One payment for each order, always its total. Practice only.
+C4 UPI for orders · PR 97, migration 095. One payment for each order, always its total. Practice only.
+
+C4 order messages · Migration 096. Ready messages for each order step, the courier name, and a coupon in cart reminders that is checked again before each message.

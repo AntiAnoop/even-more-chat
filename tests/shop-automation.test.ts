@@ -6,6 +6,7 @@ import {runAutomations,simulatorRound} from '../server/automation.ts'
 import {problems,shopRecipes,workflows,type Graph} from '../shared/automation.ts'
 import {placed,reached,tidy} from '../shared/canvas.ts'
 import {starters,templates} from '../shared/marketing.ts'
+import {dayIn} from '../shared/visit.ts'
 import {money,paiseOf,productRow,typed,wholeOf} from '../shared/shop.ts'
 
 const {owner}=people,invalid={code:'22023'}
@@ -130,11 +131,35 @@ test('an order update speaks of its own state, and stops when the order was canc
  const e=await make();await move(e,'confirmed');await db.query("update public.orders set state='cancelled' where id=$1",[e]);await due();assert.equal((await runs(confirmed)).at(-1)!.reason,'order_cancelled');assert.ok((await log()).includes('Template not sent: the order was cancelled'));assert.equal((await bodies()).length,3)
  }finally{await db.close()}
 })
+test('a shipped message names the courier, and is not sent without one',async()=>{
+ const {db,call,w,one,template,flow,runs,sent}=await setup()
+ try{
+ const t=await template('{{courier}}: {{tracking}}',{courier:'Fast',tracking:'https://example.com'}),part=(p:string)=>({from:'order',part:p}),id=await flow({trigger:{type:'order',status:'shipped'},steps:[{id:'t',type:'template',template:t,mapping:{courier:part('courier'),tracking:part('tracking')}}]})
+ const lead=randomUUID(),kit=randomUUID();await call(owner,"capture_lead($1,$2,'Nila Shopper','+919811330001',null,null)",[w,lead]);await call(owner,"record_consent($1,$2,$3,true,'Signed form')",[w,lead,randomUUID()]);await call(owner,"save_product($1,$2,null,'Kit',null,'',10000,null,null,null,true,null,false)",[w,kit])
+ for(const by of ['','Fast Courier']){const o=randomUUID(),version=async()=>(await one<{version:number}>('select version from public.orders where id=$1',[o])).version;await call(owner,"save_order($1,$2,$3,null,$4,0,0,'','',10000)",[w,lead,o,JSON.stringify([{product:kit,quantity:1}])]);await call(owner,"save_delivery($1,$2,0,'','',$3,'https://example.com/t')",[w,o,by]);for(const to of ['confirmed','shipped'])await call(owner,'move_order($1,$2,$3,$4,true)',[w,o,await version(),to]);await runAutomations(db)}
+ assert.deepEqual((await sent()).map(x=>x.body),['Fast Courier: https://example.com/t']);assert.deepEqual((await runs(id)).map(r=>r.reason).sort(),['missing_data',null].sort())
+ }finally{await db.close()}
+})
+test('a cart reminder carries a coupon only while it works for that cart and customer',async()=>{
+ const {db,call,w,template,flow,cart,order,events,runs,sent}=await setup()
+ try{
+ await call(owner,'save_sections($1,$2,$3)',[w,(await call<{version:number}>(owner,'workspace_setup($1)',[w])).version,JSON.stringify([{key:'offers',shown:true}])]);
+ const day=dayIn('Asia/Kolkata'),make=async(code:string,terms:object={})=>{const id=randomUUID();await call(owner,"save_offer($1,$2,null,$3,'',$4,$4,null,$5)",[w,id,code,day,JSON.stringify({code,percent:10,minimum:0,once:true,...terms})]);return id}
+ const good=await make('TEN',{most:50000}),big=await make('BIG',{minimum:500000}),plain=randomUUID();await call(owner,"save_offer($1,$2,null,'No code','',$3,$3,null)",[w,plain,day])
+ const t=await template('{{coupon}}',{coupon:'TEN'}),hindi=await template('{{coupon}}',{coupon:'TEN'},'hi'),step=(id:string,use=t)=>({id:'t',type:'template',template:use,mapping:{coupon:{from:'order',part:'coupon:'+id}}})
+ for(const [trigger,id] of [['cart',randomUUID()],['cart',plain],['cart','x'],['created',good],['order',good]])await assert.rejects(flow({trigger:{type:trigger},steps:[step(id)]}),invalid)
+ const id=await flow({trigger:{type:'cart'},steps:[step(good),{...step(good,hindi),id:'h'}]}),go=async(name:string,phone:string)=>{await cart(name,61,{phone});await events();await runAutomations(db)}
+ await go('one','+919811330005');const [english,other]=(await sent()).map(x=>x.body);assert.match(english,/^TEN \(10% off, up to ₹500, until \d+ \w+ \d{4}\)$/);assert.match(other,/^TEN \(10% की छूट, ₹500 तक, .+ तक\)$/)
+ await call(owner,'set_workflow($1,$2,false)',[w,id]).catch(()=>db.query('update public.workflows set enabled=false where id=$1',[id]))
+ const small=await flow({trigger:{type:'cart'},steps:[step(big)]});await go('two','+919811330006');assert.deepEqual(await runs(small),[{state:'stopped',reason:'coupon_over'}]);await db.query('update public.workflows set enabled=false where id=$1',[small])
+ const late=await flow({trigger:{type:'cart'},steps:[step(good)]});await db.query('update crm_fake.offers set stopped_at=now() where id=$1',[good]);await go('three','+919811330007');assert.deepEqual(await runs(late),[{state:'stopped',reason:'coupon_over'}]);assert.equal((await sent()).length,2);void order
+ }finally{await db.close()}
+})
 test('the shop examples need a template first, and their words fit it',()=>{
- for(const [name,example] of [['Remind about a left cart','Cart reminder'],['Order updates','Order update']] as const){
+ for(const [name,example] of [['Remind about a left cart','Cart reminder'],['Order updates','Order update'],['Confirm each order','Order confirmed'],['Send the tracking link','Order shipped'],['Ask after delivery','Order delivered'],['Remind about a left cart','Cart reminder with a coupon']] as const){
    const g:Graph=structuredClone(shopRecipes[name].graph);assert.deepEqual(problems(g),['Step 1: choose an approved template.']);assert.equal(reached(g.steps).size,g.steps.length);assert.ok(placed(tidy(g)))
    const s=starters[example],id=randomUUID(),variables=Object.keys(s.samples),t=templates.parse([{...s,id,language:'en',state:'approved',reason:null,version:0,variables}])
-   g.steps[0]={id:'s1',type:'template',template:id,mapping:Object.fromEntries(variables.map(v=>[v,v==='name'?{from:'name' as const}:{from:'order' as const,part:v}]))};assert.deepEqual(problems(g,t),[])
+   g.steps[0]={id:'s1',type:'template',template:id,mapping:Object.fromEntries(variables.map(v=>[v,v==='name'?{from:'name' as const}:{from:'order' as const,part:v==='coupon'?'coupon:'+randomUUID():v}]))};assert.deepEqual(problems(g,t),[])
    assert.equal(problems({...g,trigger:{type:'created'}},t).length,1)
  }
 })
