@@ -208,7 +208,7 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
    }
  }
  // The list is in order of names, and Demo Academy stays the first: the tests and new visitors open that one.
- for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]],['salon','Gym','Glow Fitness and Spa',[['Riya Example','Member'],['Aman Example','Member'],['Zoya Example','Trial or first visit']]],['travel','Tour operator','Happy Trails Travel',[['Ishan Example','Quote sent'],['Meher Example','Booked']]]] as const){
+ for(const [id,type,name,leads] of [['realestate','Builder','Green Park Homes',[['Arjun Example','Visit planned'],['Neha Example','Negotiation']]],['d2c','Boutique','Kurta House',[['Mira Example','Interested'],['Tara Example','Ordered']]],['general',null,'My small business',[['Dev Example','New']]],['clinic','Clinic','Smile Care Clinic',[['Sana Example','Appointment booked'],['Kabir Example','Enquiry']]],['salon','Gym','Glow Fitness and Spa',[['Riya Example','Member'],['Aman Example','Member'],['Zoya Example','Trial or first visit']]],['travel','Tour operator','Happy Trails Travel',[['Ishan Example','Quote sent'],['Meher Example','Booked']]],['services','Repair','QuickFix Home Services',[['Ritu Example','Site check'],['Kabir Example','Work started']]]] as const){
    const pack=packOf(id)!,w=await call(owner,'start_business($1,$2,$3,$4,$5,$6,$7)',[name,id,type,JSON.stringify(starter(pack.name)),JSON.stringify(pack.fields),pack.starts,'Asia/Kolkata'])
    for(const [i,[who,stage]] of leads.entries()){
      await call(owner,'capture_lead($1,$2,$3,$4,$5,null)',[w,randomUUID(),who,'+91981110000'+(i+1),'Website'])
@@ -266,6 +266,13 @@ export async function samples(demo:Awaited<ReturnType<typeof buildDemo>>){
        const quote=randomUUID();await call(owner,"save_quote($1,$2,null,$3,$4,$5,0,'Breakfast included. Flights not included.',$6,$7,$8)",[w,quote,await call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,who]),title,JSON.stringify(lines),JSON.stringify(days),addDays(dayIn('Asia/Kolkata'),7),lines.reduce((n,l)=>n+l.quantity*l.price,0)])
        await call(owner,"decide_quote($1,$2,0,'sent',null)",[w,quote]);if(to==='accepted')await call(owner,"decide_quote($1,$2,1,'accepted',null)",[w,quote])
      }
+   }
+   if(id==='services'){
+     // A first look today, work from an accepted quote tomorrow, and one that is late.
+     const now=dayIn('Asia/Kolkata'),who=(name:string)=>call<string>(owner,'(select id from leads where tenant_id=$1 and name=$2)',[w,name]),quote=randomUUID(),kabir=await who('Kabir Example'),ritu=await who('Ritu Example')
+     await call(owner,"save_quote($1,$2,null,$3,'AC service, 2 units','[{\"name\":\"Deep cleaning\",\"quantity\":2,\"price\":89900},{\"name\":\"Gas refill\",\"quantity\":1,\"price\":250000}]',0,'30 days warranty on the work.','[]',$4,429800)",[w,quote,kabir,addDays(now,7)]);await call(owner,"decide_quote($1,$2,0,'sent',null)",[w,quote]);await call(owner,"decide_quote($1,$2,1,'accepted',null)",[w,quote])
+     for(const [lead,kind,title,area,address,day,from,till,own] of [[ritu,'check','See the kitchen leak','Kothrud','Flat 4, Example Heights',now,'16:00','18:00',true],[kabir,'work','AC service, 2 units','Baner','Bungalow 9, Example Lane',addDays(now,1),'10:00','12:00',true],[ritu,'work','Fan repair','Kothrud','Flat 4, Example Heights',addDays(now,-1),'12:00','14:00',false]] as const)
+       await call(owner,'save_job($1,$2,null,$3,$4,$5,$6,$7,(select user_id from memberships where tenant_id=$1 and role=$8 and $9::boolean limit 1),$10,$11,$12,$13,null)',[w,randomUUID(),lead,kind,title,area,address,'owner',own,day,from,till,lead===kabir?quote:null])
    }
    if(id==='general'){
      // A section the owner built: one entry on each step.

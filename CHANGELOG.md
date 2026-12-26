@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Jobs for home and professional services: first look or work, person, area, address, day and arrival time, sent in the chat, marked from the trip to done, and a report of late jobs.
 - Fixed: a reminder written in the same instant as a change (paper received, membership cancelled) could still go out.
 - Quotes for travel, vehicles, services, events and wholesale: lines, versions, day-by-day plan, sent in the chat, accepted or refused, advance and balance by UPI (practice), and a report.
 - Memberships for gyms, salons and spas: plans, renewal without a gap, price by UPI (practice), reminders before the end, and a report of renewals and customers who stopped coming.
