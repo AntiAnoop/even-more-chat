@@ -88,3 +88,5 @@ Migration 100 · The database refuses two appointments of one person at one time
 Migration 102 · In the chat a customer only sees and changes the appointments of the lead linked to that chat, and never why a time is taken. An answer is only accepted when it was offered, and the time is checked again when it is booked.
 
 Migration 103 · Only somebody who may edit the lead can ask for the fee, and its amount comes from the database, not from the screen. The appointment report counts only leads the reader may see.
+
+Migration 104 · Plans are changed by owners and managers only. Selling, renewing and cancelling need the right to edit that lead, and the price comes from the plan in the database. Lists and the renewal report count only leads the reader may see. Memberships are part of the lead's export and go when the lead is erased.

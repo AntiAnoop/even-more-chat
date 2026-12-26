@@ -2,9 +2,9 @@ import type {IconName} from './icons'
 
 // What each kind of business starts with. Only starting points: a workspace gets its own copy and the owner changes it freely.
 export type Outcome='open'|'won'|'lost'
-export type SectionKey='properties'|'courses'|'applications'|'people'|'services'|'visits'|'payments'|'offers'|'products'|'orders'|'ads'|'assistant'
+export type SectionKey='properties'|'courses'|'applications'|'people'|'services'|'visits'|'memberships'|'payments'|'offers'|'products'|'orders'|'ads'|'assistant'
 // page: its place in the menu. extra: only some businesses need it, so it is added with +.
-export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},courses:{page:'Courses',extra:true},applications:{page:'Applications',extra:true,needs:'courses'},people:{page:'Staff and timings',extra:true},services:{page:'Services',extra:true},visits:{page:'Site visits',extra:true},payments:{page:'Payments',extra:true},offers:{page:'Offers',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
+export const sections:Record<SectionKey,{page:string,extra:boolean,needs?:SectionKey}>={properties:{page:'Properties',extra:true},courses:{page:'Courses',extra:true},applications:{page:'Applications',extra:true,needs:'courses'},people:{page:'Staff and timings',extra:true},services:{page:'Services',extra:true},visits:{page:'Site visits',extra:true},memberships:{page:'Memberships',extra:true},payments:{page:'Payments',extra:true},offers:{page:'Offers',extra:true},products:{page:'Products',extra:true},orders:{page:'Orders',extra:true,needs:'products'},ads:{page:'Meta ads',extra:false},assistant:{page:'AI assistant',extra:false}}
 // Education plans calls and campus visits in the same calendar. Everywhere else the page keeps its own name.
 export const pageName=(page:string,category?:string|null)=>page==='Site visits'&&category==='education'?'Calls and visits':page==='Site visits'&&(category==='clinic'||category==='salon')?'Appointments':page==='Staff and timings'&&category==='clinic'?'Doctors':page
 export const keyOf=(page:string)=>(Object.keys(sections) as SectionKey[]).find(k=>sections[k].page===page)
@@ -33,7 +33,7 @@ export const packs:Pack[]=[
   starts:['people','services','visits','payments'],coming:[],templates:['Appointment confirmed','Your appointment is near','Follow-up visit reminder'],recipes:['Clinic menu']},
  {id:'salon',name:'Salon, spa and fitness',icon:'spark',types:['Salon','Spa','Gym','Yoga','Tattoo studio','Make-up artist'],
   stages:[['Enquiry','open'],['Trial or first visit','open'],['Member','won'],['Lost','lost']],fields:[text('Service'),text('Preferred staff'),day('Birthday')],
-  ...usual,starts:['people','services','visits','payments'],coming:['Memberships'],templates:['Appointment confirmed','Your appointment is near']},
+  ...usual,starts:['people','services','visits','memberships','payments'],coming:[],templates:['Appointment confirmed','Your appointment is near','Membership ends soon']},
  {id:'travel',name:'Travel and hotels',icon:'send',types:['Tour operator','Hotel or homestay','Visa help','Taxi and rentals'],
   stages:[['Enquiry','open'],['Quote sent','open'],['Changes','open'],['Booked','won'],['Lost','lost']],fields:[text('Destination'),day('Travel date'),number('Travellers'),number('Budget (₹)')],
   ...usual,coming:['Packages and rooms','Trip quotes','Bookings'],templates:['Quote follow-up']},

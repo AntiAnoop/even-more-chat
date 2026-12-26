@@ -180,4 +180,6 @@ C5 follow-up days · PR 103, migration 101. The reminder starts on the chosen da
 
 C5 self-booking · PR 104, migration 102. One automation step that asks for service, person, day and time with numbered answers. It offers times at least one hour ahead within 14 days, at most three planned appointments for a lead, and hands over when it cannot help.
 
-C5 fee by UPI and bookings report · Migration 103. One payment for an appointment, due on its day, cancelled with the appointment unless money was recorded. The report counts appointments whose time has come.
+C5 fee by UPI and bookings report · PR 105, migration 103. One payment for an appointment, due on its day, cancelled with the appointment unless money was recorded. The report counts appointments whose time has come.
+
+C5 memberships · Migration 104. A sold membership keeps its plan name, price and last day. A renewal points at the one it follows, so it can happen once and starts the day after. Reminders a week before, on the last day and the day after stop when it is renewed or cancelled.
