@@ -126,3 +126,5 @@ Migration 122 · Reminders before a booking follow the same permission and phone
 Migration 123 · Only owners and managers change collections. Anyone who takes orders can mark a product sold out for today. The list of customers waiting for stock shows only leads the member may see, moves when leads are merged, goes when a lead is erased, and is in the export. The automatic message needs marketing permission.
 
 Migration 124 · Only owners and managers set company prices, credit limits and extras. The server works out every price again when an order is saved. A member who may not see every contact of a company learns only that its limit is passed, not how much it owes. A price list goes only to a contact of that company.
+
+Migration 125 · Only the owner sets up branches and sees who works where. A branch gives nobody access to more leads: that still follows the assigned person, the team and the rights. Numbers by branch and the money on Home are for owners and managers and count only leads they may open.

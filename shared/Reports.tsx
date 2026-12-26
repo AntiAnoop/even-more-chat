@@ -10,6 +10,7 @@ import QuoteReport from './QuoteReport'
 import BookingReport from './BookingReport'
 import DriveReport from './DriveReport'
 import FoodReport from './FoodReport'
+import {BranchReport} from './Branches'
 import DealerReport from './DealerReport'
 import CollectionReport from './CollectionReport'
 import Days from './DayBars'
@@ -65,6 +66,7 @@ export default function Reports({client,workspace,role}:Session){
  <Stat label="Typical reply time" value={r.median_minutes===null?'No data':span(r.median_minutes)} help="Median, replies by people"/><Stat label="Waiting for a reply" value={r.unanswered} help="Now"/><Stat label="Overdue follow-ups" value={r.overdue} help="Now"/></View>
  <Card><Heading>New leads each day</Heading>{r.added?<Days key={days} rows={r.daily}/>:<Muted>No new leads in this period.</Muted>}</Card>
  <Card><Heading>All leads by stage, now</Heading><Bars rows={r.stages}/></Card>
+ {!narrowed&&(role==='owner'||role==='manager')&&<BranchReport client={client} workspace={workspace} days={days} round={round} orders={on('orders')} payments={on('payments')}/>}
  {!narrowed&&<DealReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('orders')&&<SalesReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&food&&on('orders')&&<FoodReport client={client} workspace={workspace} days={days} round={round}/>}
