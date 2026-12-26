@@ -37,7 +37,7 @@ export function SendProduct({client,workspace,thread,close,changed}:Tool){
    close();changed()
  }
  const locked=busy||unconfirmed
- return <Inset>{!picked?<ProductPicker client={client} workspace={workspace} word="Choose" choose={p=>{pick(p);request.current=requestId();tell('');warn('')}}/>:<>
+ return <Inset>{!picked?<ProductPicker whole client={client} workspace={workspace} word="Choose" choose={p=>{pick(p);request.current=requestId();tell('');warn('')}}/>:<>
  <ProductLine client={client} workspace={workspace} p={picked}/>{picked.stock===0&&<Notice tone="warn">This product is out of stock.</Notice>}
  <Field label="Add a few words (optional)" multiline maxLength={1000} editable={!locked} value={words} onChangeText={write}/>
  <Row><Tap tone="primary" label={busy?'Sending…':unconfirmed?'Check again':'Send product'} disabled={busy} press={()=>void send()}/><Tap label="Choose another" disabled={locked} press={()=>pick(null)}/></Row></>}

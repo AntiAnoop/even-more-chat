@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add sizes and colours to a product, each with its own stock and price.
 - Link a student and a parent, and choose who gets papers and news and who gets fee messages.
 - Ask the application fee and the course fee of a student, at once or in up to 12 monthly instalments, and see on the application what was paid.
 - Reports show how many enquiries applied, have a seat and got admission, by course, source and team member.
