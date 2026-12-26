@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Restaurants: a menu with veg marks sent as one message, food orders for delivery or pick-up in kitchen words, table bookings by size and time without double booking, and a report of top dishes and busy hours.
 - Vehicles with the on-road price in parts, test drives and service times without double booking, pick-up and drop, quotes that start from a vehicle, and a test drive to sale report.
 - Bookings for trips and events: hold a date that opens again by itself, a month view, a limit for each day, from quote to finished, sent in the chat, with a report by place, month and team member.
 - Hotel rooms: kinds of room, prices by season, free rooms for any days, holds that end by themselves, arrival and leaving, sent in the chat, and paid by UPI (practice).

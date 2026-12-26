@@ -9,6 +9,7 @@ import RenewalReport from './RenewalReport'
 import QuoteReport from './QuoteReport'
 import BookingReport from './BookingReport'
 import DriveReport from './DriveReport'
+import FoodReport from './FoodReport'
 import JobReport from './JobReport'
 import AppointmentReport from './AppointmentReport'
 import AdmissionReport from './AdmissionReport'
@@ -50,7 +51,7 @@ function Days({rows}:{rows:{day:string,n:number}[]}){
 }
 export default function Reports({client,workspace,role}:Session){
  const [days,choose]=useState(30),[round,again]=useState(0),[person,whose]=useState(''),[origin,from]=useState(''),[lost,fail]=useState(false)
- const {on}=useLayout(),list=useLoad(async()=>report.parse((await client.rpc('lead_report',{workspace,days,person:person||null,origin:origin||null}).throwOnError()).data),[workspace,days,person,origin].join('|'))
+ const {on,food}=useLayout(),list=useLoad(async()=>report.parse((await client.rpc('lead_report',{workspace,days,person:person||null,origin:origin||null}).throwOnError()).data),[workspace,days,person,origin].join('|'))
  const r=list.data,narrowed=!!person||!!origin
  const save=async(r:z.infer<typeof report>)=>{
    fail(false)
@@ -72,6 +73,7 @@ export default function Reports({client,workspace,role}:Session){
  <Card><Heading>All leads by stage, now</Heading><Bars rows={r.stages}/></Card>
  {!narrowed&&<DealReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('orders')&&<SalesReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&food&&on('orders')&&<FoodReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('applications')&&<AdmissionReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('visits')&&on('people')&&<AppointmentReport client={client} workspace={workspace} days={days} round={round}/>}
  {!narrowed&&on('quotes')&&<QuoteReport client={client} workspace={workspace} days={days} round={round}/>}

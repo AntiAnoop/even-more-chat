@@ -517,3 +517,12 @@ test('the last test car and one person go to one customer at a time',async t=>{
  const all=await together(8,n=>save(n,n%2));assert.equal(wins(all),4,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['DR001'],JSON.stringify(all))
  const one=await together(4,n=>save(n+8,n%2,ids[owner],'14:00','15:00'));assert.equal(wins(one),1,JSON.stringify(one));assert.deepEqual([...new Set(one.map(x=>x.code).filter(Boolean))],['DR002'],JSON.stringify(one))
 })
+test('the last table goes to one party, also when the owner takes a table away',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),kinds=[randomUUID(),randomUUID()],ids=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'tables',shown:true}])])
+ for(const [n,kind] of kinds.entries())await db.call(owner,'save_table_kind($1,$2,null,$3,4,3)',[w,kind,'Table '+n]);for(let n=0;n<12;n++)who.push(await lead(db,'Party '+n,'+9198445000'+(10+n),agent))
+ const save=(n,kind,expected=null)=>db.call(owner,"save_table_booking($1,$2,$3,$4,$5,1,4,'2099-01-01','19:00','20:30','')",[w,ids[n],expected,who[n],kinds[kind]])
+ const all=await together(12,n=>save(n,n%2));assert.equal(wins(all),6,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['TB001'],JSON.stringify(all))
+ // Everybody asks for the other size at once, while others cancel: nothing locks up and nothing is booked twice.
+ const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(won.length*2,i=>i%2?db.call(owner,"move_table_booking($1,$2,0,'cancelled')",[w,ids[won[i>>1]]]):save(won[i>>1],1-won[i>>1]%2,0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','TB001'].includes(x.code)),[],JSON.stringify(moved))
+ for(const kind of kinds)assert.ok(await db.one("select coalesce(sum(count),0)::int v from crm_fake.table_bookings where kind_id=$1 and state='planned'",[kind])<=3)
+})
