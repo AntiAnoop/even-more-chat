@@ -101,6 +101,7 @@ Types: restaurant, cloud kitchen, bakery, caterer, tiffin service.
 - **Journey:** New → Ordered → Regular → Inactive
 - **Deep parts:** item on or off by time, choices and extras, tables by size and time, pause or skip a tiffin day
 - **Reports:** top dishes, busy hours, repeat orders
+- **Dine-in:** order at the table with one bill, plan in [DINE_IN](DINE_IN.md)
 
 ### 8. Automobile
 Types: car or bike dealer, used vehicles, service centre, rentals, spare parts.
