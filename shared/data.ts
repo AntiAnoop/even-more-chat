@@ -47,6 +47,10 @@ export function useAction(denied:()=>void){
        code==='TB001'?'All tables of this size are taken at this time. Choose another table or time.':
        code==='TB002'?'This table is too small for so many guests.':
        code==='TB003'?'This table still has bookings. Move or cancel them first.':
+       code==='TB004'?'There is not enough of a dish, or no dish on the menu yet. Check the menu.':
+       code==='TB005'?'The bill for this table is already made. Reopen the table first.':
+       code==='TB006'?'This table is in use. Finish its bill first.':
+       code==='TB007'?'An order still has to be accepted, or there is nothing on the bill yet.':
        code==='DR002'?'This person is busy at this time. Choose another time or person.':
        code==='IT001'?'Something here is on hold, booked or sold. Open it again first.':
        code==='AP001'?'This batch is full. Choose another batch, or add seats to it.':

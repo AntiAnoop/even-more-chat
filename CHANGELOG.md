@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Restaurants: orders at the table. Add tables by name, accept a guest's order with its minutes, add dishes, and make one bill for the table with GST. Staff mark it paid by cash, UPI or card. Guests cannot order by themselves yet: a practice button stands in for them.
 - Branches with their own staff, leads and numbers. Home shows money and today's work, by role.
 - Dealers: own prices for a company, sent as a price list in a chat, and a credit limit that warns in an order. Products: extras such as cheese or gift wrap.
 - Products: collections that can be sent in a chat, a switch for sold out today, and a list of customers who asked for something out of stock, told by hand or by an automation.

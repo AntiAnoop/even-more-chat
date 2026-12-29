@@ -14,8 +14,9 @@ await withDemo(async({demo,people,enter,shot})=>{
  await click('Back to Leads');await click('More');await click('Appointments');await click('Mira Example arrived');await see('Number 1');await see('Next one');await click('Send the number to Mira Example');await see('Number sent')
  await click('Set delay of Dr. Meera Example');await click('30 minutes late');await see('Dr. Meera Example: 30 minutes late');await click('Tell everyone waiting: 1');await see('Told: 1');await page.getByText('Running late today?',{exact:true}).scrollIntoViewIfNeeded();await fits();await shot(page,'desk-2-today')
  await click('Call in Mira Example');await see('Called in');assert.deepEqual((await bodies()).slice(-2).map(b=>b.split('\n')[0]),['Your number with Dr. Meera Example: 1','Dr. Meera Example is running about 30 minutes late today.'])
- const label=await page.evaluate(d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-IN',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}),next);if(!await page.getByRole('button',{name:label,exact:true}).count())await click('Next week')
- const to=page.getByRole('button',{name:label,exact:true});if(await to.count())await to.click();else await page.getByRole('button',{name:new RegExp(' '+Number(next.slice(-2))+'\\b|\\b'+Number(next.slice(-2))+' ')}).first().click()
+ // Tomorrow is in the week on the screen, or in the next one.
+ const label=await page.evaluate(d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-IN',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}),next),n=Number(next.slice(-2)),to=page.getByRole('button',{name:label,exact:true}).or(page.getByRole('button',{name:new RegExp(' '+n+'\\b|\\b'+n+' ')}))
+ if(!await to.count())await click('Next week');await to.first().click()
  await see(other.name);await click('Cancel appointment');await click('Yes, cancel it');await see('Waiting for a time like this');await page.getByText('Waiting for a time like this',{exact:true}).scrollIntoViewIfNeeded();await fits();await shot(page,'desk-3-free');await click('Offer this time to Mira Example');await see('Offer sent');assert.match((await bodies()).at(-1),/^A time is free with Dr\. Meera Example\n/)
  assert.deepEqual(s.errors,[]);console.log('PASS arriving, numbers, a delay and the waiting list')
 })
