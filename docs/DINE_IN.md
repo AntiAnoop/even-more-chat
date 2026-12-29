@@ -49,6 +49,8 @@ Built, waits for the owner to look at it. Branch `feature/dine-in`, migration 12
 
 How it is built: `place_table_order` puts an order on the live bill of its table, or opens one. `move_table_order` accepts, finishes and takes off. `move_table_bill` makes the bill, reopens it, marks it paid and takes that back. `table_floor` is the one read. Every change of a table waits on advisory lock 7126 of the workspace. Screens are in `shared/DineIn.tsx`, reached from Table bookings. Tests: `tests/dine-in.test.ts`, `tests/demo-dine-in.mjs`.
 
+The same branch pins `node-forge` 1.5.0, an Expo build tool, because `pnpm audit` reported 1.4.5 on 29 December.
+
 Not in step 1, on purpose: guests have no page, bills have no customer, the food report leaves dine-in out, and bills are not in an export.
 
 Done when: two people cannot open two bills for one table, a repeated request adds nothing twice, the bill adds up to the paisa, other companies see nothing, and it works at 360 px in English and Hindi.
