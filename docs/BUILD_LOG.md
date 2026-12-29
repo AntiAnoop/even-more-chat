@@ -228,4 +228,6 @@ C6 wholesale · PR 115, migration 114. Products get a pack, a smallest order and
 
 + branches, a home page for each role · Migration 125. The owner sets up branches with their areas and staff. A lead gets its branch by hand or by area words, and an agent there gets it. Reports count by branch. Home shows money first to owners and managers and today's work first to staff.
 
+Dine-in step 1: tables, one bill for each table, GST · Migration 126, on `feature/dine-in`. Its own tables, because an order of the shop always needs a lead (ADR 017). One function lets orders in, for staff now and guests later. The bill fixes its sums and number when it is made.
+
 GitHub now has five checks: the unit tests run as `verify` and `verify-2`, half of the files each, because together they passed the 10-minute limit. The same tests run, and a merge needs all five.

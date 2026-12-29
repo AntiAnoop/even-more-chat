@@ -41,11 +41,15 @@ Plan agreed with the owner on 29 December 2026. It extends the restaurant catego
 Each step is one branch and one pull request, shown to the owner before the next one starts.
 
 ### Step 1: tables, one bill per table, GST
-Branch `feature/dine-in`, migration 126.
+Built, waits for the owner to look at it. Branch `feature/dine-in`, migration 126.
 - Owners and managers add tables by name, for example 1 to 12, and set GST (none, 5% or 18%, with the GST number).
 - Staff add dishes to a table, accept a guest's order with its minutes, mark food ready, make the bill, mark it paid and reopen it.
 - "Try a guest order" stands in for the guest page until step 2.
 - The way in for a guest order is `crm_fake.place_table_order`. Step 2 must use it and add no second one.
+
+How it is built: `place_table_order` puts an order on the live bill of its table, or opens one. `move_table_order` accepts, finishes and takes off. `move_table_bill` makes the bill, reopens it, marks it paid and takes that back. `table_floor` is the one read. Every change of a table waits on advisory lock 7126 of the workspace. Screens are in `shared/DineIn.tsx`, reached from Table bookings. Tests: `tests/dine-in.test.ts`, `tests/demo-dine-in.mjs`.
+
+Not in step 1, on purpose: guests have no page, bills have no customer, the food report leaves dine-in out, and bills are not in an export.
 
 Done when: two people cannot open two bills for one table, a repeated request adds nothing twice, the bill adds up to the paisa, other companies see nothing, and it works at 360 px in English and Hindi.
 

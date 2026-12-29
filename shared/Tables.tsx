@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react'
 import {View} from 'react-native'
 import {z} from 'zod'
+import DineIn from './DineIn'
 import {DayField,dayOf} from './DueLine'
 import {requestId} from './crm'
 import {useAction,useLoad,type Session} from './data'
@@ -66,13 +67,16 @@ function Kind({client,workspace,denied,start,close,done}:Scope & {start:TableKin
  {start&&(sure?<><Notice tone="warn">Delete this table size? Old bookings keep its name.</Notice><Row><Tap label="Yes, delete it" tone="danger" disabled={busy} press={()=>void remove()}/><Tap label="Keep it" disabled={busy} press={()=>ask(false)}/></Row></>:<Row><Tap tone="quiet" label="Delete table size" disabled={busy} press={()=>ask(true)}/></Row>)}</Card>
 }
 const tabs=[['today','On today'],['coming','Coming days'],['past','Past bookings']] as const
-export default function Tables({client,workspace,role,denied}:Session & {denied:()=>void}){
+export default function Tables(props:Session & {denied:()=>void}){
+ const [orders,show]=useState(false);return orders?<DineIn {...props} back={()=>show(false)}/>:<Bookings {...props} orders={()=>show(true)}/>
+}
+function Bookings({client,workspace,role,denied,orders}:Session & {denied:()=>void,orders:()=>void}){
  const scope={client,workspace,denied},boss=role==='owner'||role==='manager',[tab,show]=useState<typeof tabs[number][0]>('today'),[offset,skip]=useState(0),[editing,edit]=useState<TableBooking|'new'|null>(null),[setup,sort]=useState(false)
  const list=useLoad(async()=>tableList.parse((await client.rpc('list_table_bookings',{workspace,table_tab:tab,skip:offset}).throwOnError()).data),[workspace,tab,offset].join('|')),d=list.data
  useBar(setup?{title:'Your tables',back:()=>sort(false),backLabel:'Back to Table bookings'}:{refresh:list.reload,refreshLabel:'Refresh table bookings'})
  if(setup)return <Kinds {...scope}/>
  if(editing)return <Edit {...scope} start={editing==='new'?null:editing} close={()=>edit(null)} done={day=>{const now=dayIn('Asia/Kolkata');edit(null);show(day<now?'past':day===now?'today':'coming');skip(0);list.reload()}}/>
- return <><Row><Tap label="Book a table" tone="primary" press={()=>edit('new')}/>{boss&&<Tap label="Your tables" press={()=>sort(true)}/>}</Row>
+ return <><Row><Tap label="Book a table" tone="primary" press={()=>edit('new')}/><Tap label="Table orders" press={orders}/>{boss&&<Tap label="Your tables" press={()=>sort(true)}/>}</Row>
  <View style={{marginHorizontal:-16}}><Chips>{tabs.map(([key,label])=><Tap raw key={key} style={chipSize} label={say(label)+(d?' '+(d.counts[key]??0):'')} hint={fill('Show: *',say(label))} selected={tab===key} press={()=>{show(key);skip(0)}}/>)}</Chips></View>
  {list.failed?<><Notice>Could not load table bookings.</Notice><Row><Tap label="Try again" hint="Load table bookings again" press={list.reload}/></Row></>:!d?<Muted>Loading…</Muted>:!d.bookings.length?<Empty icon="clock" title={tab==='today'?'No tables booked today':'Nothing here yet'} help={boss?'First add your tables. Then choose the guests, the day and a free table.':'Choose the guests, the day and a free table.'}/>:d.bookings.slice(0,20).map(x=><Item key={x.id+':'+x.version} {...scope} item={x} edit={()=>edit(x)} changed={list.reload}/>)}
  {!!d&&(offset>0||d.bookings.length>20)&&<Row between>{offset>0?<Tap label="Previous" press={()=>skip(offset-20)}/>:<View/>}{d.bookings.length>20&&<Tap label="Next" press={()=>skip(offset+20)}/>}</Row>}</>
