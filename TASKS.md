@@ -12,7 +12,6 @@ Claim a row before editing. Rules in [AGENTS](AGENTS.md), "Cross-agent handoff".
 
 | Tool | Task and branch | Main files | Migrations | Database functions replaced |
 |---|---|---|---|---|
-| Claude | Dine-in, step 1: tables with a name, one bill per table, GST, on `feature/dine-in`. Plan in [DINE_IN](docs/DINE_IN.md) | new `DineIn`, `dine.ts`, `hindi-dine.ts`. Small changes in `Tables`, `data.ts`, `hindi.ts` | 126 | none |
 | Claude | + features, step P8, the last one: branches and a home page for each role, on `feature/c7-branches`. Then fixes from the owner's phone test. Order in [PLUS_FEATURES](docs/PLUS_FEATURES.md) | `Branches`, `HomeDay`, `Home`, `Team`, `Lead`, `Reports` | 125, replaces `lead_file` | none |
 
 ## Work that can proceed without accounts

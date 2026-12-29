@@ -41,7 +41,7 @@ Plan agreed with the owner on 29 December 2026. It extends the restaurant catego
 Each step is one branch and one pull request, shown to the owner before the next one starts.
 
 ### Step 1: tables, one bill per table, GST
-Built, waits for the owner to look at it. Branch `feature/dine-in`, migration 126.
+Built, PR 128. The owner asked for it on main and in the test app on 30 December 2026. Branch `feature/dine-in`, migration 126.
 - Owners and managers add tables by name, for example 1 to 12, and set GST (none, 5% or 18%, with the GST number).
 - Staff add dishes to a table, accept a guest's order with its minutes, mark food ready, make the bill, mark it paid and reopen it.
 - "Try a guest order" stands in for the guest page until step 2.
