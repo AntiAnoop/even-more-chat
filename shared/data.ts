@@ -26,7 +26,7 @@ export function useLoad<T>(load:()=>Promise<T>,key:string,keep=false){
 // words: a better explanation when someone else changed it first, when it is there already, or when no answer came back.
 export function useAction(denied:()=>void){
  const [busy,lock]=useState(false),[problem,warn]=useState('')
- async function act(task:()=>Promise<void>,words:{changed?:string,same?:string,lost?:string}={}):Promise<boolean>{
+ async function act(task:()=>Promise<void>,words:{changed?:string,same?:string,lost?:string,planned?:string}={}):Promise<boolean>{
    if(busy)return false
    lock(true);working(1);warn('')
    try{await task();return true}catch(error){
@@ -36,6 +36,34 @@ export function useAction(denied:()=>void){
        code==='23503'?'Some leads still use a stage you removed. Choose where they should go.':
        code==='23505'?words.same??'Two items have the same name. Use different names.':
        code==='55000'?'This workspace is closed. Reopen it in Data and closing first.':
+       code==='VS002'?words.planned??'Move or cancel the planned visits to this project first.':
+       code==='RM001'?'Not enough rooms are free on these nights. Choose other days or another room.':
+       code==='RM002'?'Guests have this room booked. Move or cancel those bookings first.':
+       code==='RM003'?'Too many guests for these rooms. Add a room.':
+       code==='BK001'?'That date is already taken. Choose another date.':
+       code==='BK002'?'The customer has not accepted this quote. Mark it accepted first, or only hold the date.':
+       code==='BK003'?'This quote already has a booking.':
+       code==='DR001'?'No test car is free at this time. Choose another time.':
+       code==='TB001'?'All tables of this size are taken at this time. Choose another table or time.':
+       code==='TB002'?'This table is too small for so many guests.':
+       code==='TB003'?'This table still has bookings. Move or cancel them first.':
+       code==='TB004'?'There is not enough of a dish, or no dish on the menu yet. Check the menu.':
+       code==='TB005'?'The bill for this table is already made. Reopen the table first.':
+       code==='TB006'?'This table is in use. Finish its bill first.':
+       code==='TB007'?'An order still has to be accepted, or there is nothing on the bill yet.':
+       code==='DR002'?'This person is busy at this time. Choose another time or person.':
+       code==='IT001'?'Something here is on hold, booked or sold. Open it again first.':
+       code==='AP001'?'This batch is full. Choose another batch, or add seats to it.':
+       code==='AP002'?'Students have applied here, so it cannot be deleted.':
+       code==='AP003'?'This student already has an application for this course.':
+       code==='PY002'?'That is more than what the customer paid and has not got back yet.':
+       code==='PY003'?'Money is recorded here. Take back the entry or finish the refund first.':
+       code==='AP004'?'This is the number of the person you already chat with. Write the other person’s number.':
+       code==='CS001'?'Another section already has this name.':
+       code==='CS002'?'There are still entries in this section. Hide it instead.':
+       code==='CL001'?'People are booked in this class. Free their seats or tell them first.':
+       code==='CL002'?'This class is full now. Choose another day or class.':
+       code==='SC001'?'This section is hidden. The owner can add it again under Sections in More.':
        code==='RS001'?'Sending is paused for this workspace. The owner can see why in More.':
        code==='RS002'?'All five places are taken.':
        code==='55006'?'A message to this person is still being sent. Try again in a minute.':

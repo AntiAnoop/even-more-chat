@@ -1,0 +1,16 @@
+import {withDemo} from './app.mjs'
+
+// An event planner holds a date from a quote, sees it on the calendar, confirms and sends it, and nobody else gets that day.
+await withDemo(async({demo,people,enter,shot})=>{
+ const {call,workspace:w,db}=demo,{version}=await call(people.owner,'workspace_setup($1)',[w]),d=new Date();d.setUTCMonth(d.getUTCMonth()+1,15);const day=d.toISOString().slice(0,10)
+ await db.query("update public.tenants set category='events' where id=$1",[w]);await call(people.owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['quotes','bookings'].map(key=>({key,shown:true})))])
+ const {page,click,fits}=await enter(people.owner,360),fill=(name,text)=>page.getByLabel(name,{exact:true}).fill(text),see=text=>page.getByText(text,{exact:true}).first().waitFor()
+ await click('More');await click('Quotes');await click('New quote');await page.getByRole('button',{name:/Mira Example/}).first().click();await fill('What is it for?','Sharma wedding');await fill('Place (optional)','Jaipur');await fill('Name of line 1','Hall and food');await fill('Price of one in line 1','250000');await click('Save quote');await click('I sent it myself');await see('Waiting for an answer')
+ await click('Back to More');await click('Bookings');await see('No coming bookings');await click('Show dates');await click('Later month');await page.getByRole('button',{name:/15.*: Free day$/}).click();await page.getByRole('button',{name:/Mira Example/}).first().click();await click('Use quote #1');await fill('How many people (optional)','300');await fits();await shot(page,'bookings-1-edit');await click('Save booking')
+ await click('Later month');await page.getByRole('button',{name:/15.*: On hold$/}).waitFor();await fits();await shot(page,'bookings-2-dates');await click('Show list');await click('Show: Held dates');await see('Date on hold');await fits()
+ await call(people.owner,"decide_quote($1,$2,1,'accepted',null)",[w,(await db.query('select id from crm_fake.quotes where tenant_id=$1',[w])).rows[0].id]);await click('Confirm booking');await click('Show: Coming bookings');await see('Date booked');await fits();await shot(page,'bookings-3-list')
+ await click('Back to More');await click('Chats');await click('Open conversation with Mira Example');await click('Attach and more');await click('Send a booking');await click('Send booking #1');await page.getByText(/Your booking is confirmed/).last().waitFor();await fits()
+ const agent=await enter(people.agent,1280),a=agent.page;await agent.click('More');await agent.click('Bookings');await agent.click('New booking');await a.getByRole('button',{name:/Mira Example/}).first().click();await a.getByLabel('Name of the booking',{exact:true}).fill('Birthday');await a.getByLabel('First day',{exact:true}).fill(day);await a.getByLabel('Last day',{exact:true}).fill(day);await agent.click('Save booking');await a.getByText('That date is already taken. Choose another date.',{exact:true}).waitFor();await agent.fits()
+ const again=await enter(people.owner,360);await again.click('More');await again.click('Reports');await again.page.getByText('1 of 1 quotes became bookings',{exact:true}).waitFor();await again.page.getByText('Jaipur',{exact:true}).waitFor();await again.fits()
+ console.log('PASS a date is held from a quote, confirmed and sent, and goes to one customer only')
+})

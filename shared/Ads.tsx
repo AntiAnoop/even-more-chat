@@ -1,3 +1,4 @@
+import PracticeLink from './PracticeLink'
 import React,{useRef,useState} from 'react'
 import {View} from 'react-native'
 import {z} from 'zod'
@@ -47,6 +48,12 @@ export default function Ads({client,workspace,denied}:Scope){
    if(await act(async()=>{await client.rpc('save_ad_form',{workspace,form:form?.id??request.current,expected:form?.version??null,...args}).throwOnError()})){edit(null);request.current=requestId()}
    page.reload()
  }
+ const rehearse=async(form:string,request:string)=>{
+   let result=''
+   const ok=await act(async()=>{result=z.string().parse((await client.rpc('practice_ad_lead',{workspace,form,request,said:'nothing'}).throwOnError()).data)})
+   page.reload()
+   return ok?result:''
+ }
  const practise=async(form:string,said?:Said)=>{
    if(await act(async()=>{await client.rpc('practice_ad_lead',{workspace,form,request:request.current,...said&&{said}}).throwOnError()}))request.current=requestId()
    page.reload()
@@ -76,7 +83,7 @@ export default function Ads({client,workspace,denied}:Scope){
  <Welcome form={f} busy={busy} choose={()=>{edit(null);greet(f.id)}} turn={on=>void turn(f.welcome,on)}/>
  {f.permission&&<View style={{gap:6}}><Muted>Send a practice lead who</Muted><Row>{([['yes','Said yes'],['no','Said no'],['nothing','Did not answer']] as const).map(([said,label])=><Tap key={said} label={label} hint={`Practice lead for ${f.name}: ${say(label)}`} disabled={busy} press={()=>void practise(f.id,said)}/>)}</Row></View>}
  <Row>{!f.permission&&<Tap label="Send a practice lead" hint={'Send a practice lead to '+f.name} disabled={busy} press={()=>void practise(f.id)}/>}<Tap tone="quiet" label="Edit" hint={'Edit '+f.name} disabled={busy} press={()=>{greet('');edit(f)}}/>
- <Tap tone="quiet" label={f.enabled?'Turn off':'Turn on'} hint={(f.enabled?'Turn off ':'Turn on ')+f.name} disabled={busy} press={()=>void save(f,{label:f.name,agent:f.assignee,active:!f.enabled})}/></Row></Card>)}
+ <Tap tone="quiet" label={f.enabled?'Turn off':'Turn on'} hint={(f.enabled?'Turn off ':'Turn on ')+f.name} disabled={busy} press={()=>void save(f,{label:f.name,agent:f.assignee,active:!f.enabled})}/></Row>{f.enabled&&<PracticeLink key={workspace+f.id} label="Simulate an ad lead" busy={busy} run={id=>rehearse(f.id,id)}/>}</Card>)}
  <Card><Heading>Chats from ads</Heading><Muted>Someone taps your ad and writes to you. The chat opens in Chats, and the person is added to Leads with nobody assigned.</Muted><Row><Tap label="Try a chat from an ad" disabled={busy} press={()=>void chat()}/></Row></Card>
  {!!data.campaigns.length&&<Card><Heading>Results by campaign</Heading>{data.campaigns.map((c,i)=><Row key={c.name+i} between><View style={{flex:1,minWidth:0}}><Body raw>{c.name}</Body></View><Muted>{`${c.leads} ${c.leads===1?'lead':'leads'} · ${c.won} won`}</Muted></Row>)}</Card>}
  {!!data.recent.length&&<Card><Heading>Latest from your ads</Heading>{data.recent.map(r=><View key={r.id} style={{gap:2}}><Row between><Body strong raw={!!r.lead}>{r.lead??(r.state==='refused'?'Not added':'Lead removed')}</Body><Pill tone={states[r.state][1]} label={states[r.state][0]}/></Row>

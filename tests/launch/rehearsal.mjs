@@ -66,7 +66,7 @@ await s.click('Create account');await s.page.getByText('Open the link in the ema
 const link=await until('The confirmation mail',async()=>{const {messages}=await (await fetch(mail+'/messages')).json(),m=messages.find(m=>m.To.some(t=>t.Address===login.email));return m&&(await (await fetch(mail+'/message/'+m.ID)).json()).HTML.match(/href=["']([^"']*\/verify\?[^"']+)/)?.[1]})
 const verify=new URL(link.replaceAll('&amp;','&'));await fetch(api+verify.pathname+verify.search,{redirect:'manual'})
 await s.page.getByLabel('Email',{exact:true}).fill(login.email);await s.page.getByLabel('Password').fill(login.password);await s.click('Sign in')
-await s.page.getByLabel('Workspace name').fill('Rehearsal school');await s.click('Create demo workspace')
+await s.page.getByLabel('Workspace name').fill('Rehearsal school');await s.click('Type of business: Choose one');await s.click('Type of business Education');await s.click('Create demo workspace')
 await s.page.getByText(/authenticator/i).first().waitFor();assert.deepEqual(s.errors,[]);await s.page.close();step('Signed up, confirmed and made a workspace in the browser')
 
 // Two-step sign-in, a customer message and a reply, all handled by the worker in its container.
@@ -124,6 +124,14 @@ const blank=mkdtempSync(join(tmpdir(),'crm-blank-'));mkdirSync(join(blank,'supab
 supabase('start','--workdir',blank,...off);assert.equal(db("select to_regclass('public.tenants') is null"),'t');step('A new, empty project runs')
 await certify();for(const what of ['tables','functions','sequences'])db(`alter default privileges in schema public grant all on ${what} to anon,authenticated,service_role`) // As older hosted projects do.
 const report=restore();console.log(report);assert.match(report,/Restored 1 workspaces/);assert.deepEqual(readdirSync(keys).filter(f=>f.startsWith('open')),[]);assert.equal(bulk(),filled);assert.equal(rights(),allowed);signIn();compose('start','worker','backup')
+await until('Restored worker stays paused',()=>health()==='restore-hold 503',90)
+assert.equal(db("select count(*) from pg_namespace where nspname='crm_restore_hold'"),'1')
+const review=readFileSync('infra/restore-review.sql','utf8')
+const held=db(review)
+assert.equal(db(review),held)
+assert.equal(health(),'restore-hold 503')
+db('drop schema crm_restore_hold restrict')
+assert.throws(()=>db(review))
 await until('Health after the restore',()=>health()==='ok 200',90)
 const again=member();await ok(again.auth.signInWithPassword(login));const [saved]=(await ok(again.auth.mfa.listFactors())).totp
 assert.deepEqual(await ok(again.from('tenants').select('id')),[]) // Still asks for the second step.

@@ -6,16 +6,18 @@ import Icon from './Icon'
 import {Body,Card,Empty,Field,Item,Muted,Notice,Row,Switch,Tap,color,when} from './ui'
 import {Told} from './Shell'
 import {say} from './say'
+import Branches from './Branches'
+import GiveLeads from './GiveLeads'
 
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1)
 
 const roles=['agent','manager','analyst'] as const
 export const staff=z.array(z.object({member_id:z.uuid(),address:z.string(),member_role:z.enum(roles),team_name:z.string().nullable()}))
 export type Member=z.infer<typeof staff>[number]
-const rights=z.record(z.string(),z.object({see_all:z.boolean(),export:z.boolean(),campaigns:z.boolean()}))
+const rights=z.record(z.string(),z.object({see_all:z.boolean(),export:z.boolean(),campaigns:z.boolean(),payments:z.boolean().default(false)}))
 type Rights=z.infer<typeof rights>[string]
 type Props=Session & {denied:()=>void}
-export default function Team({client,workspace,denied,invites}:Props & {invites:React.ReactNode}){
+export default function Team({client,workspace,role,denied,invites}:Props & {invites:React.ReactNode}){
  const {busy,problem,act}=useAction(denied)
  const list=useLoad(async()=>{
    const [team,may]=await Promise.all([client.rpc('member_scopes',{workspace}).throwOnError(),client.rpc('member_rights',{workspace}).throwOnError()])
@@ -27,6 +29,8 @@ export default function Team({client,workspace,denied,invites}:Props & {invites:
  {!!problem&&<Told>{problem}</Told>}
  {list.failed?<Notice>Could not load members. Refresh to check your access.</Notice>:!list.data?<Muted>Loading…</Muted>:!list.data.people.length?<Empty title="No members yet" help="Invite an agent below."/>:
  <Card style={{padding:0,paddingVertical:8,gap:0,overflow:'hidden'}}>{list.data.people.map(m=><Editor may={list.data?.may[m.member_id]} key={m.member_id+m.member_role+m.team_name} person={m} send={send} busy={busy}/>)}</Card>}
+ {list.data&&<GiveLeads client={client} workspace={workspace} role={role} denied={denied} agents={list.data.people.filter(m=>m.member_role==='agent').map(m=>({id:m.member_id,name:m.address}))}/>}
+ {list.data&&<Branches client={client} workspace={workspace} role={role} denied={denied} people={list.data.people.filter(m=>m.member_role!=='analyst').map(m=>({id:m.member_id,name:m.address}))}/>}
  {invites}</>
 }
 function Editor({person,may,send,busy}:{person:Member,may?:Rights,send:(fn:string,args:Record<string,unknown>)=>void,busy:boolean}){
@@ -42,6 +46,7 @@ function Editor({person,may,send,busy}:{person:Member,may?:Rights,send:(fn:strin
  {may&&!confirm&&<View style={{gap:8,paddingTop:12,borderTopWidth:1,borderColor:color.line}}><Body strong>What this person may do</Body>
  <Switch label="See every lead" help={person.member_role==='analyst'?'Can read all leads in the workspace, not only their team’s.':'Can open all leads and chats in the workspace, and reply to them.'} on={may.see_all} disabled={busy} set={allowed=>right('see_all',allowed)}/>
  {person.member_role!=='analyst'&&<Switch label="Export leads" help="Can save the leads they see as a file." on={may.export} disabled={busy} set={allowed=>right('export',allowed)}/>}
+ {person.member_role==='agent'&&<Switch label="Record payments" help="Can mark money as received after checking the bank." on={may.payments} disabled={busy} set={allowed=>right('payments',allowed)}/>}
  {person.member_role==='manager'&&<Switch label="Campaigns and automations" help="Turning this off also stops what they have running." on={may.campaigns} disabled={busy} set={allowed=>right('campaigns',allowed)}/>}
  <Muted>Each switch works at once. A new role puts them back to normal.</Muted></View>}</View>}</>
 }

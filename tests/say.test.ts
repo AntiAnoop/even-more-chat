@@ -6,7 +6,39 @@ import {hindi} from '../shared/hindi.ts'
 import {settings} from '../shared/hindi-settings.ts'
 import {ads} from '../shared/hindi-ads.ts'
 import {shop} from '../shared/hindi-shop.ts'
+import {people} from '../shared/hindi-people.ts'
 import {assistant} from '../shared/hindi-assistant.ts'
+import {sections} from '../shared/hindi-sections.ts'
+import {properties} from '../shared/hindi-properties.ts'
+import {payments} from '../shared/hindi-payments.ts'
+import {visits} from '../shared/hindi-visits.ts'
+import {visitLead} from '../shared/hindi-visit-lead.ts'
+import {visitAuto} from '../shared/hindi-visit-auto.ts'
+import {hindiOwn} from '../shared/hindi-own.ts'
+import {courses} from '../shared/hindi-courses.ts'
+import {members} from '../shared/hindi-members.ts'
+import {quotes} from '../shared/hindi-quotes.ts'
+import {jobs} from '../shared/hindi-jobs.ts'
+import {packages} from '../shared/hindi-packages.ts'
+import {rooms} from '../shared/hindi-rooms.ts'
+import {bookings} from '../shared/hindi-bookings.ts'
+import {vehicles} from '../shared/hindi-vehicles.ts'
+import {food} from '../shared/hindi-food.ts'
+import {finance} from '../shared/hindi-finance.ts'
+import {trade} from '../shared/hindi-trade.ts'
+import {ready} from '../shared/hindi-ready.ts'
+import {later} from '../shared/hindi-later.ts'
+import {cash} from '../shared/hindi-money.ts'
+import {boss} from '../shared/hindi-owner.ts'
+import {rewards} from '../shared/hindi-rewards.ts'
+import {gifts} from '../shared/hindi-gifts.ts'
+import {desk} from '../shared/hindi-desk.ts'
+import {classes} from '../shared/hindi-classes.ts'
+import {before} from '../shared/hindi-before.ts'
+import {collections} from '../shared/hindi-collections.ts'
+import {dealerPrices} from '../shared/hindi-dealer-prices.ts'
+import {branches} from '../shared/hindi-branches.ts'
+import {dine} from '../shared/hindi-dine.ts'
 import {presets} from '../shared/crm.ts'
 
 test('English is untouched, and Hindi falls back to English',()=>{
@@ -47,8 +79,8 @@ test('every translation keeps its numbers, and none is a stage name',()=>{
  for(const [from,to] of Object.entries(hindi))for(const mark of ['#','*'])assert.equal(to.split(mark).length,from.split(mark).length,from)
  for(const stage of Object.values(presets).flat().map(s=>s[0]))assert.ok(!Object.hasOwn(hindi,stage)||['Won','Lost'].includes(stage),stage)
  // The lists are merged into one, so a phrase in two of them would hide one.
- const daily=readFileSync('shared/hindi.ts','utf8').replace(/\.\.\.(settings|ads|shop|assistant),/g,'').replace(/^import .*\n/gm,'').replace('export const hindi:Record<string,string>=','(')+')',own=eval(daily.slice(daily.indexOf('({'))) as object
- const lists=[own,settings,ads,shop,assistant].flatMap(l=>Object.keys(l));assert.deepEqual(lists.filter((k,i)=>lists.indexOf(k)!==i),[],'twice')
+ const daily=readFileSync('shared/hindi.ts','utf8').replace(/\.\.\.(settings|ads|shop|assistant|sections|properties|visits|payments|visitLead|visitAuto|hindiOwn|courses|people|members|quotes|jobs|packages|rooms|bookings|vehicles|food|finance|trade|ready|later|cash|boss|rewards|gifts|desk|classes|before|collections|dealerPrices|branches|dine),/g,'').replace(/^import .*\n/gm,'').replace('export const hindi:Record<string,string>=','(')+')',own=eval(daily.slice(daily.indexOf('({'))) as object
+ const lists=[own,settings,ads,shop,assistant,sections,properties,visits,payments,visitLead,visitAuto,hindiOwn,courses,people,members,quotes,jobs,packages,rooms,bookings,vehicles,food,finance,trade,ready,later,cash,boss,rewards,gifts,desk,classes,before,collections,dealerPrices,branches,dine].flatMap(l=>Object.keys(l));assert.deepEqual(lists.filter((k,i)=>lists.indexOf(k)!==i),[],'twice')
  // A translation nobody uses is usually one whose English text changed.
  const code=readdirSync('shared').filter(f=>/\.tsx?$/.test(f)&&!f.startsWith('hindi')).map(f=>readFileSync('shared/'+f,'utf8')).concat(readFileSync('mobile/Inside.tsx','utf8')).join('\n').replace(/\\'/g,"'").replace(/&apos;/g,"'")
  // The database writes history in small letters, and a lead's activity and reasons in whole sentences: 'Deal added: ', 'Template not sent: ' and a reason.

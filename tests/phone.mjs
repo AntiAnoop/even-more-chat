@@ -25,6 +25,8 @@ async function find(match,what,tries=40){
 // A heading can have the same words as its button.
 const button=name=>find(n=>n.taps&&n.on&&(n.label===name||n.text===name),'button '+name),shows=text=>find(n=>n.text.includes(text)||n.label.includes(text),text)
 const tap=async name=>{const n=await button(name);adb('shell','input','tap',String(n.x),String(n.y));await wait(500)}
+// The menu is longer than the screen.
+const reach=async name=>{for(let i=0;i<8&&!screen().some(n=>n.taps&&n.on&&n.high>60&&(n.label===name||n.text===name));i++){adb('shell','input','swipe','540','1600','540','900','400');await wait(900)}await tap(name)}
 const field=name=>find(n=>n.on&&n.kind.endsWith('EditText')&&(n.label===name||n.text===name),'field '+name)
 const type=async(name,text)=>{const n=await field(name);adb('shell','input','tap',String(n.x),String(n.y));await wait(700);adb('shell','input','text',text.replaceAll(' ','%s'));await wait(400)}
 const back=async()=>{adb('shell','input','keyevent','4');await wait(700)}
@@ -45,7 +47,7 @@ try{
  // Its preview button also carries the name, so the exact name is needed.
  const photo=await find(n=>n.text==='campus.png','the photo in the file picker');adb('shell','input','tap',String(photo.x),String(photo.y))
  await shows('Chosen picture');shot('1c-photo');await tap('Send file');await shows('Picture campus.jpg');await wait(3000);shot('1d-alone-chat')
- await tap('Back to Chats');await tap('Leads');await tap('Open lead Mira Example');await shows('Lead info');await tap('Back to Leads');await tap('More');await tap('Reports');await shows('New leads');shot('1e-alone-reports')
+ await tap('Back to Chats');await tap('Leads');await tap('Open lead Mira Example');await shows('Lead info');await tap('Back to Leads');await tap('More');await reach('Reports');await shows('New leads');shot('1e-alone-reports')
  adb('shell','input','keyevent','3');await wait(2500);adb('shell','monkey','-p',app,'-c','android.intent.category.LAUNCHER','1');await shows('New leads')
  assert.ok(!adb('logcat','-d','-s','AndroidRuntime:E').includes('Process: '+app),'The app crashed')
  // Then the other way, with the demo on a computer.
@@ -70,7 +72,7 @@ try{
  await wait(3000);shot('7-sent');await tap('Back to Chats')
  await tap('Leads');await tap('Open lead Mira Example');await shows('Lead info');shot('8-lead');await tap('Back to Leads')
  await tap('Tasks');await shows('Send the fee structure');shot('9-tasks')
- await tap('More');await shows('Demo Academy');shot('10-more');await tap('Reports');await shows('New leads');shot('11-reports')
+ await tap('More');await shows('Demo Academy');shot('10-more');await reach('Reports');await shows('New leads');shot('11-reports')
  // Leaving and coming back keeps the page.
  adb('shell','input','keyevent','3');await wait(2500);adb('shell','monkey','-p',app,'-c','android.intent.category.LAUNCHER','1');await shows('New leads');shot('12-back')
  assert.match(adb('shell','pidof',app),/\d/);assert.ok(!adb('logcat','-d','-s','AndroidRuntime:E').includes('Process: '+app),'The app crashed')

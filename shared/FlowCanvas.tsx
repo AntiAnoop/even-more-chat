@@ -8,7 +8,7 @@ import {say,sayName} from './say'
 
 // The drag-and-drop page, for browsers on wide screens. Phones use the list of steps.
 export const drawable=true
-export const stepIcons:Record<Step['type'],IconName>={message:'send',template:'templates',ask:'chats',condition:'fields',wait:'clock',tag:'note',stage:'leads',task:'tasks',assign:'team',handoff:'person'}
+export const stepIcons:Record<Step['type'],IconName>={message:'send',template:'templates',ask:'chats',condition:'fields',wait:'clock',tag:'note',stage:'leads',task:'tasks',assign:'team',booking:'calendar',handoff:'person'}
 type Props={graph:Graph,set:(g:Graph)=>void,picked:string,pick:(id:string)=>void,about:(s:Step)=>string,starts:string,types:Step['type'][],busy:boolean,visited:Set<string>}
 type Drag={kind:'step',id:string,dx:number,dy:number}|{kind:'line',id:string,key:string}|{kind:'new',type:Step['type']}
 type Spot={x:number,y:number}

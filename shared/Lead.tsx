@@ -8,6 +8,23 @@ import {useLoad,useAction} from './data'
 import {CameFrom} from './Ads'
 import Deals from './Deals'
 import LeadOrders from './LeadOrders'
+import LeadUnits from './LeadUnits'
+import LeadVisits from './LeadVisits'
+import {LeadPasses} from './Memberships'
+import {LeadQuotes} from './Quotes'
+import {LeadJobs} from './Jobs'
+import {LeadStays} from './Stays'
+import {LeadBookings} from './Bookings'
+import {LeadDrives} from './Drives'
+import {LeadTables} from './Tables'
+import {LeadFilings} from './Filings'
+import {LeadBranch} from './Branches'
+import {LeadDealer} from './Dealers'
+import LeadRecords from './LeadRecords'
+import {LeadApplications} from './Applications'
+import FieldInputs,{cleanValues,startOf,wrongField} from './FieldInputs'
+import LeadDues from './LeadDues'
+import LeadRewards from './LeadRewards'
 import {saveFile} from './files'
 import {detail,dueIn,dueText,late,phone,requestId,validPhone,type Config,type CustomField,type Detail} from './crm'
 import {Screen,Told} from './Shell'
@@ -18,7 +35,7 @@ type Send=(fn:string,args:Record<string,unknown>,changed?:string)=>Promise<boole
 const terse=(value:string|number|boolean|undefined)=>value===undefined?'Not set':value===true?'Yes':value===false?'No':String(value)
 export default function Lead({client,workspace,role,denied,id,config,members,back,message}:Scope & {id:string,config:Config,members:Member[],back:()=>void,message?:(lead:string)=>void}){
  const {busy,problem,act}=useAction(denied)
- const [editing,edit]=useState(false)
+ const [editing,edit]=useState(false),[fees,asked]=useState(0),[paid,came]=useState(0)
  const item=useLoad(async()=>{
    const [lead,consent]=await Promise.all([client.rpc('lead_detail',{workspace,lead:id}).throwOnError(),client.rpc('lead_consent',{workspace,lead:id}).throwOnError()])
    return {...detail.parse(lead.data),consent:z.enum(['granted','withdrawn','stopped','unknown']).parse(consent.data)}
@@ -28,6 +45,7 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
    item.reload()
    return done
  }
+ const [properties,refreshProperties]=useState(0)
  const lead=item.data,writer=role!=='analyst'
  return <Screen title="Lead info" back={back} backLabel="Back to Leads" actions={<IconTap icon="refresh" label="Refresh lead" press={item.reload}/>}>
  {!!(problem||item.old)&&<Told>{problem||'No connection. This may not be the latest version.'}</Told>}
@@ -36,8 +54,24 @@ export default function Lead({client,workspace,role,denied,id,config,members,bac
  {message&&<Tap tone="primary" label="Message" press={()=>message(id)}/>}</Card>
  <Card><Heading>Stage</Heading>{writer?<Row>{config.stages.map(s=><Tap raw key={s.id} label={s.name} hint={'Move to '+s.name} selected={s.name===lead.stage} disabled={busy||item.loading||s.name===lead.stage} press={()=>void send('move_lead',{lead_id:id,expected:lead.version,next_stage:s.name})}/>)}</Row>:<Muted>Your role can view stages but not change them.</Muted>}</Card>
  <CameFrom client={client} workspace={workspace} lead={id}/>
- <Deals client={client} workspace={workspace} lead={id} writer={writer} denied={denied} changed={item.reload}/>
+ <Deals key={workspace+id} buyer={lead.name} client={client} workspace={workspace} lead={id} writer={writer} denied={denied} changed={()=>{item.reload();refreshProperties(n=>n+1)}}/>
+ <LeadApplications {...{client,workspace,role,denied}} lead={id} name={lead.name} round={paid} changed={()=>{asked(n=>n+1);item.reload()}}/>
+ <LeadDues key={'dues'+id+properties+'-'+fees} client={client} workspace={workspace} lead={id} role={role} denied={denied} changed={()=>{came(n=>n+1);item.reload()}}/>
+ <LeadRewards key={'rewards'+id+paid} {...{client,workspace,role,denied}} lead={id}/>
+ <LeadVisits client={client} workspace={workspace} lead={id} name={lead.name} writer={writer} denied={denied} changed={item.reload}/>
+ <LeadQuotes {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
+ <LeadDrives {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
+ <LeadBranch key={'branch'+id+paid} {...{client,workspace,role,denied,writer}} lead={id} changed={item.reload}/>
+ <LeadDealer {...{client,workspace,role,denied}} lead={id} changed={item.reload}/>
+ <LeadFilings {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={item.reload}/>
+ <LeadTables {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={item.reload}/>
+ <LeadBookings {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
+ <LeadStays {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
+ <LeadJobs {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={()=>{refreshProperties(n=>n+1);item.reload()}}/>
+ <LeadPasses {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={item.reload}/>
+ <LeadUnits key={id+properties} client={client} workspace={workspace} lead={id} name={lead.name} details={lead.details} fields={config.fields} writer={writer} denied={denied} changed={item.reload}/>
  <LeadOrders client={client} workspace={workspace} lead={id} writer={writer} denied={denied}/>
+ <LeadRecords {...{client,workspace,role,denied}} lead={id} name={lead.name} changed={item.reload}/>
  <Tasks lead={lead} writer={writer} busy={busy} send={send}/>
  {editing?<Edit lead={lead} fields={config.fields} busy={busy} close={()=>edit(false)} save={async args=>{if(await send('update_lead',{lead:id,expected:lead.version,...args},'Someone else changed this lead. What you typed is still here. Check it and save again.'))edit(false)}}/>:
  <Card><Row between><Heading>Details</Heading>{writer&&<Tap label="Edit" hint="Edit details" tone="quiet" press={()=>edit(true)}/>}</Row>
@@ -69,30 +103,19 @@ function Edit({lead,fields,busy,close,save}:{lead:Detail,fields:CustomField[],bu
  // Only what was typed is kept here. Everything else follows the lead, also when it changes meanwhile.
  const [typed,type]=useState<{name?:string,number?:string,source?:string,tags?:string}>({}),[answers,set]=useState<Record<string,string|boolean|undefined>>({})
  const {name=lead.name,number=lead.phone??'',source=lead.source??'',tags=lead.tags.join(', ')}=typed
- const values=Object.fromEntries(fields.map(f=>{const v=lead.details[f.id];return [f.id,f.id in answers?answers[f.id]:v===undefined||typeof v==='boolean'?v:String(v)] as const}))
+ const values=startOf(fields,lead.details,answers)
  useUnsaved(Object.keys(typed).length+Object.keys(answers).length>0)
- const wrong=(f:CustomField)=>{
-   const v=values[f.id]
-   if(typeof v!=='string'||!v.trim())return ''
-   return f.kind==='number'&&!Number.isFinite(Number(v))?'Enter a number.':f.kind==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())?'Use year-month-day, for example 2027-01-15.':f.kind==='link'&&!/^https?:\/\/\S+$/.test(v.trim())?'Start with https://':''
- }
  const clean=phone(number)
  const submit=()=>void save({lead_name:name.trim(),lead_phone:clean||null,lead_source:source.trim()||null,lead_tags:tags.split(',').map(t=>t.trim()).filter(Boolean),
-   lead_details:Object.fromEntries(fields.flatMap(f=>{const v=values[f.id];return v===undefined||typeof v==='string'&&!v.trim()?[]:[[f.id,typeof v==='boolean'?v:f.kind==='number'?Number(v):v.trim()]]}))})
+   lead_details:cleanValues(fields,values)})
  return <Card><Heading>Edit details</Heading>
  <Field label="Name" maxLength={100} editable={!busy} value={name} onChangeText={name=>type({...typed,name})}/>
  <Field label="Phone" keyboardType="phone-pad" maxLength={20} editable={!busy} value={number} onChangeText={number=>type({...typed,number})}/>
  {!validPhone(clean)&&<Muted>Enter a 10-digit Indian number, or start with + and the country code.</Muted>}
  <Field label="Source" maxLength={60} editable={!busy} value={source} onChangeText={source=>type({...typed,source})}/>
  <Field label="Tags, separated by commas" autoCapitalize="none" maxLength={400} editable={!busy} value={tags} onChangeText={tags=>type({...typed,tags})}/>
- {fields.map(f=>{
-   const v=values[f.id],put=(next?:string|boolean)=>set(old=>({...old,[f.id]:next}))
-   if(f.kind==='checkbox'||f.kind==='select')return <View key={f.id} style={{gap:6}}><Body strong raw>{f.label}</Body><Row>
-     {(f.kind==='select'?[...f.options,...typeof v==='string'&&v&&!f.options.includes(v)?[v]:[]].map(o=>[o,o] as const):[['Yes',true],['No',false]] as const).map(([text,value])=><Tap raw={f.kind==='select'} key={text} label={text} hint={f.label+': '+(f.kind==='select'?text:say(text))} selected={v===value} disabled={busy} press={()=>put(value)}/>)}
-     <Tap label="Not set" hint={f.label+': '+say('not set')} selected={v===undefined} disabled={busy} press={()=>put()}/></Row></View>
-   return <View key={f.id} style={{gap:4}}><Field label={f.label} placeholder={f.kind==='date'?'2027-01-15':f.kind==='link'?'https://':undefined} keyboardType={f.kind==='number'?'numeric':undefined} autoCapitalize={f.kind==='link'?'none':undefined} maxLength={500} editable={!busy} value={typeof v==='string'?v:''} onChangeText={put}/>{!!wrong(f)&&<Muted>{wrong(f)}</Muted>}</View>
- })}
- <Row><Tap tone="primary" label="Save details" disabled={busy||!name.trim()||!validPhone(clean)||fields.some(f=>!!wrong(f))} press={submit}/><Tap label="Cancel" disabled={busy} press={close}/></Row></Card>
+ <FieldInputs fields={fields} values={values} busy={busy} put={(f,next)=>set(old=>({...old,[f]:next}))}/>
+ <Row><Tap tone="primary" label="Save details" disabled={busy||!name.trim()||!validPhone(clean)||fields.some(f=>!!wrongField(f,values[f.id]))} press={submit}/><Tap label="Cancel" disabled={busy} press={close}/></Row></Card>
 }
 function Assignment({lead,agents,address,busy,send}:{lead:Detail,agents:Member[],address:string,busy:boolean,send:Send}){
  const [editing,toggle]=useState(false),[target,pick]=useState(lead.assigned??'')

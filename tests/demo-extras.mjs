@@ -8,7 +8,7 @@ await withDemo(async({demo,people,enter,shot})=>{
  const owner=await enter(people.owner,360),{page,click,fits}=owner,see=text=>page.getByText(text,{exact:true}).first().waitFor()
  const saved=async(sql,want)=>{for(let i=0;i<50;i++){if(JSON.stringify((await db.query(sql)).rows[0]?.v)===JSON.stringify(want))return;await page.waitForTimeout(100)}throw Error('not saved: '+sql+' is '+JSON.stringify((await db.query(sql)).rows[0]))}
  // Colours.
- await click('More');await click('Pipeline and fields');await click('Use Healthcare example');await page.getByLabel('Stage 2',{exact:true}).waitFor();assert.equal(await page.getByLabel('Stage 2',{exact:true}).inputValue(),'Appointment requested')
+ await click('More');await click('Pipeline and fields');await click('Use Doctors and clinics example');await page.getByLabel('Stage 2',{exact:true}).waitFor();assert.equal(await page.getByLabel('Stage 2',{exact:true}).inputValue(),'Appointment requested')
  await click('Colour of stage 1: blue');await fits();await shot(page,'extras-colours');await click('Stage 1 colour purple')
  await click('Move leads to Enquiry');await click('Save pipeline');await see('Pipeline saved.');await saved(`select array_agg(color order by position) v from public.pipeline_stages where tenant_id='${w}'`,['purple','teal','purple','green','red'])
  await click('Add field');await page.getByLabel('Field 1',{exact:true}).fill('City');await click('Save fields');await see('Fields saved.');await click('Back to More')
@@ -31,7 +31,7 @@ await withDemo(async({demo,people,enter,shot})=>{
  assert.deepEqual(owner.errors,[])
  // A new workspace for a kind of business, and the board in colour.
  const wide=await enter(people.owner,1280);await wide.click('Leads');await wide.click('Show as board');await wide.page.getByTestId('stage:Visited').waitFor();await wide.fits();await shot(wide.page,'extras-board')
- await wide.click('More');await wide.click('Switch workspace');await wide.page.getByLabel('Workspace name').fill('City clinic');await wide.click('Type of business: Choose later');await wide.click('Type of business Healthcare');await wide.page.getByText('Enquiry → Appointment requested',{exact:false}).waitFor();await shot(wide.page,'extras-start')
+ await wide.click('More');await wide.click('Switch workspace');await wide.page.getByLabel('Workspace name').fill('City clinic');await wide.click('Type of business: Choose one');await wide.click('Type of business Doctors and clinics');await wide.page.getByText('Enquiry → Appointment requested',{exact:false}).waitFor();await shot(wide.page,'extras-start')
  await wide.click('Create demo workspace');await wide.page.getByText('No conversations yet').waitFor();await wide.click('Leads');await wide.page.getByRole('button',{name:'Show Appointment booked',exact:true}).waitFor()
  assert.deepEqual(wide.errors,[]);console.log('PASS colours, tags, starters, field filters and the follow-up trigger')
 })

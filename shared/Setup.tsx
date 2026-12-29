@@ -2,6 +2,8 @@ import React,{useRef,useState} from 'react'
 import {Pressable,View} from 'react-native'
 import type {Scope} from './Leads'
 import {useLoad,useAction} from './data'
+import Examples from './Examples'
+import {useLayout} from './layout'
 import {kinds,loadConfig,outcomes,presets,shades,starter,type Config,type Shade} from './crm'
 import {Body,Card,Field,Dot,Heading,IconTap,Muted,Notice,Row,Tap,color,pressed} from './ui'
 import {Told} from './Shell'
@@ -28,14 +30,14 @@ export default function Setup({client,workspace,denied}:Scope){
  <Fields key={'f'+JSON.stringify(current.data.fields)} config={current.data} busy={busy} save={fields=>void save('save_fields',{fields},'Fields saved.')}/></>}</>
 }
 function Pipeline({config,busy,save}:{config:Config,busy:boolean,save:(stages:Stage[],replacement:string|null)=>void}){
- const [stages,set]=useState<Stage[]>(config.stages),[target,pick]=useState(''),[painting,paint]=useState(-1)
+ const [stages,set]=useState<Stage[]>(config.stages),[target,pick]=useState(''),[painting,paint]=useState(-1),{pack}=useLayout()
  useUnsaved(JSON.stringify(stages)!==JSON.stringify(config.stages))
  const names=stages.map(s=>s.name.trim()),removed=config.stages.filter(s=>!stages.some(n=>n.id===s.id||!n.id&&n.name.trim()===s.name))
  const replacement=names.includes(target)?target:''
  const valid=stages.length>0&&names.every(Boolean)&&new Set(names).size===names.length&&(!removed.length||!!replacement)
  const change=(i:number,part:Partial<Stage>)=>set(stages.map((s,n)=>n===i?{...s,...part}:s))
  return <Card><Heading>Pipeline stages</Heading><Muted>Start from an example or build your own. Nothing changes until you save.</Muted>
- <Row>{Object.keys(presets).map(name=><Tap key={name} label={name} hint={'Use '+say(name)+' example'} disabled={busy} press={()=>set(starter(name).map(s=>({...s,id:config.stages.find(x=>x.name===s.name)?.id})))}/>)}</Row>
+ <Examples all={Object.keys(presets)} mine={pack?[pack.name,'Start blank']:[]} hint={name=>'Use '+name+' example'} disabled={busy} press={name=>set(starter(name).map(s=>({...s,id:config.stages.find(x=>x.name===s.name)?.id})))}/>
  {stages.map((s,i)=><View key={i} style={{gap:8,paddingTop:12,borderTopWidth:1,borderColor:color.line}}>
  <View style={{flexDirection:'row',alignItems:'center'}}><View style={{flex:1}}><Muted>{'Stage '+(i+1)}</Muted></View><IconTap icon="up" label={`Move stage ${i+1} up`} tint={color.muted} size={40} disabled={busy||!i} press={()=>{paint(-1);set(move(stages,i,i-1))}}/><IconTap icon="down" label={`Move stage ${i+1} down`} tint={color.muted} size={40} disabled={busy||i===stages.length-1} press={()=>{paint(-1);set(move(stages,i,i+1))}}/>
  <IconTap icon="bin" label={`Remove stage ${i+1}`} tint={color.muted} size={40} disabled={busy||stages.length===1} press={()=>{paint(-1);set(stages.filter((_,n)=>n!==i))}}/></View>

@@ -46,3 +46,17 @@ The embedded database handles one request at a time. Anything about two people o
 | MOB-01..04 | Android and iOS real devices, secure auth/revoke, offline retry, app foreground, push/deep links, accessibility, external billing link policy/deletion |
 | OPS-01..03 | DB/VPS failure and queue alert, isolated encrypted restore, deletion tombstone/media/credential recovery, reconcile external side effects |
 | AI-01+ (later) | injection, tenant isolation, grounded FAQ, human handoff, cost/limit/failure, no platform paid fallback |
+
+## D2 practice volume
+
+Open More > Usage. Select 1,000,000 and Provider outage. Expect 900,000 queued, 50,000 blocked and 50,000 unconfirmed. Slow delivery shows 500,000 sent only. The model scales fixed counts per hundred, consumes no quota and generates no traffic. Run node --test tests/volume.test.ts for all 15 combinations.
+
+Run node tests/queue-load.mjs 10000 from the repository root (also accepts 100 and 1000). It installs the full demo schema in memory, adds five synthetic workspaces, queues inbound events and drains batches of 100 with one worker. Assertions cover first-batch fairness, outstanding counts, processing errors and final distribution. Times include local checks and exclude database setup, networks, concurrent workers and UI rendering.
+
+D3 · Run node --test --test-concurrency=2 tests/practice-link.test.ts tests/say.test.ts tests/demo-shop.mjs tests/demo-ad-welcome.mjs. In Orders or an enabled Meta ad form, deny, allow, simulate, revoke, allow and replay without leaving the screen. Expect one added item. Existing quick samples remain separate.
+
+C1 visits · npm run check passed locally before the last two tests. Run node --test tests/visits.test.ts tests/shop-automation.test.ts tests/isolation.test.ts tests/sections.test.ts for scheduling, reminder suppression, stale confirmation cancellation, privacy and roles. Run node --test --test-concurrency=2 tests/demo-visit*.mjs tests/demo-sections.mjs tests/demo-hindi-words.mjs for calendar and booking, phone and desktop, dark theme, sections and language. GitHub runs tests/at-once.mjs against disposable PostgreSQL. Six simultaneous bookings must produce one winner and five VS001 refusals.
+
+PR 79 · npm run check passed 261 tests and built the web app. After the buyer confirmation update, TypeScript and node --test --test-concurrency=2 tests/say.test.ts tests/demo-bookings.mjs tests/demo-properties.mjs passed. Use Leads > Mira Example > Track a flat booking in a practice workspace with available flats. Verify cancellation, negotiation, one booked unit, read-only analyst view and Hindi labels. PostgreSQL retries are checked separately in tests/at-once.mjs.
+
+PR 79 cleanup regression · node --test --test-concurrency=2 tests/properties.test.ts tests/visits.test.ts tests/workspace-data.test.ts passed 18 tests. Covers normal refusal, closure grace period, booked inventory, planned visits and preservation of another workspace.

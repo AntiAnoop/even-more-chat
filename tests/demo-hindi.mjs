@@ -19,6 +19,16 @@ await withDemo(async({demo,people,enter,shot})=>{
    // The pages under More. Each one opens, fits, and has no English of ours left at the top.
    for(const [name,text] of [['रिपोर्ट','नई लीड'],['कैंपेन','नया कैंपेन'],['टेम्पलेट','नया टेम्पलेट'],['ऑटोमेशन','नया ऑटोमेशन'],['टीम','एजेंट को बुलाएँ'],['उपयोग','दूसरी सीमाएँ'],['इतिहास','न्योता बनाया'],['डेटा और बंद करना','समय क्षेत्र'],['API कुंजियाँ','नई कुंजी'],['इंपोर्ट और एक्सपोर्ट','CSV फ़ाइल चुनें']]){
      if(width<900){const back=page.getByRole('button',{name:'वापस',exact:true});if(await back.count())await back.click()}else await click('और');await page.getByRole('button',{name,exact:true}).first().click();await see(text);await fits();await shot(page,'hindi-'+text.replaceAll(' ','-')+'-'+width)
+     if(name==='उपयोग'){
+       await see('संदेश संख्या का सिमुलेशन')
+       await click('सेवा बंद')
+       await see('900')
+       await see('दोबारा भेजने से पहले अपुष्ट प्रयास जाँचें ताकि संदेश दो बार न जाए।')
+       await fits()
+       await click('धीमी डिलीवरी')
+       await see('500')
+       await fits()
+     }
    }
    // Remembered on this device, before anyone signs in.
    await page.reload();await page.getByLabel('पासवर्ड').waitFor();await fits();await shot(page,'hindi-sign-in-'+width)

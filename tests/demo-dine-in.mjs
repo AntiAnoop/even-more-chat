@@ -1,0 +1,18 @@
+import {withDemo} from './app.mjs'
+
+// A restaurant adds its tables and GST, accepts a guest's order, adds dishes, makes one bill, takes the money, and the table is free again.
+await withDemo(async({demo,people,enter,shot})=>{
+ const {call,workspace:w,db}=demo,{version}=await call(people.owner,'workspace_setup($1)',[w])
+ await db.query("update public.tenants set category='food' where id=$1",[w]);await call(people.owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['products','orders','tables'].map(key=>({key,shown:true})))])
+ for(const [name,price] of [['Masala dosa',9000],['Filter coffee',3000],['Paneer tikka',18000]])await call(people.owner,"save_product($1,gen_random_uuid(),null,$2,null,'',$3,null,null,null,true,null,false,'veg')",[w,name,price])
+ const {page,click,fits,errors}=await enter(people.owner,360),fill=(name,text)=>page.getByLabel(name,{exact:true}).fill(text),see=text=>page.getByText(text,{exact:true}).first().waitFor()
+ await click('More');await click('Table bookings');await click('Table orders');await see('No tables yet');await click('Add tables');await fill('How many tables do you have?','6');await see('Adds tables 1 to 6');await click('Add these tables');await see('Table 6')
+ await click('GST: No GST');await click('GST 5%');await fill('Your GST number','29ABCDE1234F1Z5');await click('Save GST');await see('GST saved');await fits();await shot(page,'dine-1-setup');await click('Back to Table orders');await fits();await shot(page,'dine-2-free')
+ await click('Table 5, Free');await click('Try a guest order');await see('New order');await fits();await shot(page,'dine-3-new');if(await page.getByRole('button',{name:'Make the bill',exact:true}).isEnabled())throw Error('A bill could be made before the order was accepted')
+ await click('Accept order 1, ready in 10 minutes');await see('Ready in 10 minutes');await click('Add dishes');await click('Add Paneer tikka');await click('One more Paneer tikka');await see('₹360');await fill('Note for the kitchen (optional)','Less spicy');await fits();await shot(page,'dine-4-add');await click('Send to the kitchen')
+ await see('Order 2');await see('Note: Less spicy');await click('Food is ready: order 1');await see('Food is ready');await fits();await shot(page,'dine-5-table');await click('Make the bill');await click('Yes, make the bill');await see('Bill 1');await see('₹480');await see('CGST 2.5%');await see('₹504');await fits();await shot(page,'dine-6-bill')
+ await db.query("update public.memberships set may_collect=true where tenant_id=$1 and role='agent'",[w]);const staff=await enter(people.agent,1280),s=staff.page;await staff.click('More');await staff.click('Table bookings');await staff.click('Table orders');await s.getByRole('button',{name:'Table 5, Waiting to pay',exact:true}).waitFor();await staff.fits();await shot(s,'dine-7-floor');await staff.click('Table 5, Waiting to pay');await staff.click('Paid by UPI');await s.getByText('This table is free',{exact:true}).waitFor();if(await s.getByRole('button',{name:'Try a guest order',exact:true}).count())throw Error('Staff got the practice button')
+ await click('Refresh this table');await see('This table is free');await click('Back to Table orders');await see('Paid today: ₹504 · Bills: 1');await click('Show bill 1');await see('₹504');await fits();await shot(page,'dine-8-paid');await click('Back to Table bookings');await see('No tables booked today')
+ if(errors.length||staff.errors.length)throw Error([...errors,...staff.errors].join('\n'))
+ console.log('PASS a table goes from a guest order to one paid bill with GST, on a phone and a computer')
+})

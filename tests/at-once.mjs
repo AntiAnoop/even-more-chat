@@ -130,6 +130,21 @@ test('campaigns and replies leave once, and nothing leaves after STOP',async t=>
  for(const c of stopped)assert.equal(await real.one('select count(*)::int v from crm_fake.recipients where lead_id=$1 and started_at>$2',[c.lead,when.get(c.chat)]),0,'a campaign message left after STOP')
  assert.equal(await real.one("select count(*)::int v from crm_fake.outbound_intents where state in ('queued','sending')"),0);await sound(real)
 })
+test('finishing a send never blocks somebody who changes the same person',async t=>{
+ const db=await fresh(t),phone=await line(db),person=await lead(db,'Slow','+919811900001',agent),chat=randomUUID(),tpl=randomUUID(),camp=randomUUID(),message=randomUUID()
+ await db.call(owner,"record_consent($1,$2,$3,true,'Signed form')",[w,person,randomUUID()]);await db.query('insert into crm_fake.threads(id,tenant_id,phone,contact,last_inbound,lead_id) values($1,$2,$3,$4,now(),$5)',[chat,w,phone,randomUUID(),person])
+ await db.call(owner,"save_template($1,$2,null,'offer','en','marketing','Hello','{}')",[w,tpl]);await db.call(owner,'submit_template($1,$2,0)',[w,tpl]);await db.query('select crm_fake.review_templates()')
+ await db.call(owner,"save_campaign($1,$2,null,'Offer',$3,null,null,'{}')",[w,camp,tpl]);const p=await db.call(owner,'preview_campaign($1,$2)',[w,camp]);assert.equal(p.ready,1);await db.call(owner,'confirm_campaign($1,$2,$3,$4,null)',[w,camp,p.version,p.digest])
+ assert.equal(await db.call(owner,"send_chat_template($1,$2,$3,$4,'{}','Hello')",[w,chat,message,tpl]),'queued')
+ const to=await db.one('select id v from crm_fake.recipients where tenant_id=$1',[w]),a=await db.one('select crm_fake.begin_attempt($1,$2) v',[w,message]),b=await db.one('select token v from crm_fake.begin_recipient($1,$2)',[w,to]);assert.ok(a);assert.ok(b)
+ for(const [fn,id,token] of [['finish_attempt',message,a],['finish_recipient',to,b]]){
+  let done
+  // Holds the person, lets the send finish meanwhile, then asks for the shared limit, as erasing and sending do.
+  await db.transaction(async tx=>{await tx.query('select from public.leads where id=$1 for update',[person]);done=db.one(`select crm_fake.${fn}($1,$2,$3,'sent') v`,[w,id,token]).catch(e=>e.code);await new Promise(r=>setTimeout(r,400));await tx.query("select pg_advisory_xact_lock(7021,hashtext('outbound'))")})
+  assert.equal(await done,'sent',fn)
+ }
+ await sound(db)
+})
 // The assistant's settings for a workspace. Answering by itself needs the name typed.
 const assistant=async(db,mode)=>db.call(owner,'save_assistant_settings($1,$2,$3,$4,$5)',[w,await db.one('select coalesce((select version from crm_fake.assistant_settings where tenant_id=$1),0) v',[w]),mode,JSON.stringify({person:ids[owner],cap:500,hours:'any',opens:9,closes:18,notice:'A person will reply.'}),'Demo Academy'])
 test('a person, a STOP and the switch win over the assistant, and every question is answered once',async t=>{
@@ -209,6 +224,20 @@ test('merging and erasing never lose or revive what others add at that moment',a
  }
  assert.deepEqual(lost,[])
 })
+test('a coupon is used no more often than allowed, and the last size is sold once',async t=>{
+ const db=await fresh(t),buyers=[],id=randomUUID(),version=()=>db.one('select version v from public.products where id=$1',[id]);for(let n=0;n<12;n++)buyers.push(await lead(db,'Coupon '+n,'+9198224000'+(10+n),agent))
+ await db.call(owner,'save_sections($1,$2,$3)',[w,(await db.call(owner,'workspace_setup($1)',[w])).version,JSON.stringify([{key:'offers',shown:true}])]);await db.call(owner,"save_product($1,$2,null,'Kurta',null,'',1000,null,null,null,true,null,false)",[w,id])
+ for(let i=0;i<5;i++){
+  const today=await db.one('select crm_fake.today($1)::text v',[w]),code='CODE'+i,offer=randomUUID();await db.call(owner,"save_offer($1,$2,null,'Sale','',$3,$3,null,$4)",[w,offer,today,JSON.stringify({code,amount:100,uses:3,once:true})])
+  await db.call(owner,'save_choices($1,$2,$3,$4)',[w,id,await version(),JSON.stringify([{size:'S'+i,stock:5},{size:'M'+i,stock:50}])]);const [a,b]=(await db.call(owner,'list_choices($1,$2)',[w,id])).map(c=>c.id)
+  const order=(n,p,off)=>{const made=randomUUID();return db.call(agent,"save_order($1,$2,$3,null,$4,0,0,'','',$5,$6)",[w,buyers[n],made,JSON.stringify(p.map(product=>({product,quantity:1}))),p.length*1000-off,off?code:null]).then(()=>made)}
+  const r=await together(12,n=>order(n,[b],100));assert.equal(wins(r),3);assert.ok(r.filter(x=>x.code).every(x=>x.why==='refresh_required'),JSON.stringify(r));assert.equal(await db.one('select count(*)::int v from public.orders where offer_id=$1',[offer]),3)
+  // Everyone confirms the same small stock while the main product gets a new price.
+  const made=[];for(let n=0;n<12;n++)made.push(await order(n,n%2?[a,b]:[b,a],0))
+  const sold=await together(13,async n=>n<12?db.call(owner,"move_order($1,$2,0,'confirmed',true)",[w,made[n]]):db.call(owner,"save_product($1,$2,$3,'Kurta '||$4,null,$4,1000,null,null,null,true,null,false)",[w,id,await version(),'Round '+i]))
+  assert.deepEqual(sold.filter(x=>x.code),[]);assert.equal(sold.slice(0,12).filter(x=>!x.v.length).length,5);assert.equal(await db.one('select stock v from public.products where id=$1',[a]),0)
+ }
+})
 test('the last item is sold once, and an outside shop is heard once',async t=>{
  const db=await fresh(t),buyers=[],kinds={},count=(sql,args)=>db.one('select count(*)::int v from '+sql,args)
  const product=async(code,stock)=>{const id=randomUUID();await db.call(owner,"save_product($1,$2,null,$3,$3,'',1000,null,$4,null,true,null,false)",[w,id,code,stock]);return id}
@@ -250,6 +279,28 @@ test('the last item is sold once, and an outside shop is heard once',async t=>{
  }
  await simulatorRound(db);assert.equal(await count("crm_fake.runs where workflow_id=$1 and state in ('ready','waiting','asking')",[flow]),0,'a reminder went on after buying by hand');await sound(db)
 })
+// A project with one tower of flats. Returns their IDs.
+async function flats(db,floors,name='Tower Park'){
+ const site=randomUUID(),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'properties',shown:true}])])
+ await db.call(owner,'save_project($1,$2,null,$3,null,null,null,null,null)',[w,site,name]);await db.call(owner,"add_units($1,$2,'A',1,$3,'[{\"price\":100}]',0)",[w,site,floors])
+ return {site,ids:(await db.query("select id from crm_fake.items where kind='unit' order by position")).rows.map(r=>r.id)}
+}
+test('one flat goes to one person, also when its hold ends at that moment',async t=>{
+ const db=await fresh(t),buyers=[],{ids:homes,site}=await flats(db,12);for(let n=0;n<12;n++)buyers.push(await lead(db,'Home '+n,'+9198229000'+(10+n),agent))
+ const mark=(home,version,state,who,by=agent)=>db.call(by,'mark_unit($1,$2,$3,$4,$5,$6)',[w,home,version,state,who,state==='hold'?24:null]),fine=['P0001','IT001'],live=home=>db.one('select count(*)::int v from crm_fake.item_claims where item_id=$1 and ended_at is null',[home])
+ for(const [i,home] of homes.slice(0,10).entries()){
+  const first=await together(12,n=>mark(home,0,n%2?'hold':'booked',buyers[n],n%3?agent:owner));assert.equal(wins(first),1);assert.deepEqual([...new Set(first.map(x=>x.code).filter(x=>x&&!fine.includes(x)))],[],JSON.stringify(first));assert.equal(await live(home),1)
+  // Its time is over: the clean-up ends it while others already take it.
+  const holder=await db.one("update crm_fake.item_claims set state='hold',until=clock_timestamp()-interval '1 second' where item_id=$1 and ended_at is null returning lead_id v",[home])
+  const next=await together(12,n=>n%4===3?db.one('select crm_fake.end_holds() v'):mark(home,1,'hold',buyers[(n+i)%12]));assert.ok(wins(next.filter((_,n)=>n%4!==3))<=1,JSON.stringify(next));assert.deepEqual([...new Set(next.map(x=>x.code).filter(x=>x&&!fine.includes(x)))],[],JSON.stringify(next))
+  // When the clean-up came first, everybody has to look again. Then the flat is free for the next person.
+  if(!await live(home))await mark(home,await db.one('select version v from crm_fake.items where id=$1',[home]),'hold',buyers[i]);assert.equal(await live(home),1)
+  assert.equal(await db.one("select count(*)::int v from public.lead_activity where lead_id=$1 and body=$2",[holder,`Hold is over: A, ${i+1}01 · Tower Park`]),1)
+ }
+ // Removing everything while somebody books: one of the two happens, never both.
+ const version=await db.one('select version v from crm_fake.items where id=$1',[site]);const last=await together(8,n=>n===3?db.call(owner,'remove_item($1,$2,$3)',[w,homes[11],0]):mark(homes[11],0,'booked',buyers[n]));assert.equal(wins(last),1,JSON.stringify(last))
+ assert.equal((await together(1,()=>db.call(owner,'remove_item($1,$2,$3)',[w,site,version])))[0].code,'IT001')
+})
 // Everybody works at random for a while. Refusals are fine; deadlocks, broken rules and internal errors are not.
 async function busy(db,ms,ready=()=>{}){
  const phone=await line(db),codes={},pick=list=>list[Math.floor(Math.random()*list.length)],contacts=Array.from({length:60},()=>randomUUID()),bad=[]
@@ -259,8 +310,10 @@ async function busy(db,ms,ready=()=>{}){
  const last={},rare=(name,gap,work)=>async()=>{const now=Date.now();if(now-(last[name]??0)<gap)return 'later';last[name]=now;return work()}
  const chat=()=>db.one('select id v from crm_fake.threads order by random() limit 1'),version=id=>db.one('select version v from public.leads where id=$1',[id])
  const flow=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,flow,'Hello',JSON.stringify({trigger:{type:'inbound'},steps:[{id:'a',type:'message',text:'Hi'},{id:'b',type:'message',text:'Which course?'}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
- const ad=await adForm(db);await ad.start()
+ const ad=await adForm(db);await ad.start();const {ids:homes}=await flats(db,60,'Busy Park')
  const jobs={
+  hold:async()=>{const id=pick(homes),state=pick(['hold','hold','booked','open']);return db.call(pick([owner,manager,agent]),'mark_unit($1,$2,$3,$4,$5,$6)',[w,id,await db.one('select version v from crm_fake.items where id=$1',[id]),state,state==='open'?null:pick(leads),state==='hold'?5:null])},
+  end_holds:rare('end_holds',300,async()=>{await db.query("update crm_fake.item_claims set until=clock_timestamp() where id in (select id from crm_fake.item_claims where ended_at is null and state='hold' order by random() limit 3 for update skip locked)");return db.one('select crm_fake.end_holds() v')}),
   ad:async()=>ad.arrive(randomUUID(),'+9198333'+String(10000+Math.floor(Math.random()*150)),pick(['Yes','Yes','No','']),Math.floor(Math.random()*120)),
   receive:async()=>db.one("select crm_fake.ingest($1,$2,$3,'text','Hello',now()) v",[phone,randomUUID(),pick(contacts)]),
   stop:rare('stop',500,()=>db.one("select crm_fake.ingest($1,$2,$3,'opt_out','STOP',now()) v",[phone,randomUUID(),pick(contacts)])),
@@ -284,7 +337,7 @@ async function busy(db,ms,ready=()=>{}){
   erase:rare('erase',250,async()=>{const id=pick(leads);return db.call(owner,'erase_lead($1,$2,$3)',[w,id,await version(id)])}),
   role:rare('role',400,()=>db.call(owner,'set_access($1,$2,$3,$4)',[w,ids[second],pick(['agent','analyst','agent']),'north']))}
  const worked=Object.fromEntries(Object.keys(jobs).map(k=>[k,0]))
- const note=e=>{const code=e.code??e.message;codes[code]=(codes[code]??0)+1;if(!['42501','22023','P0001','55006','55000'].includes(code)&&bad.length<6)bad.push(code+' '+e.message+' | '+(e.detail??'')+' | '+(e.where??'').slice(0,300))}
+ const note=e=>{const code=e.code??e.message;codes[code]=(codes[code]??0)+1;if(!['42501','22023','P0001','55006','55000','IT001'].includes(code)&&bad.length<6)bad.push(code+' '+e.message+' | '+(e.detail??'')+' | '+(e.where??'').slice(0,300))}
  const {db:counting,sent}=watched(db),until=Date.now()+ms;ready()
  await Promise.all([...Array.from({length:16},async()=>{while(Date.now()<until){const k=pick(Object.keys(jobs));await jobs[k]().then(v=>{if(v!=='later'){done++;worked[k]++}},note)}}),...Array.from({length:3},async()=>{while(Date.now()<until)await simulatorRound(counting).then(()=>{done++},note)})])
  return {done,codes,bad,sent,worked}
@@ -326,4 +379,198 @@ if(process.env.AT_ONCE_CONTAINER)test('a backup taken while everybody works can 
  // The access rules came along too.
  await assert.rejects(early.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query('select * from crm_fake.threads')}),{code:'42501'})
  assert.deepEqual((await early.query("select oid::regclass::text v from pg_class where relkind='r' and relnamespace::regnamespace::text in ('public','crm_fake') and not relrowsecurity")).rows,[])
+})
+
+test('one bank reference and one last payment count once, also when recorded together',async t=>{
+ const db=await fresh(t),buyers=[],dues=[];const {version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'payments',shown:true}])])
+ for(let n=0;n<6;n++){buyers.push(await lead(db,'Payer '+n,'+9198339000'+(10+n),agent));dues.push(randomUUID());await db.call(owner,'add_dues($1,$2,null,$3)',[w,buyers[n],JSON.stringify([{id:dues[n],title:'Booking',amount:100000,due_on:'2027-01-05'}])])}
+ const pay=(due,ref,amount=100000)=>db.call(owner,"record_payment($1,$2,$3,$4,'upi',$5,'2026-01-05',false)",[w,randomUUID(),due,amount,ref]),paid=due=>db.one('select coalesce(sum(amount),0)::int v from crm_fake.payment_entries where due_id=$1',[due])
+ for(let round=0;round<5;round++){const same=await together(6,n=>pay(dues[n],'SAME'+round,1000));assert.equal(wins(same),1,JSON.stringify(same));assert.deepEqual([...new Set(same.map(x=>x.code).filter(Boolean))],['PY001'],JSON.stringify(same))}
+ // Six people record the rest of one due: one of them is right, the others would be extra money.
+ const left=100000-await paid(dues[0]),last=await together(6,n=>pay(dues[0],'LAST'+n,left));assert.equal(wins(last),1,JSON.stringify(last));assert.deepEqual([...new Set(last.map(x=>x.code).filter(Boolean))],['PY002'],JSON.stringify(last));assert.equal(await paid(dues[0]),100000)
+ // Promising a refund while the entry it depends on is taken back: never a refund of money that is not there.
+ for(let round=0;round<5;round++){
+  const due=randomUUID(),entry=randomUUID();await db.call(owner,'add_dues($1,$2,null,$3)',[w,buyers[1],JSON.stringify([{id:due,title:'Part '+round,amount:5000,due_on:'2027-01-05'}])]);await db.call(owner,"record_payment($1,$2,$3,5000,'cash',null,'2026-01-05',false)",[w,entry,due])
+  const both=await together(2,n=>n?db.call(owner,'undo_payment($1,$2)',[w,entry]):db.call(owner,"add_refund($1,$2,$3,5000,'2027-02-01')",[w,randomUUID(),due]));assert.equal(wins(both),1,JSON.stringify(both));assert.deepEqual(both.map(x=>x.code).filter(x=>x&&!['PY002','PY003'].includes(x)),[],JSON.stringify(both))
+ }
+})
+test('reminders start once, and never lock up with somebody who records the money',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'payments',shown:true}])]);await db.call(owner,"save_pay_setup($1,null,'Green Park','park@practice',true)",[w])
+ const id=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,'Pay',JSON.stringify({trigger:{type:'payment'},steps:[{id:'k',type:'task',title:'Call about the payment',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])
+ const day=await db.one('select (crm_fake.today($1)+20)::text v',[w]),morning=await db.one("select (($1::date-3)+time '11:00') at time zone time_zone v from public.tenants where id=$2",[day,w]),dues=[]
+ for(let n=0;n<24;n++){const who=await lead(db,'Due '+n,'+9198449000'+(10+n),agent);dues.push(randomUUID());await db.call(owner,'add_dues($1,$2,null,$3)',[w,who,JSON.stringify([{id:dues[n],title:'Booking',amount:100000,due_on:day}])])}
+ const all=await together(36,n=>n%3===0?db.one('select crm_fake.payment_reminders($1) v',[morning]):n%3===1?db.call(owner,"record_payment($1,$2,$3,100000,'cash',null,'2026-01-05',false)",[w,randomUUID(),dues[(n-1)/3]]):db.one('select crm_fake.next_event() v'))
+ assert.deepEqual(all.filter(x=>x.code),[]);for(let i=0;i<3;i++)await db.one('select crm_fake.payment_reminders($1) v',[morning])
+ // The first twelve were paid: at most one reminder each. The others get exactly one.
+ for(const [n,due] of dues.entries()){const soon=await db.one("select count(*)::int v from crm_fake.payment_events where due_id=$1 and kind='soon'",[due]);assert.ok(n<12?soon<=1:soon===1,n+': '+soon)}
+})
+test('entries move on while automations start and customers are exchanged, and nothing locks up',async t=>{
+ const db=await fresh(t),section=randomUUID(),steps=['New','Ready'].map((name,i)=>({id:randomUUID(),name,done:!!i})),id=randomUUID()
+ await db.call(owner,"save_own_section($1,$2,null,'Repairs','note','[]',$3,false)",[w,section,JSON.stringify(steps)]);await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,'Own',JSON.stringify({trigger:{type:'own',section},steps:[{id:'w',type:'wait',minutes:60},{id:'k',type:'task',title:'Call',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])
+ const who=[],records=Array.from({length:8},()=>randomUUID());for(let n=0;n<8;n++)who.push(await lead(db,'Repair '+n,'+9198447000'+(10+n),agent))
+ const put=(n,version,step,lead)=>db.call(owner,'save_record($1,$2,$3,$4,$5,$6,$7,$8)',[w,section,records[n],version,who[lead],'Mixer '+n,steps[step].id,'{}']);for(let n=0;n<8;n++)await put(n,null,0,n);for(let n=0;n<4;n++)await db.one('select crm_fake.next_event() v')
+ // Neighbours exchange their customers while the worker starts runs and somebody else edits the same leads.
+ const all=await together(32,n=>n%4===0?db.one('select crm_fake.next_event() v'):n%4===1?db.call(owner,'add_task($1,$2,$3,$4,now())',[w,who[(n>>2)%8],randomUUID(),'Call']):n%4===2?put((n>>2)%8,0,1,((n>>2)%8)^1):put((n>>2)%8,0,1,(n>>2)%8))
+ assert.deepEqual(all.filter(x=>x.code&&x.code!=='P0001'),[]);for(const r of records)assert.equal(await db.one('select version v from crm_fake.custom_records where id=$1',[r]),1)
+ // Whatever waited for the first step has been stopped.
+ assert.equal(await db.one("select count(*)::int v from crm_fake.runs x join crm_fake.record_events e on e.tenant_id=x.tenant_id and e.id=x.event_id where e.step=$1 and x.state in ('ready','waiting','asking')",[steps[0].id]),0)
+})
+test('paper reminders start once, while papers arrive and students move on, and nothing locks up',async t=>{
+ const db=await fresh(t),course=randomUUID(),id=randomUUID(),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true}])]);await db.call(owner,"save_course($1,$2,null,'BBA',null,'{\"papers\":[\"Photo\"]}')",[w,course])
+ await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,'Papers',JSON.stringify({trigger:{type:'application',status:'papers'},steps:[{id:'w',type:'wait',minutes:60},{id:'k',type:'task',title:'Call',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])
+ const apps=Array.from({length:12},()=>randomUUID());for(let n=0;n<12;n++)await db.call(owner,'save_application($1,$2,null,$3,$4,null,$5,null,null)',[w,apps[n],await lead(db,'Paper '+n,'+9198445000'+(10+n),agent),course,'Paper '+n])
+ const at=await db.one("select ((crm_fake.today($1)+3)+time '11:00') at time zone time_zone v from public.tenants where id=$1",[w]),remind=()=>db.one('select crm_fake.paper_reminders($1) v',[at])
+ const all=await together(32,n=>n%4===0?remind():n%4===1?db.call(owner,"mark_paper($1,$2,0,'Photo',true)",[w,apps[n>>2]]):n%4===2?db.call(owner,"move_application($1,$2,0,'offered')",[w,apps[n>>2]]):db.one('select crm_fake.next_event() v'))
+ assert.deepEqual(all.filter(x=>x.code&&x.code!=='P0001'),[],JSON.stringify(all));for(let i=0;i<2;i++)await remind();while(await db.one('select crm_fake.next_event() v'));
+ for(const [n,a] of apps.entries()){const count=await db.one("select count(*)::int v from crm_fake.application_events where application_id=$1 and kind='papers'",[a]);assert.ok(n<8?count<=1:count===1,n+': '+count)}
+ // The first eight have their paper or moved on, so nothing about papers still waits.
+ assert.equal(await db.one("select count(*)::int v from crm_fake.runs x join crm_fake.application_events e on e.tenant_id=x.tenant_id and e.id=x.event_id where e.application_id=any($1) and e.kind='papers' and x.state in ('ready','waiting','asking')",[apps.slice(0,8)]),0)
+})
+test('the last seats of a batch are given once, also while students change batch',async t=>{
+ const db=await fresh(t),course=randomUUID(),small=randomUUID(),other=randomUUID(),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'courses',shown:true},{key:'applications',shown:true}])])
+ await db.call(owner,"save_course($1,$2,null,'BBA',null,'{}')",[w,course]);await db.call(owner,"save_batch($1,$2,$3,null,'Small','{\"seats\":2}')",[w,course,small]);await db.call(owner,"save_batch($1,$2,$3,null,'Other','{\"seats\":9}')",[w,course,other])
+ const who=[],apps=Array.from({length:12},()=>randomUUID());for(let n=0;n<12;n++){who.push(await lead(db,'Student '+n,'+9198446000'+(10+n),agent));await db.call(owner,'save_application($1,$2,null,$3,$4,$5,$6,null,null)',[w,apps[n],who[n],course,n<8?small:other,'Student '+n])}
+ for(let n=8;n<12;n++)await db.call(owner,"move_application($1,$2,0,'offered')",[w,apps[n]])
+ const all=await together(16,n=>n<12?n<8?db.call(owner,"move_application($1,$2,0,'offered')",[w,apps[n]]):db.call(owner,'save_application($1,$2,1,$3,$4,$5,$6,null,null)',[w,apps[n],who[n],course,small,'Student '+n]):db.call(owner,"save_batch($1,$2,$3,0,'Small','{\"seats\":2}')",[w,course,small]))
+ assert.equal(all.slice(0,12).filter(x=>!x.code).length,2,JSON.stringify(all));assert.deepEqual(all.filter(x=>x.code&&!['AP001','P0001'].includes(x.code)),[])
+ assert.equal(await db.one("select count(*)::int v from crm_fake.applications where batch_id=$1 and state in ('offered','enrolled')",[small]),2)
+})
+test('concurrent visits for different leads reserve one host only once',async t=>{
+ const db=await fresh(t)
+ const {version}=await db.call(owner,'workspace_setup($1)',[w])
+ await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'visits',shown:true}])])
+ const buyers=await Promise.all(Array.from({length:6},(_,i)=>lead(db,'Visitor '+i,null,agent)))
+ const at=await db.one("select date_trunc('day',now())+interval '3 days 10 hours' v")
+ const results=await together(buyers.length,i=>db.call(owner,"book_visit($1,$2,$3,null,'Office',$4,$5,60,'')",[w,randomUUID(),buyers[i],ids[agent],at]))
+ assert.equal(wins(results),1,JSON.stringify(results))
+ assert.equal(results.filter(r=>r.code==='VS001').length,5)
+ assert.equal(await db.one('select count(*)::int v from crm_fake.visit_times where tenant_id=$1',[w]),4)
+})
+test('one doctor gets one appointment at one time, also while leave is saved',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),doctor=randomUUID(),hours=JSON.stringify([1,2,3,4,5,6,7].map(day=>({day,opens:600,closes:660})))
+ await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['people','visits'].map(key=>({key,shown:true})))]);await db.call(owner,"save_calendar($1,array[1,2,3,4,5,6,7],600,1080,60,24,'Main clinic')",[w])
+ const save=(expected,away)=>db.call(owner,"save_person($1,$2,$3,'Dr. Rao','{}',$4,$5,'{}')",[w,doctor,expected,hours,JSON.stringify(away)]);await save(null,[])
+ const buyers=await Promise.all(Array.from({length:6},(_,i)=>lead(db,'Patient '+i,null,agent))),day=await db.one('select (crm_fake.today($1)+3)::text v',[w]),[{at}]=await db.call(owner,'free_appointments($1,$2,null,$3,$4,null)',[w,buyers[0],doctor,day])
+ const results=await together(7,i=>i===6?save(0,[{first:day,last:day}]):db.call(owner,"book_appointment($1,$2,$3,null,$4,$5,false,'')",[w,randomUUID(),buyers[i],doctor,at])),booked=wins(results.slice(0,6))
+ assert.ok(!results[6].code,JSON.stringify(results));assert.ok(booked<=1,JSON.stringify(results));assert.equal(results.slice(0,6).filter(r=>r.code==='VS001').length,6-booked,JSON.stringify(results))
+ assert.equal(await db.one('select count(*)::int v from crm_fake.visit_times where tenant_id=$1',[w]),booked*4);assert.equal((await db.call(owner,'list_people($1)',[w])).people[0].clashes,booked)
+})
+
+test('one open flat enquiry and one confirmation survive concurrent retries',async t=>{
+ const db=await fresh(t),{ids:[unit]}=await flats(db,1)
+ const buyers=await Promise.all(Array.from({length:6},(_,n)=>lead(db,'Booking buyer '+n,null,agent)))
+ const deals=buyers.map(()=>randomUUID())
+ const step=(n,expected,next)=>db.call(agent,'advance_booking($1,$2,$3,$4,$5,$6,0)',[w,buyers[n],deals[n],unit,expected,next])
+ const attempts=await together(6,n=>step(n,null,'enquiry'))
+ assert.equal(wins(attempts),1,JSON.stringify(attempts))
+ assert.equal(attempts.filter(r=>r.code==='23505').length,5,JSON.stringify(attempts))
+ const winner=attempts.findIndex(r=>!r.code)
+ await step(winner,0,'visited');await step(winner,1,'negotiating')
+ const confirmed=await together(6,()=>step(winner,2,'booked'))
+ assert.equal(wins(confirmed),6,JSON.stringify(confirmed))
+ assert.deepEqual((await db.query("select lead_id,state from crm_fake.item_claims where tenant_id=$1 and item_id=$2",[w,unit])).rows,[{lead_id:buyers[winner],state:'booked'}])
+ assert.deepEqual((await db.query('select id,step,version from public.deals where tenant_id=$1 and item_id=$2',[w,unit])).rows,[{id:deals[winner],step:'booked',version:3}])
+})
+test('a change made while its reminder is being written still stops that reminder',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),course=randomUUID(),app=randomUUID(),plan=randomUUID(),pass=randomUUID(),flow=async(type,status)=>{const id=randomUUID();await db.call(owner,'save_workflow($1,$2,null,$3,$4)',[w,id,type,JSON.stringify({trigger:{type,status},steps:[{id:'k',type:'task',title:'Call',days:0}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,id])}
+ await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['courses','applications','memberships'].map(key=>({key,shown:true})))]);await flow('application','papers');await flow('membership','soon')
+ await db.call(owner,"save_course($1,$2,null,'BBA',null,'{\"papers\":[\"Photo\"]}')",[w,course]);await db.call(owner,"save_application($1,$2,null,$3,$4,null,'Timing',null,null)",[w,app,await lead(db,'Timing one','+919844400001',agent),course])
+ await db.call(owner,"save_plan($1,$2,null,'Gym',100000,1,'')",[w,plan]);await db.call(owner,'start_pass($1,$2,$3,$4,null,$5)',[w,pass,await lead(db,'Timing two','+919844400002',agent),plan,await db.one('select crm_fake.today($1)::text v',[w])])
+ while(await db.one('select crm_fake.next_event() v'));
+ const moment=day=>db.one("select (("+day+")+time '11:00') at time zone time_zone v from public.tenants where id=$1",[w])
+ for(const [remind,at,change,news] of [
+  ['paper_reminders',await moment('crm_fake.today($1)+3'),()=>db.call(owner,"mark_paper($1,$2,0,'Photo',true)",[w,app]),"select id from crm_fake.application_events where kind='papers'"],
+  ['pass_reminders',await moment("(select ends_on-7 from crm_fake.passes where id='"+pass+"')"),()=>db.call(owner,'cancel_pass($1,$2,0)',[w,pass]),"select id from crm_fake.pass_events where kind='soon'"]]){
+  let changed
+  await db.transaction(async tx=>{assert.equal((await tx.query('select crm_fake.'+remind+'($1) v',[at])).rows[0].v,1,remind);changed=change();changed.catch(()=>{});await new Promise(done=>setTimeout(done,400))})
+  await changed;assert.equal(await db.one('select count(*)::int v from ('+news+') x'),1);assert.equal(await db.one('select count(*)::int v from crm_fake.automation_events where done_at is null and id in ('+news+')'),0,remind);assert.equal(await db.one("select count(*)::int v from crm_fake.runs where state in ('ready','waiting','asking') and event_id in ("+news+')'),0,remind)
+ }
+})
+test('quotes made at the same moment each get their own number, and one decision counts',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]);await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'quotes',shown:true}])])
+ const who=[],made=Array.from({length:12},()=>randomUUID());for(let n=0;n<4;n++)who.push(await lead(db,'Quote '+n,'+9198443000'+(10+n),agent))
+ const all=await together(12,n=>db.call(owner,"save_quote($1,$2,null,$3,'Work','[{\"name\":\"Work\",\"quantity\":1,\"price\":1000}]',0,'','[]',null,1000)",[w,made[n],who[n%4]]));assert.equal(wins(all),12,JSON.stringify(all))
+ assert.deepEqual((await db.query('select number::int from crm_fake.quotes order by number')).rows.map(r=>r.number),made.map((_,n)=>n+1));await db.call(owner,"decide_quote($1,$2,0,'sent',null)",[w,made[0]])
+ const both=await together(8,n=>db.call(owner,'decide_quote($1,$2,1,$3,null)',[w,made[0],n%2?'accepted':'refused']));assert.equal(wins(both),1,JSON.stringify(both));assert.deepEqual([...new Set(both.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(both))
+})
+test('the last room goes to one guest, also when a hold ends and rooms are exchanged',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),rooms=[randomUUID(),randomUUID()],stays=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'rooms',shown:true}])])
+ for(const [n,room] of rooms.entries())await db.call(owner,"save_room($1,$2,null,$3,3,2,1000,'','[]')",[w,room,'Room '+n]);for(let n=0;n<12;n++)who.push(await lead(db,'Guest '+n,'+9198442000'+(10+n),agent))
+ const save=(n,room,expected=null)=>db.call(owner,"save_stay($1,$2,$3,$4,$5,'2099-01-01','2099-01-03',1,1,null,2000,'')",[w,stays[n],expected,who[n],rooms[room]])
+ const all=await together(12,n=>save(n,n%2));assert.equal(wins(all),6,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['RM001'],JSON.stringify(all))
+ // Everybody asks for the other room at once: nothing locks up, and no room is ever taken too often.
+ const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(won.length*2,i=>i%2?db.call(owner,"move_stay($1,$2,0,'cancelled')",[w,stays[won[i>>1]]]):save(won[i>>1],1-won[i>>1]%2,0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','RM001'].includes(x.code)),[],JSON.stringify(moved))
+ for(const room of rooms)assert.ok(await db.one("select coalesce(sum(count),0)::int v from crm_fake.stays where room_id=$1 and state='booked'",[room])<=3)
+})
+test('one date goes to one customer, also when dates are exchanged at once',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),ids=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'bookings',shown:true}])]);await db.call(owner,'set_day_limit($1,1)',[w])
+ for(let n=0;n<12;n++)who.push(await lead(db,'Family '+n,'+9198443000'+(10+n),agent))
+ const save=(n,day,expected=null)=>db.call(owner,"save_booking($1,$2,$3,$4,'Wedding','',$5,$5,null,null,24,'')",[w,ids[n],expected,who[n],day])
+ const all=await together(12,n=>save(n,n%2?'2099-01-01':'2099-02-01'));assert.equal(wins(all),2,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['BK001'],JSON.stringify(all))
+ const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(8,i=>i%2?db.call(owner,"move_booking($1,$2,0,'booked')",[w,ids[won[(i>>1)%2]]]):save(won[(i>>1)%2],won[(i>>1)%2]%2?'2099-02-01':'2099-01-01',0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','BK001'].includes(x.code)),[],JSON.stringify(moved))
+ for(const day of ['2099-01-01','2099-02-01'])assert.ok(await db.one("select count(*)::int v from crm_fake.bookings where tenant_id=$1 and first_day=$2 and state<>'cancelled'",[w,day])<=1)
+})
+test('the last test car and one person go to one customer at a time',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),cars=[randomUUID(),randomUUID()],drives=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'vehicles',shown:true},{key:'drives',shown:true}])])
+ for(const [n,car] of cars.entries())await db.call(owner,"save_vehicle($1,$2,null,$3,'{}','[{\"name\":\"Price\",\"quantity\":1,\"price\":100}]',2)",[w,car,'Car '+n]);for(let n=0;n<12;n++)who.push(await lead(db,'Driver '+n,'+9198444000'+(10+n),agent))
+ const save=(n,car,worker=null,from='10:00',till='11:00')=>db.call(owner,"save_drive($1,$2,null,$3,'drive',$4,null,$5,'2099-01-01',$6,$7,false,null,'')",[w,drives[n],who[n],cars[car],worker,from,till])
+ const all=await together(8,n=>save(n,n%2));assert.equal(wins(all),4,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['DR001'],JSON.stringify(all))
+ const one=await together(4,n=>save(n+8,n%2,ids[owner],'14:00','15:00'));assert.equal(wins(one),1,JSON.stringify(one));assert.deepEqual([...new Set(one.map(x=>x.code).filter(Boolean))],['DR002'],JSON.stringify(one))
+})
+test('the last table goes to one party, also when the owner takes a table away',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),kinds=[randomUUID(),randomUUID()],ids=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'tables',shown:true}])])
+ for(const [n,kind] of kinds.entries())await db.call(owner,'save_table_kind($1,$2,null,$3,4,3)',[w,kind,'Table '+n]);for(let n=0;n<12;n++)who.push(await lead(db,'Party '+n,'+9198445000'+(10+n),agent))
+ const save=(n,kind,expected=null)=>db.call(owner,"save_table_booking($1,$2,$3,$4,$5,1,4,'2099-01-01','19:00','20:30','')",[w,ids[n],expected,who[n],kinds[kind]])
+ const all=await together(12,n=>save(n,n%2));assert.equal(wins(all),6,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['TB001'],JSON.stringify(all))
+ // Everybody asks for the other size at once, while others cancel: nothing locks up and nothing is booked twice.
+ const won=all.flatMap((x,n)=>x.code?[]:[n]),moved=await together(won.length*2,i=>i%2?db.call(owner,"move_table_booking($1,$2,0,'cancelled')",[w,ids[won[i>>1]]]):save(won[i>>1],1-won[i>>1]%2,0));assert.deepEqual(moved.filter(x=>x.code&&!['P0001','TB001'].includes(x.code)),[],JSON.stringify(moved))
+ for(const kind of kinds)assert.ok(await db.one("select coalesce(sum(count),0)::int v from crm_fake.table_bookings where kind_id=$1 and state='planned'",[kind])<=3)
+})
+test('applications get one number each, and one change wins when several people press at once',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),ids=Array.from({length:12},()=>randomUUID()),who=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'filings',shown:true}])])
+ for(let n=0;n<4;n++)who.push(await lead(db,'Borrower '+n,'+9198446000'+(10+n),agent))
+ const all=await together(12,n=>db.call(owner,"save_filing($1,$2,null,$3,'Loan',100,'[\"Slips\"]','')",[w,ids[n],who[n%4]]));assert.equal(wins(all),12,JSON.stringify(all));assert.deepEqual((await db.query('select number::int from crm_fake.filings order by number')).rows.map(r=>r.number),ids.map((_,n)=>n+1))
+ const one=await together(9,n=>n%3?n%3===1?db.call(owner,"tick_filing($1,$2,0,'Slips',true)",[w,ids[0]]):db.call(owner,"move_filing($1,$2,0,'closed')",[w,ids[0]]):db.call(owner,"save_try($1,$2,0,$3,'Bank',null,'sent',null)",[w,ids[0],randomUUID()]));assert.equal(wins(one),1,JSON.stringify(one));assert.deepEqual([...new Set(one.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(one))
+})
+test('goods sent by several people at once never pass what was ordered, and a quote makes one order',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),p=randomUUID(),order=randomUUID(),quote=randomUUID();await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['dealers','quotes','products','orders'].map(key=>({key,shown:true})))])
+ const who=await lead(db,'Dealer','+919844600099',agent);await db.call(owner,"save_product($1,$2,null,'Rod',null,'',100,null,null,null,true,null,false)",[w,p]);await db.call(owner,"save_order($1,$2,$3,null,$4,0,0,'','',1000)",[w,who,order,JSON.stringify([{product:p,quantity:10}])]);await db.call(owner,"move_order($1,$2,0,'confirmed',false)",[w,order])
+ const line=await db.one('select id v from public.order_lines where order_id=$1',[order]),sent=await together(8,()=>db.call(owner,"send_part($1,$2,1,$3,$4,'','',(now() at time zone 'Asia/Kolkata')::date)",[w,order,randomUUID(),JSON.stringify([{line,quantity:6}])]));assert.equal(wins(sent),1,JSON.stringify(sent));assert.equal(await db.one('select crm_fake.sent_out($1,$2,$3) v',[w,order,line]),6)
+ await db.call(owner,"save_quote($1,$2,null,$3,'Rods',$4,0,'','[]',null,100)",[w,quote,who,JSON.stringify([{name:'Rod',quantity:1,price:100}])]);await db.call(owner,"decide_quote($1,$2,0,'sent',null)",[w,quote]);await db.call(owner,"decide_quote($1,$2,1,'accepted',null)",[w,quote])
+ const made=await together(8,()=>db.call(owner,'order_quote($1,$2,2,$3)',[w,quote,randomUUID()]));assert.equal(wins(made),1,JSON.stringify(made));assert.deepEqual([...new Set(made.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(made))
+})
+test('several workers looking for later messages at once start each of them once',async t=>{
+ const db=await fresh(t),template=randomUUID(),flow=randomUUID(),me=await db.one('select id v from auth.users where email=$1',[owner]),people=[]
+ await db.call(owner,"save_template($1,$2,null,'later_note','en','utility','Hello {{name}}',$3)",[w,template,JSON.stringify({name:'Mira'})]);await db.call(owner,'submit_template($1,$2,0)',[w,template]);await db.query('select crm_fake.review_templates()')
+ await db.call(owner,"save_workflow($1,$2,null,'Later',$3)",[w,flow,JSON.stringify({trigger:{type:'later',status:'after',wait:3},steps:[{id:'t',type:'template',template,mapping:{name:{from:'name'}}}]})]);await db.call(owner,'publish_workflow($1,$2,0)',[w,flow])
+ for(let n=0;n<6;n++){const id=await lead(db,'Buyer '+n,'+9198446001'+(10+n)),order=randomUUID();people.push(id);await db.query("insert into public.orders(tenant_id,id,number,lead_id,state,subtotal,total,created_by) values($1,$2,$3,$4,'delivered',100,100,$5)",[w,order,9000+n,id,me]);await db.query("insert into public.order_events(tenant_id,order_id,kind,detail,at) values($1,$2,'state','delivered',clock_timestamp()-interval '3 days')",[w,order])}
+ const noon="((now() at time zone 'Asia/Kolkata')::date+time '12:00') at time zone 'Asia/Kolkata'",all=await together(8,()=>db.query(`select crm_fake.later_events(${noon})`));assert.equal(wins(all),8,JSON.stringify(all))
+ // A worker that could not take the phone line leaves the work to the next round.
+ await db.query(`select crm_fake.later_events(${noon})`);assert.equal(await db.one("select count(*)::int v from crm_fake.automation_events where kind='later' and lead_id=any($1)",[people]),6)
+})
+test('the same points cannot be used twice at once, and a friend is thanked once',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),who=await lead(db,'Regular','+919844600201',agent),friend=await lead(db,'New friend','+919844600202',agent),due=randomUUID(),day="(now() at time zone 'Asia/Kolkata')::date"
+ await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['payments','offers'].map(key=>({key,shown:true})))]);await db.call(owner,'save_reward_setup($1,0,true,10000,100,0,30)',[w]);await db.call(owner,"change_points($1,$2,$3,100,'Start')",[w,who,randomUUID()])
+ const used=await together(8,()=>db.call(agent,"change_points($1,$2,$3,-60,'Order')",[w,who,randomUUID()]));assert.equal(wins(used),1,JSON.stringify(used));assert.deepEqual([...new Set(used.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(used))
+ assert.equal(await db.call(owner,'set_friend($1,$2,$3)',[w,friend,await db.one('select crm_fake.friend_code($1,$2) v',[w,who])]),'saved');await db.call(owner,'add_dues($1,$2,null,$3)',[w,friend,JSON.stringify([{id:due,title:'Fee',amount:80000,due_on:'2099-01-05'}])])
+ const paid=await together(8,n=>db.call(owner,`record_payment($1,$2,$3,10000,'cash',null,${day},false)`,[w,randomUUID(),due]));assert.equal(wins(paid),8,JSON.stringify(paid))
+ assert.equal(Number(await db.one('select crm_fake.points_of($1,$2) v',[w,who])),70);assert.equal(Number(await db.one('select crm_fake.points_of($1,$2) v',[w,friend])),38)
+})
+test('a gift card used by several people at once never goes below nothing',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),card=randomUUID(),use=randomUUID();await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'offers',shown:true}])]);await db.call(owner,"add_gift_card($1,$2,10000,'','2099-01-05',null)",[w,card])
+ const all=await together(8,()=>db.call(owner,"use_gift_card($1,$2,$3,3000,'Bill')",[w,card,randomUUID()]));assert.equal(wins(all),3,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['P0001'],JSON.stringify(all))
+ const same=await together(6,()=>db.call(owner,"use_gift_card($1,$2,$3,500,'Bill')",[w,card,use]));assert.equal(wins(same),6,JSON.stringify(same));const back=await together(6,()=>db.call(owner,'undo_gift_use($1,$2)',[w,use]));assert.equal(wins(back),6,JSON.stringify(back))
+ assert.equal(Number(await db.one('select crm_fake.gift_left(c) v from crm_fake.gift_cards c where c.id=$1',[card])),1000)
+})
+test('people arriving at once each get their own number, and one cancelled time is taken once',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),doctor=randomUUID(),service=randomUUID(),visits=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify(['people','services','visits'].map(key=>({key,shown:true})))])
+ await db.call(owner,"save_service($1,$2,null,'Consultation',50000,'{\"minutes\":15}')",[w,service]);await db.call(owner,"save_person($1,$2,null,'Dr. Meera','{}',$3,'[]',$4)",[w,doctor,JSON.stringify([1,2,3,4,5,6,7].map(day=>({day,opens:600,closes:1200}))),[service]])
+ const today=await db.one('select crm_fake.today($1)::text v',[w]),person=await db.one('select id v from public.leads where tenant_id=$1 order by name limit 1',[w]),at=n=>new Date(Date.parse(today+'T10:00:00+05:30')+3*864e5+n*9e5).toISOString()
+ for(let n=0;n<6;n++){const id=randomUUID();visits.push(id);await db.call(owner,"book_appointment($1,$2,$3,$4,$5,$6,false,'')",[w,id,person,service,doctor,at(n)]);await db.query("update crm_fake.visits set starts=starts-interval '3 days',ends=ends-interval '3 days' where id=$1",[id])}
+ const all=await together(12,n=>db.call(owner,'arrive($1,$2,0,true)',[w,visits[n%6]]));assert.equal(wins(all),12,JSON.stringify(all));assert.equal(await db.one("select string_agg(number::text,',' order by number) v from crm_fake.visit_queue",[]),'1,2,3,4,5,6')
+})
+test('the last seats of a class go to as many people as there are seats',async t=>{
+ const db=await fresh(t),{version}=await db.call(owner,'workspace_setup($1)',[w]),id=randomUUID(),people=[];await db.call(owner,'save_sections($1,$2,$3)',[w,version,JSON.stringify([{key:'memberships',shown:true}])]);await db.call(owner,"save_class($1,$2,null,'Yoga','','{1,2,3,4,5,6,7}',420,60,3)",[w,id])
+ for(let n=0;n<8;n++)people.push(await lead(db,'Person '+n));const day=await db.one('select (crm_fake.today($1)+1)::text v',[w]),all=await together(8,n=>db.call(owner,'book_seat($1,$2,$3,$4)',[w,id,day,people[n]]))
+ assert.equal(wins(all),3,JSON.stringify(all));assert.deepEqual([...new Set(all.map(x=>x.code).filter(Boolean))],['CL002']);assert.equal(await db.one('select count(*)::int v from crm_fake.class_seats',[]),3)
 })

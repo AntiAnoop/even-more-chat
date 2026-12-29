@@ -9,6 +9,14 @@ export async function runAutomations(db:Db,limit=50){
  await db.query('select crm_fake.due_events()')
  await db.query('select crm_fake.schedule_events()')
  await db.query('select crm_fake.cart_events()')
+ await db.query('select crm_fake.visit_reminders()')
+ await db.query('select crm_fake.comeback_reminders()')
+ await db.query('select crm_fake.payment_reminders()')
+ await db.query('select crm_fake.pass_reminders()')
+ await db.query('select crm_fake.paper_reminders()')
+ await db.query('select crm_fake.later_events()')
+ await db.query('select crm_fake.give_by_branch()')
+ await db.query('select crm_fake.give_leads()')
  const events:Record<string,number>={}
  for(let i=0;i<limit;i++){
    const {v}=(await db.query<{v:string|null}>('select crm_fake.next_event() v')).rows[0]
@@ -26,6 +34,7 @@ export async function runAutomations(db:Db,limit=50){
 export async function tidy(db:Db){
  const {cleaned}=(await db.query<{cleaned:number}>('select crm_fake.clean_up(500) cleaned')).rows[0]
  await db.query('select crm_fake.tidy_shop()')
+ await db.query('select crm_fake.end_holds()')
  await db.query('select crm_fake.tidy_assistant()')
  await db.query('select crm_fake.settle_closed()')
  const {deleted}=(await db.query<{deleted:string|null}>('select crm_fake.delete_closed() deleted')).rows[0]
@@ -41,7 +50,12 @@ async function receive(db:Db,limit=50){
  }
 }
 // Incoming messages and delivery reports first, then automations, replies, campaigns and webhooks. Webhooks use the simulated sender, so nothing leaves this machine.
+// The administrator creates this marker before importing any CRM data.
+// Inspect the catalog directly. The worker has no rights on the marker schema.
+export class RestoreHold extends Error {}
 export async function simulatorRound(db:Db){
+ const gate=await db.query<{ready:boolean}>("select not exists(select from pg_catalog.pg_namespace where nspname in ('crm_restore_incomplete','crm_restore_hold')) as ready")
+ if(gate.rows[0]?.ready!==true)throw new RestoreHold('Worker paused for restore review')
  await receive(db)
  await db.query('select crm_fake.simulate_progress(100)')
  const automations=await runAutomations(db)

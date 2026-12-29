@@ -1,10 +1,26 @@
 import React,{useState} from 'react'
-import {View,Text,Pressable} from 'react-native'
+import {View,Text} from 'react-native'
 import {z} from 'zod'
 import {useLoad,type Session} from './data'
 import {endings} from './automation'
 import {DealReport} from './Deals'
+import VisitReport from './VisitReport'
+import RenewalReport from './RenewalReport'
+import QuoteReport from './QuoteReport'
+import BookingReport from './BookingReport'
+import DriveReport from './DriveReport'
+import FoodReport from './FoodReport'
+import {BranchReport} from './Branches'
+import DealerReport from './DealerReport'
+import CollectionReport from './CollectionReport'
+import Days from './DayBars'
+import FilingReport,{RenewalsAhead} from './FilingReport'
+import JobReport from './JobReport'
+import AppointmentReport from './AppointmentReport'
+import AdmissionReport from './AdmissionReport'
+import SalesReport from './SalesReport'
 import {useBar} from './Shell'
+import {useLayout} from './layout'
 import {saveFile} from './files'
 import {toCsv} from './csv'
 import {Body,Card,Choice,Heading,Muted,Notice,Row,Tap,color} from './ui'
@@ -18,7 +34,6 @@ const sends:Record<string,string>={pending:'Waiting',sending:'Sending',sent:'Acc
 const span=(m:number)=>m<1?'Under 1 min':m<60?Math.round(m)+' min':m<1440?(m/60).toFixed(1)+' h':(m/1440).toFixed(1)+' days'
 // Two names come from the database when it has none. Everything else there is somebody's own word.
 const ours=(name:string)=>['Not set','Former teammate'].includes(name)?say(name):name
-const day=(d:string)=>when(d.slice(0,10)+'T00:00:00',{day:'numeric',month:'short'})
 function Stat({label,value,help}:{label:string,value:string|number,help?:string}){
  return <View style={{flexGrow:1,flexBasis:140,gap:2,padding:14,borderRadius:16,backgroundColor:color.card}}><Muted>{label}</Muted><Text style={{fontSize:26,fontWeight:'500',color:color.ink}}>{say(value)}</Text>{!!help&&<Muted>{help}</Muted>}</View>
 }
@@ -29,18 +44,9 @@ function Bars({rows}:{rows:{name:string,n:number,note?:string}[]}){
  <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{flex:1,fontSize:15,color:color.ink}}>{r.name}</Text><Text style={{fontSize:15,fontWeight:'600',color:color.ink}}>{r.n+(r.note?' · '+say(r.note):'')}</Text></View>
  <View style={{height:10,width:`${r.n/top*100}%`,minWidth:r.n?4:0,backgroundColor:color.accent,borderTopRightRadius:4,borderBottomRightRadius:4}}/></View>)}</View>
 }
-function Days({rows}:{rows:{day:string,n:number}[]}){
- const [picked,pick]=useState<number|null>(null)
- const top=Math.max(1,...rows.map(r=>r.n)),at=picked===null?null:rows[picked]
- return <View style={{gap:6}}><Body>{at?`${day(at.day)}: ${at.n}`:`Busiest day: ${Math.max(...rows.map(r=>r.n))}`}</Body>
- <View style={{height:120,flexDirection:'row',alignItems:'flex-end',gap:rows.length>31?1:2,borderBottomWidth:1,borderColor:color.line}}>
- {rows.map((r,i)=><Pressable key={r.day} accessibilityRole="button" accessibilityLabel={`${day(r.day)}: ${r.n}`} onPress={()=>pick(i)} onHoverIn={()=>pick(i)} onHoverOut={()=>pick(null)} style={{flex:1,height:'100%',justifyContent:'flex-end',alignItems:'center'}}>
- <View style={{width:'100%',maxWidth:24,height:`${r.n/top*100}%`,minHeight:r.n?3:0,backgroundColor:color.accent,opacity:picked===null||picked===i?1:.45,borderTopLeftRadius:4,borderTopRightRadius:4}}/></Pressable>)}</View>
- <Row between><Muted>{day(rows[0].day)}</Muted><Muted>{day(rows[rows.length-1].day)}</Muted></Row></View>
-}
 export default function Reports({client,workspace,role}:Session){
  const [days,choose]=useState(30),[round,again]=useState(0),[person,whose]=useState(''),[origin,from]=useState(''),[lost,fail]=useState(false)
- const list=useLoad(async()=>report.parse((await client.rpc('lead_report',{workspace,days,person:person||null,origin:origin||null}).throwOnError()).data),[workspace,days,person,origin].join('|'))
+ const {on,food,finance}=useLayout(),list=useLoad(async()=>report.parse((await client.rpc('lead_report',{workspace,days,person:person||null,origin:origin||null}).throwOnError()).data),[workspace,days,person,origin].join('|'))
  const r=list.data,narrowed=!!person||!!origin
  const save=async(r:z.infer<typeof report>)=>{
    fail(false)
@@ -60,7 +66,22 @@ export default function Reports({client,workspace,role}:Session){
  <Stat label="Typical reply time" value={r.median_minutes===null?'No data':span(r.median_minutes)} help="Median, replies by people"/><Stat label="Waiting for a reply" value={r.unanswered} help="Now"/><Stat label="Overdue follow-ups" value={r.overdue} help="Now"/></View>
  <Card><Heading>New leads each day</Heading>{r.added?<Days key={days} rows={r.daily}/>:<Muted>No new leads in this period.</Muted>}</Card>
  <Card><Heading>All leads by stage, now</Heading><Bars rows={r.stages}/></Card>
+ {!narrowed&&(role==='owner'||role==='manager')&&<BranchReport client={client} workspace={workspace} days={days} round={round} orders={on('orders')} payments={on('payments')}/>}
  {!narrowed&&<DealReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('orders')&&<SalesReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&food&&on('orders')&&<FoodReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('applications')&&<AdmissionReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('visits')&&on('people')&&<AppointmentReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('quotes')&&<QuoteReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('drives')&&<DriveReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('bookings')&&on('quotes')&&<BookingReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('jobs')&&<JobReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('payments')&&<CollectionReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('dealers')&&<DealerReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('filings')&&<FilingReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&finance&&on('memberships')&&<RenewalsAhead client={client} workspace={workspace} round={round}/>}
+ {!narrowed&&!finance&&on('memberships')&&<RenewalReport client={client} workspace={workspace} days={days} round={round}/>}
+ {!narrowed&&on('visits')&&on('properties')&&<VisitReport client={client} workspace={workspace} days={days} round={round}/>}
  {!!r.sources.length&&<Card><Heading>New leads by source</Heading><Bars rows={r.sources.map(s=>({name:ours(s.name),n:s.n,note:s.won+' won'}))}/></Card>}
  {!!r.members?.length&&<Card><Heading>Team</Heading>{r.members.map(m=><View key={m.name} style={{gap:2}}><Body strong raw>{ours(m.name)}</Body><Muted>{`${m.leads} leads now · ${m.replies} replies · ${m.won} won from new leads`}</Muted></View>)}</Card>}
  {!!r.campaigns&&!!Object.keys(r.campaigns).length&&<Card><Heading>Campaign messages</Heading>{Object.entries(r.campaigns).map(([k,n])=><Body key={k}>{`${k==='cancelled'?sayAs('Cancelled','Cancelled state'):sends[k]??k}: ${n}`}</Body>)}<Muted>Delivered and read are shown on each campaign.</Muted></Card>}

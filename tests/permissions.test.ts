@@ -67,9 +67,9 @@ test('only the owner sets rights, they are recorded, and a new role or leaving r
  for(const [who,item,on] of [[agent,'campaigns',true],[analyst,'export',true],[analyst,'campaigns',false],[agent,'owner',true],[agent,null,true],[agent,'see_all',null]] as const)await assert.rejects(right(who,item,on),bad)
  await right(manager,'see_all',true);await right(manager,'see_all',true);await right(manager,'export',false)
  const events=(await db.query<{event:string}>("select event from public.access_history where event like 'can%' order by event")).rows.map(r=>r.event);assert.deepEqual(events,['can no longer export leads','can see every lead'])
- const now=async()=>(await call(owner,'member_rights($1)',[w]) as unknown as Record<string,unknown>)[ids[manager]],normal={see_all:false,export:true,campaigns:true}
+ const now=async()=>(await call(owner,'member_rights($1)',[w]) as unknown as Record<string,unknown>)[ids[manager]],normal={see_all:false,export:true,campaigns:true,payments:false}
  // A new team keeps them, a new role does not.
- await call(owner,"set_access($1,$2,'manager','south')",[w,ids[manager]]);assert.deepEqual(await now(),{see_all:true,export:false,campaigns:true})
+ await call(owner,"set_access($1,$2,'manager','south')",[w,ids[manager]]);assert.deepEqual(await now(),{see_all:true,export:false,campaigns:true,payments:false})
  await call(owner,"set_access($1,$2,'agent','south')",[w,ids[manager]]);assert.deepEqual(await now(),normal)
  await right(manager,'see_all',true);await call(owner,'remove_agent($1,$2,false)',[w,ids[manager]]);assert.equal((await db.query('select from public.memberships where sees_all')).rows.length,0)
  }finally{await db.close()}
