@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {applicants,demoDatabase,people} from '../server/demo.ts'
-import {floor} from '../shared/dine.ts'
+import {cafeName,showCafe} from '../server/show-cafe.ts'
+import {floor,tableNeeds} from '../shared/dine.ts'
 
 const {owner,agent,analyst}=people,stale={code:'P0001'},denied={code:'42501'},bad={code:'22023'},made={code:'TB005'},code='29ABCDE1234F1Z5'
 async function setup(){
@@ -55,3 +56,9 @@ test('tables are sorted, kept while in use, and closed to other people',()=>usin
  await show(false);await assert.rejects(add('1',[{product:tea,quantity:1}],2000),{code:'SC001'});await bill('Terrace','bill');await bill('Terrace','paid','card');await remove();assert.equal((await look()).paid[0].table_name,'Terrace')
  const open=(await db.query<{n:number}>("select count(*)::integer n from information_schema.role_table_grants where table_schema='crm_fake' and grantee in ('anon','authenticated') and table_name in ('dine_settings','dine_tables','table_bills','table_orders','table_lines')")).rows[0].n;assert.equal(open,0)
 }))
+test('the café for trying it out has a table in every state and shares nothing with the other workspaces',async()=>{
+ const d=await demoDatabase();try{
+  const w=await showCafe(d),f=floor.parse(await d.call(agent,'table_floor($1)',[w]));assert.notEqual(w,d.workspace);assert.equal(cafeName,await d.call(owner,'(select name from tenants where id=$1)',[w]))
+  assert.deepEqual(f.tables.map(t=>tableNeeds(t.bill)[0]),['Free','New order','Free','Being cooked','Free','Waiting to pay','Free','Free']);assert.equal(f.tables[5].bill!.total,65100);assert.deepEqual(f.today,{bills:1,total:10500});assert.equal((await d.call<{tables:unknown[]}>(owner,'table_floor($1)',[d.workspace])).tables.length,0)
+ }finally{await d.db.close()}
+})
